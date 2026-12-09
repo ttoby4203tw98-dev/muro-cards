@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "weekOf": "2026-12-07",
+  "through": "2026-11-24",
+  "updatedAt": "2026-12-09T10:22:52+08:00",
+  "ops": [
+    "本次會議回顧 2026-11-30 至 2026-12-06 的直播紀錄，實績請用有權限的帳號查看來源。"
+  ],
+  "market": [
+    {
+      "text": "現有商品情報的來源日期為 2026-08-16。重新查證後再用於本週選品。",
+      "url": "https://ttoby4203tw98-dev.github.io/muro-cards/market-intel.html"
+    }
+  ],
+  "trials": [
+    {
+      "text": "商品庫新品來源截至 2026-11-24。本週候選及試播結果以營運會的試品紀錄為準。",
+      "url": "https://ttoby4203tw98-dev.github.io/muro-cards/weekly.html#weekly-brief"
+    }
+  ]
+}

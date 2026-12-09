@@ -142,6 +142,12 @@ a.chip{text-decoration:none}.chip .pc{font-weight:600;opacity:.75;margin-left:5p
 <div class="wrap">
 
 <!-- ============ 分頁0 每日對照（今天播 → 下週同一天到貨）============ -->
+<section class="sec" id="weekly-brief" aria-labelledby="weekly-title" style="padding:14px;margin:12px auto;border:1px solid #eee2da;border-radius:14px;background:#fff">
+  <h2 id="weekly-title">本週營運與試品</h2>
+  <p id="brief-status" role="status">載入週報…</p>
+  <div id="brief-content"></div>
+  <p><a href="week.html">週一營運會</a> · <a href="week.html#trial">試品追蹤</a> · <a href="market-intel.html">商品情報</a></p>
+</section>
 <div class="pane act" id="p0">
   <div class="note"><span class="t">今天播的貨，<b>下週同一天</b>到她手上。每格是「到貨那天」她會遇到的事。氣候是趨勢，不是當日預報。</span><span class="s">今天播的货，<b>下周同一天</b>到她手上。每格是「到货那天」她会遇到的事。气候是趋势，不是当日预报。</span></div>
   <div id="dyBox"></div>
@@ -357,5 +363,6 @@ function nwRender(n,a,b){
   var up=document.getElementById('nwUpd'); if(up) up.innerHTML='<span class="t">商品庫資料時間 '+u+'</span><span class="s">商品库资料时间 '+u+'</span>';
 })();
 </script>
+<script src="weekly-brief.js" defer></script>
 </body>
 </html>

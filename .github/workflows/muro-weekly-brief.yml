@@ -1,0 +1,28 @@
+name: MURO weekly brief
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+      timezone: Asia/Taipei
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: muro-weekly-brief
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build public weekly brief
+        run: python3 scripts/update-weekly-brief.py
+      - name: Publish weekly JSON
+        run: |
+          git add -- weekly-brief.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh public weekly brief'
+          git push origin HEAD:main
