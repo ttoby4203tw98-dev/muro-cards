@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '0 7 * * 1'
       timezone: Asia/Taipei
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/muro-weekly-brief.yml'
+      - 'scripts/update-weekly-brief.py'
   workflow_dispatch:
 
 permissions:

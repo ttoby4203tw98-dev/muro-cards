@@ -97,7 +97,6 @@ const on = (node, html) => { node.innerHTML = html; };
 const escapeText = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
 const localDate = date => date.slice(5).replace("-", "/");
 const actionTitles = ["直播改善", "商品機會", "售後或履約"];
-const metricFields = {sales:"下單額",average:"場均",conversion:"下單率",invalid:"不成立率"};
 const actionFields = {decision:"決議",owner:"負責人",due:"期限",check:"驗收指標",status:"狀態",result:"結果"};
 const trialFields = {sku:"貨號／品名",source:"市場來源與日期",reason:"客人痛點／試穿發現",session:"試播場次日期",status:"狀態",result:"結果和下一步"};
 const actionStatus = ["待辦","進行中","已完成"];
@@ -111,7 +110,7 @@ let draftBase = "";
 let busy = false;
 
 function blankRecord() {
-  return {v:"ops-v1",metrics:{},actions:actionTitles.map(() => ({})),trial:{}};
+  return {v:"ops-v1",actions:actionTitles.map(() => ({})),trial:{}};
 }
 
 function status(message, type = "") {
@@ -154,7 +153,7 @@ function render() {
     ? "<ul>" + weekly.ops.map(line => "<li>" + escapeText(line) + "</li>").join("") + "</ul>"
     : '<p class="muted">請從直播數據表帶入上週已確認的數字。</p>';
   on($("view"),
-    '<section class="box"><h2>會前資料</h2>' + report + details(metricFields,row.metrics) +
+    '<section class="box"><h2>會前資料</h2>' + report +
     '<nav class="tools"><a href="https://docs.google.com/spreadsheets/d/13-FWJbDjUXmcvTSBRCfk3-OBv3NuUCtlqsX5gqawNu8/edit#gid=1993073020">直播數據表</a><a href="weekly.html#weekly-brief">每週資訊</a></nav></section>' +
     '<section class="box"><h2>本週三件事</h2>' + row.actions.map((action,index) => "<article><h3>" + actionTitles[index] + "</h3>" + details(actionFields,action) + "</article>").join("") + "</section>" +
     '<section class="box" id="trial"><h2>試品追蹤</h2>' + details(trialFields,row.trial) + '<nav class="tools"><a href="market-intel.html">商品情報</a><a href="battle.html">單場作戰卡</a></nav></section>' +
@@ -181,8 +180,7 @@ function openEditor() {
   $("view").hidden = $("viewAct").hidden = true;
   $("editor").hidden = false;
   on($("editor"),
-    '<section class="box"><h2>編輯週會紀錄</h2><p class="muted">這些欄位會存入共用表。使用團隊可分享的摘要。</p>' +
-    '<fieldset><legend>上週數字</legend><div class="grid">' + inputs(metricFields,"m",row.metrics) + '</div></fieldset>' +
+    '<section class="box"><h2>編輯週會紀錄</h2><p class="muted">紀錄會存到可透過連結查閱的共用表。請填可公開的決議摘要及狀態。營收、供應商成本、客戶資料及內部試品結果請放在私人週報。</p>' +
     row.actions.map((action,index) => "<fieldset><legend>" + actionTitles[index] + '</legend><div class="grid">' + inputs(actionFields,"a"+index,action,actionStatus) + "</div></fieldset>").join("") +
     '<fieldset><legend>試品追蹤</legend><div class="grid">' + inputs(trialFields,"t",row.trial,trialStatus) + '</div></fieldset>' +
     '<div class="act"><button type="button" id="cancel">取消</button><button class="pri" id="save">儲存</button></div></section>');
@@ -205,7 +203,7 @@ async function save(event) {
   if (!editing || busy) return;
   const data = new FormData($("editor"));
   const collect = (fields,prefix) => Object.fromEntries(Object.keys(fields).map(key => [key, String(data.get(prefix+key) ?? "").trim()]));
-  const card = {v:"ops-v1",metrics:collect(metricFields,"m"),actions:actionTitles.map((_,index) => collect(actionFields,"a"+index)),trial:collect(trialFields,"t")};
+  const card = {v:"ops-v1",actions:actionTitles.map((_,index) => collect(actionFields,"a"+index)),trial:collect(trialFields,"t")};
   if (card.actions.some(action => action.decision && !(action.owner && action.due && action.check))) {
     status("有決議的事項請填負責人、期限和驗收指標。","bad");
     return;
