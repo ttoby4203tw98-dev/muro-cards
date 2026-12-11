@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#542a40">
+<title>塑身知識測驗｜暮若</title>
+<script src="gate.js"></script>
+<script defer src="shapewear-exam-config.js"></script>
+<script defer src="shapewear-exam.js"></script>
+<style>
+  :root{color-scheme:light;--paper:#f9f2ee;--ink:#372631;--quiet:#675360;--brand:#542a40;--line:#dac9d1;--tint:#f7edf2}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+  header{background:var(--brand);color:white}
+  .wrap{max-width:690px;margin:auto;padding:1.25rem}
+  header a{color:#fae3ee;font-size:.92rem}
+  h1,h2,p{margin:0}
+  h1{margin:.55rem 0 .15rem;font-size:clamp(1.65rem,5vw,2.2rem)}
+  header p{color:#f3dce8}
+  .card,fieldset{border:1px solid var(--line);border-radius:14px;background:white;padding:1.15rem;margin:0 0 .9rem;min-width:0}
+  .card h2{font-size:1.25rem;margin-bottom:.25rem}
+  .muted{color:var(--quiet)}
+  .fields{display:grid;gap:.9rem;margin:1rem 0}
+  .field{display:grid;gap:.25rem;font-weight:650}
+  select,input[type=password],button{font:inherit}
+  select,input[type=password]{min-width:0;min-height:2.75rem;padding:.45rem .65rem;border:1px solid #947b89;border-radius:8px;background:#fff;color:var(--ink)}
+  button{border:1px solid var(--brand);border-radius:8px;padding:.6rem .95rem;background:var(--brand);color:#fff;font-weight:700;cursor:pointer}
+  button.secondary{background:#fff;color:var(--brand)}
+  button[disabled]{opacity:.55;cursor:wait}
+  :focus-visible{outline:3px solid #985b78;outline-offset:2px}
+  .status{color:#8c233d;margin-top:.65rem;font-weight:650}
+  .status:empty{display:none}
+  .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
+  #progress{margin-top:.55rem}
+  legend{font-weight:700;padding:0 .25rem}
+  .topic{color:var(--brand);font-size:1.12rem;margin:1.25rem 0 .5rem}
+  .option{display:flex;align-items:flex-start;gap:.55rem;border:1px solid var(--line);border-radius:8px;padding:.52rem .65rem;margin-bottom:.4rem;cursor:pointer}
+  .option:last-child{margin-bottom:0}
+  .option:has(:checked){background:var(--tint);border-color:var(--brand)}
+  input[type=radio]{accent-color:var(--brand);margin:.38rem 0 0;flex-shrink:0}
+  .score{font-size:2.65rem;color:var(--brand);font-weight:760;margin:.2rem 0}
+  #result button{margin-top:1rem}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a href="team.html">← 回暮若團隊</a>
+  <h1>塑身知識測驗</h1>
+  <p>第 1 場｜第 0～2 段＋合規紅線｜共 10 題</p>
+</div></header>
+<main class="wrap">
+  <form id="open-form" class="card">
+    <h2>開啟考卷</h2>
+    <div class="fields">
+      <label class="field">考試人員
+        <select name="name" required>
+          <option value="">請先選擇自己的姓名</option>
+          <option>思維</option><option>秋悅</option><option>曉慧</option><option>Naby</option>
+          <option>諾諾</option><option>番茄</option><option>安琪</option><option>Neveah</option>
+          <option>阿玲</option><option>Joanne</option>
+        </select>
+      </label>
+      <input name="exam" type="hidden" value="1">
+      <label class="field">本場開卷密碼
+        <input name="password" type="password" required maxlength="128" autocomplete="off">
+      </label>
+    </div>
+    <button type="submit">開卷</button>
+    <p class="status" id="open-status" role="status"></p>
+  </form>
+
+  <form id="exam-form" hidden>
+    <section class="card">
+      <h2 id="exam-heading" tabindex="-1"></h2>
+      <p id="exam-details" class="muted"></p>
+      <p id="progress">已作答 0 / 10 題</p>
+    </section>
+    <div id="questions"></div>
+    <div class="card">
+      <div class="actions">
+        <button type="submit">交卷</button>
+        <button type="button" class="secondary" id="leave">暫時離開</button>
+      </div>
+      <p class="status" id="submit-status" role="status"></p>
+    </div>
+  </form>
+
+  <section id="result" class="card" hidden>
+    <h2 id="result-heading" tabindex="-1">交卷完成</h2>
+    <p id="result-details" class="muted"></p>
+    <p id="score" class="score"></p>
+    <p id="compliance"></p>
+    <button type="button" class="secondary" id="restart">返回測驗首頁</button>
+  </section>
+</main>
+</body>
+</html>
