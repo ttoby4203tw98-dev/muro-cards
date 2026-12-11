@@ -46,6 +46,8 @@
   input[type=radio]{accent-color:var(--brand);margin:.38rem 0 0;flex-shrink:0}
   .score{font-size:2.65rem;color:var(--brand);font-weight:760;margin:.2rem 0}
   #result button{margin-top:1rem}
+  .manager-entry{display:none;margin-top:.7rem;color:var(--brand);font-weight:700}
+  main:has(select[name=name] option[value=思維]:checked) .manager-entry{display:inline-block}
 </style>
 </head>
 <body>
@@ -82,6 +84,8 @@
     <button type="submit" data-i18n>開卷</button>
     <p class="status" id="open-status" role="status"></p>
   </form>
+
+  <a class="manager-entry" href="https://script.google.com/macros/s/AKfycbxG0AX1Nv2n1RsNG7_NE0_E157wEKvHaML3v-LiJunjREV5c8f55CGUQtTr0xaEHQuT8A/exec?view=manager" data-i18n>管理者模式</a>
 
   <form id="exam-form" hidden>
     <section class="card">
