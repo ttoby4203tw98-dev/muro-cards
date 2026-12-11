@@ -7,7 +7,7 @@
 <title>塑身知識測驗｜暮若</title>
 <script src="gate.js"></script>
 <script defer src="shapewear-exam-config.js"></script>
-<script defer src="shapewear-exam.js"></script>
+<script defer src="shapewear-exam.js?v=20261211-bilingual"></script>
 <style>
   :root{color-scheme:light;--paper:#f9f2ee;--ink:#372631;--quiet:#675360;--brand:#542a40;--line:#dac9d1;--tint:#f7edf2}
   *{box-sizing:border-box}
@@ -15,6 +15,11 @@
   header{background:var(--brand);color:white}
   .wrap{max-width:690px;margin:auto;padding:1.25rem}
   header a{color:#fae3ee;font-size:.92rem}
+  .header-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem}
+  .language-switch{display:flex;gap:.25rem}
+  .language-switch button{border-color:#d3aabf;background:transparent;color:#fff;padding:.2rem .55rem;font-size:.85rem}
+  .language-switch button[aria-pressed=true]{background:#fff;color:var(--brand);border-color:#fff}
+  .language-switch button:focus-visible{outline-color:#fff}
   h1,h2,p{margin:0}
   h1{margin:.55rem 0 .15rem;font-size:clamp(1.65rem,5vw,2.2rem)}
   header p{color:#f3dce8}
@@ -45,28 +50,36 @@
 </head>
 <body>
 <header><div class="wrap">
-  <a href="team.html">← 回暮若團隊</a>
-  <h1>塑身知識測驗</h1>
-  <p>第 1 場｜第 0～2 段＋合規紅線｜共 10 題</p>
+  <div class="header-bar">
+    <a href="team.html" data-i18n>← 回暮若團隊</a>
+    <div class="language-switch" role="group" aria-label="考卷語言 / 试卷语言">
+      <button type="button" data-language="hant" lang="zh-Hant" aria-pressed="true">繁體中文</button>
+      <button type="button" data-language="hans" lang="zh-Hans" aria-pressed="false">简体中文</button>
+    </div>
+  </div>
+  <h1 data-i18n>塑身知識測驗</h1>
+  <p data-i18n>第 1 場｜第 0～2 段＋合規紅線｜共 10 題</p>
 </div></header>
 <main class="wrap">
   <form id="open-form" class="card">
-    <h2>開啟考卷</h2>
+    <h2 data-i18n>開啟考卷</h2>
     <div class="fields">
-      <label class="field">考試人員
+      <label class="field"><span data-i18n>考試人員</span>
         <select name="name" required>
-          <option value="">請先選擇自己的姓名</option>
-          <option>思維</option><option>秋悅</option><option>曉慧</option><option>Naby</option>
-          <option>諾諾</option><option>番茄</option><option>安琪</option><option>Neveah</option>
-          <option>阿玲</option><option>Joanne</option>
+          <option value="" data-i18n>請先選擇自己的姓名</option>
+          <option value="思維" data-i18n>思維</option><option value="秋悅" data-i18n>秋悅</option>
+          <option value="曉慧" data-i18n>曉慧</option><option value="Naby" data-i18n>Naby</option>
+          <option value="諾諾" data-i18n>諾諾</option><option value="番茄" data-i18n>番茄</option>
+          <option value="安琪" data-i18n>安琪</option><option value="Neveah" data-i18n>Neveah</option>
+          <option value="阿玲" data-i18n>阿玲</option><option value="Joanne" data-i18n>Joanne</option>
         </select>
       </label>
       <input name="exam" type="hidden" value="1">
-      <label class="field">本場開卷密碼
+      <label class="field"><span data-i18n>本場開卷密碼</span>
         <input name="password" type="password" required maxlength="128" autocomplete="off">
       </label>
     </div>
-    <button type="submit">開卷</button>
+    <button type="submit" data-i18n>開卷</button>
     <p class="status" id="open-status" role="status"></p>
   </form>
 
@@ -74,24 +87,24 @@
     <section class="card">
       <h2 id="exam-heading" tabindex="-1"></h2>
       <p id="exam-details" class="muted"></p>
-      <p id="progress">已作答 0 / 10 題</p>
+      <p id="progress" data-i18n>已作答 0 / 10 題</p>
     </section>
     <div id="questions"></div>
     <div class="card">
       <div class="actions">
-        <button type="submit">交卷</button>
-        <button type="button" class="secondary" id="leave">暫時離開</button>
+        <button type="submit" data-i18n>交卷</button>
+        <button type="button" class="secondary" id="leave" data-i18n>暫時離開</button>
       </div>
       <p class="status" id="submit-status" role="status"></p>
     </div>
   </form>
 
   <section id="result" class="card" hidden>
-    <h2 id="result-heading" tabindex="-1">交卷完成</h2>
+    <h2 id="result-heading" tabindex="-1" data-i18n>交卷完成</h2>
     <p id="result-details" class="muted"></p>
     <p id="score" class="score"></p>
     <p id="compliance"></p>
-    <button type="button" class="secondary" id="restart">返回測驗首頁</button>
+    <button type="button" class="secondary" id="restart" data-i18n>返回測驗首頁</button>
   </section>
 </main>
 </body>

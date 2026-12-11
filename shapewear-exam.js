@@ -6,11 +6,43 @@
   const result = $('result');
   const questions = $('questions');
   const topics = { 0: '述品骨架', 1: '塑身是怎麼做到修飾的？', 2: '品質觀察與示範', R: '合規紅線' };
+  const title = document.title;
+  const languageButtons = [...document.querySelectorAll('[data-language]')];
+  const languageKey = 'muroshapelang';
+  const traditional = '來個側儲內兩則動務勢勻協員問啟單嘗圍團場壓實寬將對層幾強彈彎從復悅憑應捲撐擇數斷時暫曉會條構檢沒測湊滌瀏為無狀現環當疊矯確碼稱範紅級紹組結綜維網線縫縮績織繼續纖脫與著處規覽觀訊試該認語說調請諾講證識變讓貼資賣質軟較輕輪輸轉這連進過選邊鐘長開間隊際隨雙雜離頁項順頭題顯飾驗鬆麼點屬於後';
+  const simplified = '来个侧储内两则动务势匀协员问启单尝围团场压实宽将对层几强弹弯从复悦凭应卷撑择数断时暂晓会条构检没测凑涤浏为无状现环当叠矫确码称范红级绍组结综维网线缝缩绩织继续纤脱与着处规览观讯试该认语说调请诺讲证识变让贴资卖质软较轻轮输转这连进过选边钟长开间队际随双杂离页项顺头题显饰验松么点属于后';
+  const simplifiedCharacters = new Map([...traditional].map((char, index) => [char, simplified[index]]));
+  let language = 'hant';
   let attempt = null;
+
+  function translate(value) {
+    if (language === 'hant') return value;
+    // Translate Taiwan-specific expressions before converting individual characters.
+    const phrasing = value.replaceAll('回覆', '回复').replaceAll('回復', '恢复');
+    return [...phrasing].map(char => simplifiedCharacters.get(char) ?? char).join('');
+  }
+
+  function setText(node, value) {
+    node.dataset.traditional = value;
+    node.textContent = translate(value);
+  }
+
+  function setLanguage(value) {
+    language = value === 'hans' ? 'hans' : 'hant';
+    document.documentElement.lang = language === 'hans' ? 'zh-Hans' : 'zh-Hant';
+    document.title = translate(title);
+    document.querySelectorAll('[data-traditional]').forEach(node => {
+      node.textContent = translate(node.dataset.traditional);
+    });
+    languageButtons.forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.language === language));
+    });
+    try { localStorage.setItem(languageKey, language); } catch { /* Language still works in this tab. */ }
+  }
 
   function create(tag, value) {
     const node = document.createElement(tag);
-    node.textContent = value;
+    setText(node, value);
     return node;
   }
 
@@ -31,9 +63,9 @@
   }
 
   function showResult(payload) {
-    $('result-details').textContent = attempt.name + '｜第 ' + attempt.exam + ' 次';
+    setText($('result-details'), attempt.name + '｜第 ' + attempt.exam + ' 次');
     $('score').textContent = payload.score + ' / 100';
-    $('compliance').textContent = '合規紅線答對 ' + payload.compliance + ' / 3 題';
+    setText($('compliance'), '合規紅線答對 ' + payload.compliance + ' / 3 題');
     openForm.hidden = true;
     examForm.hidden = true;
     result.hidden = false;
@@ -42,12 +74,12 @@
   }
 
   function updateProgress() {
-    $('progress').textContent = '已作答 ' + questions.querySelectorAll(':checked').length + ' / 10 題';
+    setText($('progress'), '已作答 ' + questions.querySelectorAll(':checked').length + ' / 10 題');
   }
 
   function showExam(payload) {
-    $('exam-heading').textContent = '第 ' + attempt.exam + ' 次塑身測驗';
-    $('exam-details').textContent = attempt.name + '｜單選，每題 10 分';
+    setText($('exam-heading'), '第 ' + attempt.exam + ' 次塑身測驗');
+    setText($('exam-details'), attempt.name + '｜單選，每題 10 分');
     questions.replaceChildren(...payload.questions.flatMap((question, index) => {
       const group = document.createElement('fieldset');
       group.append(create('legend', (index + 1) + '．' + question.prompt));
@@ -79,8 +111,8 @@
     questions.replaceChildren();
     examForm.hidden = true;
     result.hidden = true;
-    $('submit-status').textContent = '';
-    $('open-status').textContent = '';
+    setText($('submit-status'), '');
+    setText($('open-status'), '');
     openForm.hidden = false;
     openForm.elements.name.focus();
   }
@@ -93,7 +125,7 @@
     const exam = Number(openForm.elements.exam.value);
     const password = openForm.elements.password.value;
     button.disabled = true;
-    $('open-status').textContent = '';
+    setText($('open-status'), '');
     try {
       const key = savedKey(name, exam);
       const token = localStorage.getItem(key) || crypto.randomUUID();
@@ -104,7 +136,7 @@
       if ('score' in payload) showResult(payload);
       else showExam(payload);
     } catch (error) {
-      $('open-status').textContent = error instanceof TypeError ? '無法連線，請確認網路後再試。' : error.message;
+      setText($('open-status'), error instanceof TypeError ? '無法連線，請確認網路後再試。' : error.message);
     } finally {
       button.disabled = false;
     }
@@ -117,7 +149,7 @@
     try {
       localStorage.setItem(attempt.key + ':draft', JSON.stringify(attempt.draft));
     } catch {
-      $('submit-status').textContent = '瀏覽器暫時無法儲存草稿，請在本頁完成交卷。';
+      setText($('submit-status'), '瀏覽器暫時無法儲存草稿，請在本頁完成交卷。');
     }
     updateProgress();
   });
@@ -130,18 +162,18 @@
     const form = new FormData(examForm);
     const answers = Array.from({ length: 10 }, (_, index) => form.get('q' + index));
     if (answers.includes(null)) {
-      $('submit-status').textContent = '請答完 10 題後再交卷。';
+      setText($('submit-status'), '請答完 10 題後再交卷。');
       return;
     }
     submit.disabled = true;
     leave.disabled = true;
-    $('submit-status').textContent = '';
+    setText($('submit-status'), '');
     try {
       const payload = await request({ action: 'submit', name, exam, token, answers: answers.map(Number) });
       showResult(payload);
       try { localStorage.removeItem(key + ':draft'); } catch { /* The score is already recorded. */ }
     } catch (error) {
-      $('submit-status').textContent = error instanceof TypeError ? '無法連線，請確認網路後再按一次交卷。' : error.message;
+      setText($('submit-status'), error instanceof TypeError ? '無法連線，請確認網路後再按一次交卷。' : error.message);
     } finally {
       submit.disabled = false;
       leave.disabled = false;
@@ -150,8 +182,14 @@
 
   $('leave').addEventListener('click', back);
   $('restart').addEventListener('click', back);
+  document.querySelectorAll('[data-i18n]').forEach(node => setText(node, node.textContent.trim()));
+  languageButtons.forEach(button => {
+    button.addEventListener('click', () => setLanguage(button.dataset.language));
+  });
+  try { language = localStorage.getItem(languageKey) ?? language; } catch { /* Use Traditional Chinese by default. */ }
+  setLanguage(language);
   if (!api) {
     openForm.querySelector('[type=submit]').disabled = true;
-    $('open-status').textContent = '測驗尚未開放，請等主管通知。';
+    setText($('open-status'), '測驗尚未開放，請等主管通知。');
   }
 })();
