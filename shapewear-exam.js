@@ -5,12 +5,15 @@
   const examForm = $('exam-form');
   const result = $('result');
   const questions = $('questions');
-  const topics = { 0: '述品骨架', 1: '塑身是怎麼做到修飾的？', 2: '品質觀察與示範', R: '合規紅線' };
+  const topics = {
+    0: '述品骨架', 1: '塑身是怎麼做到修飾的？', 2: '品質觀察與示範',
+    3: '壓力等級怎麼講', 4: '她的困擾 → 對應哪個結構', 5: '尺寸怎麼帶', R: '合規紅線',
+  };
   const title = document.title;
   const languageButtons = [...document.querySelectorAll('[data-language]')];
   const languageKey = 'muroshapelang';
-  const traditional = '來個側儲內兩則動務勢勻協員問啟單嘗圍團場壓實寬將對層幾強彈彎從復悅憑應捲撐擇數斷時暫曉會條構檢沒測湊滌瀏為無狀現環當疊矯確碼稱範紅級紹組結綜維網線縫縮績織繼續纖脫與著處規覽觀訊試該認語說調請諾講證識變讓貼資賣質軟較輕輪輸轉這連進過選邊鐘長開間隊際隨雙雜離頁項順頭題顯飾驗鬆麼點屬於後';
-  const simplified = '来个侧储内两则动务势匀协员问启单尝围团场压实宽将对层几强弹弯从复悦凭应卷撑择数断时暂晓会条构检没测凑涤浏为无状现环当叠矫确码称范红级绍组结综维网线缝缩绩织继续纤脱与着处规览观讯试该认语说调请诺讲证识变让贴资卖质软较轻轮输转这连进过选边钟长开间队际随双杂离页项顺头题显饰验松么点属于后';
+  const traditional = '來個側儲內兩則動務勢勻協員問啟單嘗圍團場壓實寬將對層幾強彈彎從復悅憑應捲撐擇數斷時暫曉會條構檢沒測湊滌瀏為無狀現環當疊矯確碼稱範紅級紹組結綜維網線縫縮績織繼續纖脫與著處規覽觀訊試該認語說調請諾講證識變讓貼資賣質軟較輕輪輸轉這連進過選邊鐘長開間隊際隨雙雜離頁項順頭題顯飾驗鬆麼點屬於後錯號階討還劃區擬擾帶註機';
+  const simplified = '来个侧储内两则动务势匀协员问启单尝围团场压实宽将对层几强弹弯从复悦凭应卷撑择数断时暂晓会条构检没测凑涤浏为无状现环当叠矫确码称范红级绍组结综维网线缝缩绩织继续纤脱与着处规览观讯试该认语说调请诺讲证识变让贴资卖质软较轻轮输转这连进过选边钟长开间队际随双杂离页项顺头题显饰验松么点属于后错号阶讨还划区拟扰带注机';
   const simplifiedCharacters = new Map([...traditional].map((char, index) => [char, simplified[index]]));
   let language = 'hant';
   let attempt = null;
@@ -46,6 +49,19 @@
     return node;
   }
 
+  function showStages(stages) {
+    if (!Array.isArray(stages)) return;
+    const field = openForm.elements.exam;
+    stages.forEach(({ exam, open }) => {
+      setText($('stage-status-' + exam), open ? '開放中' : '尚未開放');
+      const option = field.querySelector('[value="' + exam + '"]');
+      if (option) option.disabled = !open;
+    });
+    if (field.selectedOptions[0]?.disabled) {
+      field.value = [...field.options].find(option => !option.disabled)?.value ?? '';
+    }
+  }
+
   async function request(data) {
     const response = await fetch(api, {
       method: 'POST',
@@ -66,6 +82,26 @@
     setText($('result-details'), attempt.name + '｜第 ' + attempt.exam + ' 次');
     $('score').textContent = payload.score + ' / 100';
     setText($('compliance'), '合規紅線答對 ' + payload.compliance + ' / 3 題');
+    const review = payload.review || [];
+    const wrong = $('wrong-questions');
+    wrong.hidden = !review.some(question => question.wrong !== null);
+    const numbers = review.flatMap((question, index) => question.wrong ? [index + 1] : []);
+    setText(wrong, numbers.length ? '答錯題號：第 ' + numbers.join('、') + ' 題'
+      : review.some(question => question.exempt) ? '沒有扣分題' : '全部答對');
+    $('review').hidden = !review.length;
+    $('review-items').replaceChildren(...review.map((question, index) => {
+      const item = document.createElement('div');
+      item.className = 'review-item';
+      item.append(create('h4', (index + 1) + '．' + question.prompt));
+      if (question.selected !== null) {
+        const status = question.exempt ? '免扣分' : question.wrong ? '答錯' : '答對';
+        const selected = create('p', status + '｜你選：' + question.selected);
+        if (question.wrong) selected.className = 'review-wrong';
+        item.append(selected);
+      }
+      item.append(create('p', '正確答案：' + question.correct));
+      return item;
+    }));
     openForm.hidden = true;
     examForm.hidden = true;
     result.hidden = false;
@@ -131,7 +167,15 @@
       const token = localStorage.getItem(key) || crypto.randomUUID();
       localStorage.setItem(key, token);
       const payload = await request({ action: 'open', name, exam, password, token });
-      attempt = { name, exam, token, key, draft: JSON.parse(localStorage.getItem(key + ':draft') || '[]') };
+      const draftKey = key + ':draft';
+      const versionKey = key + ':paper';
+      const draft = JSON.parse(localStorage.getItem(draftKey) || '[]');
+      if (exam === 1 && payload.paperVersion && localStorage.getItem(versionKey) !== payload.paperVersion) {
+        draft[1] = null;
+        localStorage.setItem(draftKey, JSON.stringify(draft));
+      }
+      if (payload.paperVersion) localStorage.setItem(versionKey, payload.paperVersion);
+      attempt = { name, exam, token, key, draft, paperVersion: payload.paperVersion };
       openForm.elements.password.value = '';
       if ('score' in payload) showResult(payload);
       else showExam(payload);
@@ -158,7 +202,7 @@
     event.preventDefault();
     const submit = examForm.querySelector('[type=submit]');
     const leave = $('leave');
-    const { name, exam, token, key } = attempt;
+    const { name, exam, token, key, paperVersion } = attempt;
     const form = new FormData(examForm);
     const answers = Array.from({ length: 10 }, (_, index) => form.get('q' + index));
     if (answers.includes(null)) {
@@ -169,7 +213,7 @@
     leave.disabled = true;
     setText($('submit-status'), '');
     try {
-      const payload = await request({ action: 'submit', name, exam, token, answers: answers.map(Number) });
+      const payload = await request({ action: 'submit', name, exam, token, paperVersion, answers: answers.map(Number) });
       showResult(payload);
       try { localStorage.removeItem(key + ':draft'); } catch { /* The score is already recorded. */ }
     } catch (error) {
@@ -191,5 +235,9 @@
   if (!api) {
     openForm.querySelector('[type=submit]').disabled = true;
     setText($('open-status'), '測驗尚未開放，請等主管通知。');
+  } else {
+    request({ action: 'stages' }).then(payload => showStages(payload.stages)).catch(() => {
+      // Keep the default first-stage entry usable if the status check fails.
+    });
   }
 })();

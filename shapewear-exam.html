@@ -7,7 +7,7 @@
 <title>塑身知識測驗｜暮若</title>
 <script src="gate.js"></script>
 <script defer src="shapewear-exam-config.js"></script>
-<script defer src="shapewear-exam.js?v=20261211-bilingual"></script>
+<script defer src="shapewear-exam.js?v=20261211-stage-two"></script>
 <style>
   :root{color-scheme:light;--paper:#f9f2ee;--ink:#372631;--quiet:#675360;--brand:#542a40;--line:#dac9d1;--tint:#f7edf2}
   *{box-sizing:border-box}
@@ -48,6 +48,12 @@
   #result button{margin-top:1rem}
   .manager-entry{display:none;margin-top:.7rem;color:var(--brand);font-weight:700}
   main:has(select[name=name] option[value=思維]:checked) .manager-entry{display:inline-block}
+  .stage,.review-item{border-top:1px solid var(--line);padding:.75rem 0}
+  .stage h3,.review-item h4{font-size:1rem;margin:0 0 .2rem}
+  .stage ul{list-style:none;margin:.25rem 0 0;padding:0}
+  .stage li{display:flex;justify-content:space-between;gap:.75rem}
+  #review h3{margin:1.15rem 0 .45rem;font-size:1.12rem}
+  .review-wrong{color:#8c233d;font-weight:700}
 </style>
 </head>
 <body>
@@ -60,12 +66,18 @@
     </div>
   </div>
   <h1 data-i18n>塑身知識測驗</h1>
-  <p data-i18n>第 1 場｜第 0～2 段＋合規紅線｜共 10 題</p>
+  <p data-i18n>三階段測驗｜每場 10 題，皆含合規紅線</p>
 </div></header>
 <main class="wrap">
   <form id="open-form" class="card">
     <h2 data-i18n>開啟考卷</h2>
     <div class="fields">
+      <label class="field"><span data-i18n>測驗階段</span>
+        <select name="exam" required>
+          <option value="1" data-i18n>第 1 階段｜第 0～2 段</option>
+          <option value="2" data-i18n disabled>第 2 階段｜第 3～5 段</option>
+        </select>
+      </label>
       <label class="field"><span data-i18n>考試人員</span>
         <select name="name" required>
           <option value="" data-i18n>請先選擇自己的姓名</option>
@@ -76,7 +88,6 @@
           <option value="阿玲" data-i18n>阿玲</option><option value="Joanne" data-i18n>Joanne</option>
         </select>
       </label>
-      <input name="exam" type="hidden" value="1">
       <label class="field"><span data-i18n>本場開卷密碼</span>
         <input name="password" type="password" required maxlength="128" autocomplete="off">
       </label>
@@ -84,7 +95,6 @@
     <button type="submit" data-i18n>開卷</button>
     <p class="status" id="open-status" role="status"></p>
   </form>
-
   <a class="manager-entry" href="https://script.google.com/macros/s/AKfycbxG0AX1Nv2n1RsNG7_NE0_E157wEKvHaML3v-LiJunjREV5c8f55CGUQtTr0xaEHQuT8A/exec?view=manager" data-i18n>管理者模式</a>
 
   <form id="exam-form" hidden>
@@ -108,7 +118,29 @@
     <p id="result-details" class="muted"></p>
     <p id="score" class="score"></p>
     <p id="compliance"></p>
+    <p id="wrong-questions" hidden></p>
+    <div id="review" hidden>
+      <h3 data-i18n>逐題檢討</h3>
+      <p class="muted" data-i18n>題目以目前版本顯示。</p>
+      <div id="review-items"></div>
+    </div>
     <button type="button" class="secondary" id="restart" data-i18n>返回測驗首頁</button>
+  </section>
+
+  <section id="stage-progress" class="card">
+    <h2 data-i18n>三階段測驗進度</h2>
+    <section class="stage">
+      <h3 data-i18n>第 1 階段｜第 0～2 段＋合規紅線</h3>
+      <p id="stage-status-1" class="muted" data-i18n>開放中</p>
+    </section>
+    <section class="stage">
+      <h3 data-i18n>第 2 階段｜第 3～5 段＋合規紅線</h3>
+      <p id="stage-status-2" class="muted" data-i18n>尚未開放</p>
+    </section>
+    <section class="stage">
+      <h3 data-i18n>第 3 階段｜第 6～8 段＋合規紅線</h3>
+      <p id="stage-status-3" class="muted" data-i18n>尚未開放</p>
+    </section>
   </section>
 </main>
 </body>
