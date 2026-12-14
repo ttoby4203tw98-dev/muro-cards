@@ -7,7 +7,7 @@
 <title>塑身知識測驗｜暮若</title>
 <script src="gate.js"></script>
 <script defer src="shapewear-exam-config.js"></script>
-<script defer src="shapewear-exam.js?v=20261211-stage-two"></script>
+<script defer src="shapewear-exam.js?v=stage-three-v1"></script>
 <style>
   :root{color-scheme:light;--paper:#f9f2ee;--ink:#372631;--quiet:#675360;--brand:#542a40;--line:#dac9d1;--tint:#f7edf2}
   *{box-sizing:border-box}
@@ -66,7 +66,7 @@
     </div>
   </div>
   <h1 data-i18n>塑身知識測驗</h1>
-  <p data-i18n>三階段測驗｜每場 10 題，皆含合規紅線</p>
+  <p data-i18n>三階段測驗｜皆含合規紅線</p>
 </div></header>
 <main class="wrap">
   <form id="open-form" class="card">
@@ -76,6 +76,7 @@
         <select name="exam" required>
           <option value="1" data-i18n>第 1 階段｜第 0～2 段</option>
           <option value="2" data-i18n disabled>第 2 階段｜第 3～5 段</option>
+          <option value="3" data-i18n disabled>第 3 階段｜第 0～8 段總測驗（20 題）</option>
         </select>
       </label>
       <label class="field"><span data-i18n>考試人員</span>
@@ -101,7 +102,7 @@
     <section class="card">
       <h2 id="exam-heading" tabindex="-1"></h2>
       <p id="exam-details" class="muted"></p>
-      <p id="progress" data-i18n>已作答 0 / 10 題</p>
+      <p id="progress"></p>
     </section>
     <div id="questions"></div>
     <div class="card">
@@ -138,7 +139,7 @@
       <p id="stage-status-2" class="muted" data-i18n>尚未開放</p>
     </section>
     <section class="stage">
-      <h3 data-i18n>第 3 階段｜第 6～8 段＋合規紅線</h3>
+      <h3 data-i18n>第 3 階段｜第 0～8 段總測驗＋合規紅線</h3>
       <p id="stage-status-3" class="muted" data-i18n>尚未開放</p>
     </section>
   </section>

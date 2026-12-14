@@ -7,13 +7,14 @@
   const questions = $('questions');
   const topics = {
     0: '述品骨架', 1: '塑身是怎麼做到修飾的？', 2: '品質觀察與示範',
-    3: '壓力等級怎麼講', 4: '她的困擾 → 對應哪個結構', 5: '尺寸怎麼帶', R: '合規紅線',
+    3: '壓力等級怎麼講', 4: '她的困擾 → 對應哪個結構', 5: '尺寸怎麼帶',
+    6: '穿著不適怎麼提醒', 7: '從塑身搭到外穿', 8: '保養與穿著習慣', R: '合規紅線',
   };
   const title = document.title;
   const languageButtons = [...document.querySelectorAll('[data-language]')];
   const languageKey = 'muroshapelang';
-  const traditional = '來個側儲內兩則動務勢勻協員問啟單嘗圍團場壓實寬將對層幾強彈彎從復悅憑應捲撐擇數斷時暫曉會條構檢沒測湊滌瀏為無狀現環當疊矯確碼稱範紅級紹組結綜維網線縫縮績織繼續纖脫與著處規覽觀訊試該認語說調請諾講證識變讓貼資賣質軟較輕輪輸轉這連進過選邊鐘長開間隊際隨雙雜離頁項順頭題顯飾驗鬆麼點屬於後錯號階討還劃區擬擾帶註機';
-  const simplified = '来个侧储内两则动务势匀协员问启单尝围团场压实宽将对层几强弹弯从复悦凭应卷撑择数断时暂晓会条构检没测凑涤浏为无状现环当叠矫确码称范红级绍组结综维网线缝缩绩织继续纤脱与着处规览观讯试该认语说调请诺讲证识变让贴资卖质软较轻轮输转这连进过选边钟长开间队际随双杂离页项顺头题显饰验松么点属于后错号阶讨还划区拟扰带注机';
+  const traditional = '來個側儲內兩則動務勢勻協員問啟單嘗圍團場壓實寬將對層幾強彈彎從復悅憑應捲撐擇數斷時暫曉會條構檢沒測湊滌瀏為無狀現環當疊矯確碼稱範紅級紹組結綜維網線縫縮績織繼續纖脫與著處規覽觀訊試該認語說調請諾講證識變讓貼資賣質軟較輕輪輸轉這連進過選邊鐘長開間隊際隨雙雜離頁項順頭題顯飾驗鬆麼點屬於後錯號階討還劃區擬擾帶註機適養習慣覺達據週剛醫療標圍緊彈級纖攤陰掛輕顯駝脹圍晾裡擇';
+  const simplified = '来个侧储内两则动务势匀协员问启单尝围团场压实宽将对层几强弹弯从复悦凭应卷撑择数断时暂晓会条构检没测凑涤浏为无状现环当叠矫确码称范红级绍组结综维网线缝缩绩织继续纤脱与着处规览观讯试该认语说调请诺讲证识变让贴资卖质软较轻轮输转这连进过选边钟长开间队际随双杂离页项顺头题显饰验松么点属于后错号阶讨还划区拟扰带注机适养习惯觉达据周刚医疗标围紧弹级纤摊阴挂轻显驼胀围晾里择';
   const simplifiedCharacters = new Map([...traditional].map((char, index) => [char, simplified[index]]));
   let language = 'hant';
   let attempt = null;
@@ -81,7 +82,8 @@
   function showResult(payload) {
     setText($('result-details'), attempt.name + '｜第 ' + attempt.exam + ' 次');
     $('score').textContent = payload.score + ' / 100';
-    setText($('compliance'), '合規紅線答對 ' + payload.compliance + ' / 3 題');
+    const complianceTotal = attempt.exam === 3 ? 6 : 3;
+    setText($('compliance'), '合規紅線答對 ' + payload.compliance + ' / ' + complianceTotal + ' 題');
     const review = payload.review || [];
     const wrong = $('wrong-questions');
     wrong.hidden = !review.some(question => question.wrong !== null);
@@ -110,12 +112,13 @@
   }
 
   function updateProgress() {
-    setText($('progress'), '已作答 ' + questions.querySelectorAll(':checked').length + ' / 10 題');
+    setText($('progress'), '已作答 ' + questions.querySelectorAll(':checked').length + ' / ' + attempt.total + ' 題');
   }
 
   function showExam(payload) {
     setText($('exam-heading'), '第 ' + attempt.exam + ' 次塑身測驗');
-    setText($('exam-details'), attempt.name + '｜單選，每題 10 分');
+    attempt.total = payload.questions.length;
+    setText($('exam-details'), attempt.name + '｜單選，每題 ' + (100 / attempt.total) + ' 分');
     questions.replaceChildren(...payload.questions.flatMap((question, index) => {
       const group = document.createElement('fieldset');
       group.append(create('legend', (index + 1) + '．' + question.prompt));
@@ -202,11 +205,11 @@
     event.preventDefault();
     const submit = examForm.querySelector('[type=submit]');
     const leave = $('leave');
-    const { name, exam, token, key, paperVersion } = attempt;
+    const { name, exam, token, key, paperVersion, total } = attempt;
     const form = new FormData(examForm);
-    const answers = Array.from({ length: 10 }, (_, index) => form.get('q' + index));
+    const answers = Array.from({ length: total }, (_, index) => form.get('q' + index));
     if (answers.includes(null)) {
-      setText($('submit-status'), '請答完 10 題後再交卷。');
+      setText($('submit-status'), '請答完 ' + total + ' 題後再交卷。');
       return;
     }
     submit.disabled = true;
