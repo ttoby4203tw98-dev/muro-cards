@@ -40,7 +40,8 @@ window.MuroOptions = (function () {
   }
 
   function makeLists(rows, options) {
-    var names = rows.filter(function (r) { return r[0] === '人員'; }).map(function (r) { return r[1]; });
+    // Google 的 CSV 會把日期欄中部分文字標記留空，內容欄仍會保留「成員」。
+    var names = rows.filter(function (r) { return r[0] === '人員' || (!r[0] && r[2] === '成員'); }).map(function (r) { return r[1]; });
     var types = [];
     var optionNames = [];
     if (options.length && options[0][0] === '事項' && options[0][1] === '人員') {
@@ -61,7 +62,8 @@ window.MuroOptions = (function () {
     var applied = new Set();
     var inactive = {person:new Set(), event:new Set(), shipping:new Set()};
     rows.forEach(function (r) {
-      if (r[0] !== marker || !Object.hasOwn(lists, r[2]) || applied.has(r[1])) return;
+      if ((r[0] && r[0] !== marker) || !/^muro-[\da-f-]{36}$/.test(r[1]) ||
+          !Object.hasOwn(lists, r[2]) || applied.has(r[1])) return;
       try {
         var change = JSON.parse(r[3]);
         if (typeof change.id !== 'string' || typeof change.label !== 'string') return;
