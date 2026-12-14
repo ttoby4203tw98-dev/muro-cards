@@ -64,7 +64,7 @@
 
 <div class="wrap">
   <div class="card">
-    <div class="flabel">我是誰</div>
+    <div class="flabel">我是誰 <button type="button" id="personOptions">管理姓名</button></div>
     <div class="optrow" id="whoRow"></div>
     <div class="btnrow">
       <button class="punch b-in" id="btnIn">上班打卡</button>
@@ -89,6 +89,7 @@
   <footer><a href="team.html">← 回團隊首頁</a></footer>
 </div>
 
+<script src="muro-options.js?v=1"></script>
 <script>
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
 var SCRIPT_URL='https://script.google.com/macros/s/AKfycbxujluuIzHbqtxJJtssliT1bOiU8Q8J0NWhAbYJzGTueqUWaEKFhzraBMapcGLBq95QMg/exec';
@@ -96,7 +97,10 @@ var TOKEN='muro2026';
 var PUNCH_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('打卡');
 var MAIN_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv';
 
-var PEOPLE=['思維','秋悅','曉慧','Naby','諾諾','番茄','安琪','Neveah'];
+var menu=MuroOptions.connect({csv:MAIN_CSV,script:SCRIPT_URL,token:TOKEN});
+var PEOPLE=menu.ids('person');
+function personLabel(n){return menu.label('person',n);}
+var esc=MuroOptions.escape;
 var who=null;
 
 function pidx(n){var i=PEOPLE.indexOf(n);if(i<0){i=0;for(var j=0;j<n.length;j++)i=(i*31+n.charCodeAt(j))>>>0;}return i%12;}
@@ -112,8 +116,9 @@ function buildRecCtrl(){
     b.onclick=function(){recPeriod=p.v;[].forEach.call(pr.children,function(x){x.classList.remove('on');});b.classList.add('on');renderRec();};
     pr.appendChild(b);});
   var fr=document.getElementById('filterRow');fr.innerHTML='';
-  ['全部'].concat(PEOPLE).forEach(function(n){
-    var b=document.createElement('button');b.className='fopt'+(n===recWho?' on':'');b.textContent=n;
+  var historical=allPunch ? allPunch.map(function(row){return row.name;}).filter(Boolean) : [];
+  Array.from(new Set(['全部'].concat(menu.ids('person',true),historical))).forEach(function(n){
+    var b=document.createElement('button');b.className='fopt'+(n===recWho?' on':'');b.textContent=personLabel(n);
     b.onclick=function(){recWho=n;[].forEach.call(fr.children,function(x){x.classList.remove('on');});b.classList.add('on');renderRec();};
     fr.appendChild(b);});
 }
@@ -125,7 +130,7 @@ function loadRecords(){
       var n=(rows[i][1]||'').trim(),ty=(rows[i][2]||'').trim(),tm=(rows[i][3]||'').trim();
       var k=n+'|'+d;map[k]=map[k]||{date:d,name:n,in:'',out:''};
       if(ty==='上班')map[k].in=tm;else if(ty==='下班')map[k].out=tm;}
-    allPunch=Object.keys(map).map(function(k){return map[k];});renderRec();
+    allPunch=Object.keys(map).map(function(k){return map[k];});buildRecCtrl();renderRec();
   }).catch(function(){allPunch=[];renderRec();});
 }
 function renderRec(){
@@ -135,12 +140,12 @@ function renderRec(){
   var start=periodStart();
   var recs=allPunch.filter(function(r){return r.date>=start&&(recWho==='全部'||r.name===recWho);});
   recs.sort(function(a,b){return a.date<b.date?1:(a.date>b.date?-1:(a.name<b.name?-1:1));});
-  var days={};recs.forEach(function(r){days[r.name]=days[r.name]||{};days[r.name][r.date]=1;});
+  var days=Object.create(null);recs.forEach(function(r){days[r.name]=days[r.name]||{};days[r.name][r.date]=1;});
   var names=Object.keys(days).sort();
-  stat.innerHTML=names.length?('本期打卡天數：'+names.map(function(n){return n+' <b>'+Object.keys(days[n]).length+'</b> 天';}).join('　')):'';
+  stat.innerHTML=names.length?('本期打卡天數：'+names.map(function(n){return esc(personLabel(n))+' <b>'+Object.keys(days[n]).length+'</b> 天';}).join('　')):'';
   if(!recs.length){list.className='empty';list.textContent='這段期間沒有打卡紀錄。';return;}
   list.className='';
-  list.innerHTML=recs.map(function(r){return '<div class="trow"><span class="tname" style="min-width:70px">'+r.date.slice(5).replace('-','/')+'</span><span style="min-width:52px;font-weight:700">'+r.name+'</span>'+(r.in?'<span class="tin">上 '+r.in+'</span>':'<span class="tmiss">缺上班</span>')+(r.out?'<span class="tout">下 '+r.out+'</span>':'<span class="tmiss">缺下班</span>')+'</div>';}).join('');
+  list.innerHTML=recs.map(function(r){return '<div class="trow"><span class="tname" style="min-width:70px">'+r.date.slice(5).replace('-','/')+'</span><span style="min-width:52px;font-weight:700">' +esc(personLabel(r.name))+'</span>'+(r.in?'<span class="tin">上 '+esc(r.in)+'</span>':'<span class="tmiss">缺上班</span>')+(r.out?'<span class="tout">下 '+esc(r.out)+'</span>':'<span class="tmiss">缺下班</span>')+'</div>';}).join('');
 }
 
 function tick(){
@@ -154,7 +159,7 @@ setInterval(tick,1000);tick();
 function buildWho(){
   var r=document.getElementById('whoRow');r.innerHTML='';
   PEOPLE.forEach(function(n){
-    var b=document.createElement('button');b.className='opt s-p'+pidx(n);b.textContent=n;
+    var b=document.createElement('button');b.className='opt s-p'+pidx(n)+(who===n?' on':'');b.textContent=personLabel(n);
     b.onclick=function(){who=n;[].forEach.call(r.children,function(x){x.classList.remove('on');});b.classList.add('on');hideMsg();};
     r.appendChild(b);
   });
@@ -179,7 +184,7 @@ function loadToday(){
   fetch(PUNCH_CSV+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
     var rows=parseCSV(t);
     if(rows.length&&(rows[0][0]||'').indexOf('日期')===-1){renderToday({});return;} // 分頁尚未建立
-    var tk=todayKey(),rec={};
+    var tk=todayKey(),rec=Object.create(null);
     for(var i=1;i<rows.length;i++){
       if(normDate(rows[i][0])!==tk)continue;
       var n=(rows[i][1]||'').trim(),ty=(rows[i][2]||'').trim(),tm=(rows[i][3]||'').trim();
@@ -189,15 +194,17 @@ function loadToday(){
     renderToday(rec);
   }).catch(function(){renderToday({});});
 }
+var lastToday={};
 function renderToday(rec){
+  lastToday=rec;
   var el=document.getElementById('tlist');
   var names=Object.keys(rec);
   if(!names.length){el.className='empty';el.textContent='今天還沒有人打卡。';return;}
   el.className='';
   el.innerHTML=names.map(function(n){
-    return '<div class="trow"><span class="tname">'+n+'</span>'+
-      (rec[n].in?'<span class="tin">上班 '+rec[n].in+'</span>':'<span class="tmiss">未打上班卡</span>')+
-      (rec[n].out?'<span class="tout">下班 '+rec[n].out+'</span>':'')+
+    return '<div class="trow"><span class="tname">'+esc(personLabel(n))+'</span>'+
+      (rec[n].in?'<span class="tin">上班 '+esc(rec[n].in)+'</span>':'<span class="tmiss">未打上班卡</span>')+
+      (rec[n].out?'<span class="tout">下班 '+esc(rec[n].out)+'</span>':'')+
       '</div>';
   }).join('');
 }
@@ -229,18 +236,19 @@ function checkPlace(ok){
 
 function punch(type){
   if(!who){showMsg('warn','先選一下你是誰再打卡喔');return;}
-  checkPlace(function(){doPunch(type);});
+  var selected=who;
+  checkPlace(function(){if(PEOPLE.indexOf(selected)>-1)doPunch(type,selected);else showMsg('warn','名單已更新，請重新選姓名');});
 }
-function doPunch(type){
+function doPunch(type,selected){
   document.getElementById('btnIn').disabled=true;
   document.getElementById('btnOut').disabled=true;
   showMsg('warn','打卡中…');
   fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
-    body:JSON.stringify({token:TOKEN,action:'punch',name:who,type:type})})
+    body:JSON.stringify({token:TOKEN,action:'punch',name:selected,type:type})})
   .then(function(r){return r.text();})
   .then(function(t){
-    if(t.indexOf('ok')===0){showMsg('good','✅ '+who+'　'+type+'打卡成功　'+t.slice(3));}
-    else if(t.indexOf('dup')===0){showMsg('warn','⚠️ '+who+' 今天已經打過'+type+'卡了（'+t.slice(4)+'）');}
+    if(t.indexOf('ok')===0){showMsg('good','✅ '+personLabel(selected)+'　'+type+'打卡成功　'+t.slice(3));}
+    else if(t.indexOf('dup')===0){showMsg('warn','⚠️ '+personLabel(selected)+' 今天已經打過'+type+'卡了（'+t.slice(4)+'）');}
     else{showMsg('bad','打卡失敗，請再試一次');}
     loadToday();loadRecords();
   })
@@ -253,16 +261,13 @@ function doPunch(type){
 document.getElementById('btnIn').onclick=function(){punch('上班');};
 document.getElementById('btnOut').onclick=function(){punch('下班');};
 
-// 人員名單跟行事曆共用：主表中「日期欄=人員」的列
-fetch(MAIN_CSV+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
-  var rows=parseCSV(t),ppl=[];
-  for(var i=1;i<rows.length;i++){
-    if((rows[i][0]||'').trim()!=='人員')continue;
-    var n=(rows[i][1]||'').trim();
-    if(n&&n!=='全體'&&ppl.indexOf(n)===-1)ppl.push(n);
-  }
-  if(ppl.length){PEOPLE=ppl;buildWho();buildRecCtrl();}
-}).catch(function(){});
+menu.attach('personOptions','person');
+menu.onChange(function(){
+  PEOPLE=menu.ids('person');
+  if(PEOPLE.indexOf(who)<0)who=null;
+  buildWho();buildRecCtrl();renderRec();renderToday(lastToday);
+});
+menu.refresh();
 
 buildWho();
 loadToday();

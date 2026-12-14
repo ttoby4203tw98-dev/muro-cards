@@ -137,7 +137,7 @@
   <div class="detail" id="detail">
     <div class="detail-head">
       <h3 id="dtitle">選一個日期</h3>
-      <button class="addbtn" id="mgrBtn" style="background:#f0e8e3;color:#6b3f52;margin-right:6px;">⚙ 人員</button><button class="addbtn" id="addBtn" style="display:none;">＋ 新增</button>
+      <button type="button" id="mgrBtn">管理姓名</button><button type="button" id="typeMgrBtn">管理事項</button><button class="addbtn" id="addBtn" style="display:none;">＋ 新增</button>
     </div>
     <div id="dlist" class="empty">點上面月曆的任一天，可以看當天細節、新增休假或班表。</div>
   </div>
@@ -145,26 +145,13 @@
   <div class="status" id="status">資料載入中…</div>
 </div>
 
-<div class="overlay" id="mgrOverlay">
-  <div class="sheet-form">
-    <h4>管理人員</h4>
-    <div id="mgrList"></div>
-    <div class="flabel">新增人員</div>
-    <div style="display:flex;gap:8px;">
-      <input type="text" id="newName" placeholder="輸入名字" style="flex:1;">
-      <button id="addName" style="border:none;border-radius:10px;padding:0 18px;font-weight:800;background:var(--plum2);color:#fff;cursor:pointer;">新增</button>
-    </div>
-    <div class="form-actions"><button class="btn-cancel" id="mgrClose">關閉</button></div>
-  </div>
-</div>
-
 <!-- 新增紀錄表單 -->
 <div class="overlay" id="overlay">
   <div class="sheet-form">
     <h4 id="ftitle">新增紀錄</h4>
-    <div class="flabel">事項</div>
+    <div class="flabel">事項 <button type="button" id="typeFormOptions">管理事項</button></div>
     <div class="optrow" id="whatRow"></div>
-    <div class="flabel">人員</div>
+    <div class="flabel">人員 <button type="button" id="personFormOptions">管理姓名</button></div>
     <div class="optrow" id="whoRow"></div>
     <div class="flabel">備註（可留空）</div>
     <input type="text" id="fnote" placeholder="例如：晚上8點開播">
@@ -176,23 +163,25 @@
   </div>
 </div>
 
+<script src="muro-options.js?v=1"></script>
 <script>
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
 var CSV_URL='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv';
 var SCRIPT_URL='https://script.google.com/macros/s/AKfycbxujluuIzHbqtxJJtssliT1bOiU8Q8J0NWhAbYJzGTueqUWaEKFhzraBMapcGLBq95QMg/exec';
 var TOKEN='muro2026';
 
-// 預設選項（若試算表有「選項」分頁，會以分頁內容為準，可自行編輯）
-var TYPES=['休假','事假','病假','活動日-禁休','蝦皮活動'];
+var menu=MuroOptions.connect({csv:CSV_URL,script:SCRIPT_URL,token:TOKEN});
+var TYPES=menu.ids('event');
 var SHOPEE_TYPE='蝦皮活動';
-var PEOPLE=['思維','秋悅','曉慧','Naby','諾諾','番茄','安琪','Neveah','全體'];
-var OPT_URL=CSV_URL+'&sheet='+encodeURIComponent('選項');
+var PEOPLE=menu.ids('person').concat('全體');
+var esc=MuroOptions.escape;
+function personLabel(n){return menu.label('person',n);}
+function eventLabel(n){return menu.label('event',n);}
 
 var events={}; // 'YYYY-MM-DD' -> [{name,what,note}]
 var cur=new Date(); cur.setDate(1);
 var selKey=null, fWhat=null, fWho=null;
 var pending=[];
-var sheetPeople=false; // 剛送出的新增/刪除，避免被 Google 的延遲蓋掉
 
 function pidx(name){
   var i=PEOPLE.indexOf(name);
@@ -204,7 +193,7 @@ function scls(name){return 's-p'+pidx(name);}  // 實色（手機版標籤）
 function renderLegend(){
   var lg=document.getElementById('legend');lg.innerHTML='';
   PEOPLE.forEach(function(p){
-    var s=document.createElement('span');s.className=cls(p);s.textContent=p;lg.appendChild(s);
+    var s=document.createElement('span');s.className=cls(p);s.textContent=personLabel(p);lg.appendChild(s);
   });
 }
 // 橫幅事件：蝦皮活動 → shopee；活動日 開頭 → norest；其餘回傳空字串
@@ -216,7 +205,7 @@ function bannerKind(e){
 }
 function bannerText(e){
   if(e.note)return e.note;
-  return e.what.replace('活動日-','');
+  return eventLabel(e.what).replace('活動日-','');
 }
 function pad(n){return (n<10?'0':'')+n;}
 function key(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
@@ -243,16 +232,14 @@ function normDate(s){
 
 function load(){
   fetch(CSV_URL+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
-    var rows=parseCSV(t); events={}; var ppl=[];
+    var rows=parseCSV(t); events={};
     for(var i=1;i<rows.length;i++){
       var c0=(rows[i][0]||'').trim();
-      if(c0==='人員'){var pn=(rows[i][1]||'').trim();if(pn&&ppl.indexOf(pn)===-1)ppl.push(pn);continue;}
       var d=normDate(c0); if(!d)continue;
       var name=(rows[i][1]||'').trim(), what=(rows[i][2]||'').trim(), note=(rows[i][3]||'').trim();
       if(!name&&!what)continue;
       (events[d]=events[d]||[]).push({name:name,what:what,note:note});
     }
-    if(ppl.length){PEOPLE=ppl;sheetPeople=true;renderLegend();}
     // 套用 10 分鐘內的暫存操作（Google 資料有時慢幾秒才更新）
     var nowTs=Date.now();
     pending=pending.filter(function(p){return nowTs-p.ts<600000;});
@@ -298,13 +285,13 @@ function render(){
     }
     var show=evs.slice(0,3);
     for(var j=0;j<show.length;j++){
-      html+='<span class="chip '+cls(show[j].name)+'">'+show[j].what+'-'+show[j].name+'</span>';
+      html+='<span class="chip '+cls(show[j].name)+'">'+esc(eventLabel(show[j].what))+'-'+esc(personLabel(show[j].name))+'</span>';
     }
     if(evs.length>3)html+='<span class="more">+'+(evs.length-3)+'</span>';
     // 手機版迷你標籤：顯示人名（全體事件顯示事項簡稱）
     evs.slice(0,3).forEach(function(e){
-      var label=(e.name==='全體')?e.what.replace('活動日-','').slice(0,3):e.name;
-      html+='<span class="mchip '+scls(e.name)+'">'+label+'</span>';
+      var label=(e.name==='全體')?eventLabel(e.what).replace('活動日-','').slice(0,3):personLabel(e.name);
+      html+='<span class="mchip '+scls(e.name)+'">'+esc(label)+'</span>';
     });
     if(evs.length>3)html+='<span class="mmore">+'+(evs.length-3)+'</span>';
     cell.innerHTML=html;
@@ -327,9 +314,9 @@ function showDetail(k){
   el.innerHTML='';
   evs.forEach(function(e){
     var row=document.createElement('div');row.className='row';
-    row.innerHTML='<span class="who">'+e.name+'</span>'+
-      '<span class="what '+(bannerKind(e)||cls(e.name))+'">'+(e.what||'—')+'</span>'+
-      (e.note?'<span class="note">'+e.note+'</span>':'');
+    row.innerHTML='<span class="who">'+esc(personLabel(e.name))+'</span>'+
+      '<span class="what '+(bannerKind(e)||cls(e.name))+'">'+esc(eventLabel(e.what)||'—')+'</span>'+
+      (e.note?'<span class="note">'+esc(e.note)+'</span>':'');
     if(SCRIPT_URL){
       var del=document.createElement('button');del.className='delbtn';del.textContent='✕';
       del.onclick=function(ev){ev.stopPropagation();removeRec(k,e);};
@@ -343,17 +330,17 @@ function showDetail(k){
 function buildOpts(){
   var wr=document.getElementById('whatRow');wr.innerHTML='';
   TYPES.forEach(function(t){
-    var b=document.createElement('button');b.className='opt';b.textContent=t;
+    var b=document.createElement('button');b.className='opt'+(t===fWhat?' on':'');b.textContent=eventLabel(t);
     b.onclick=function(){fWhat=t;[].forEach.call(wr.children,function(x){x.classList.remove('on');});b.classList.add('on');
       var isB=bannerKind({what:t});
       document.getElementById('fnote').placeholder=isB?'例如：9.9 超級購物節':'例如：晚上8點開播';
-      if(isB&&PEOPLE.indexOf('全體')>-1){fWho='全體';[].forEach.call(document.getElementById('whoRow').children,function(x){x.classList.toggle('on',x.textContent==='全體');});}
+      if(isB&&PEOPLE.indexOf('全體')>-1){fWho='全體';[].forEach.call(document.getElementById('whoRow').children,function(x){x.classList.toggle('on',x.dataset.person==='全體');});}
     };
     wr.appendChild(b);
   });
   var pr=document.getElementById('whoRow');pr.innerHTML='';
   PEOPLE.forEach(function(t){
-    var b=document.createElement('button');b.className='opt';b.textContent=t;
+    var b=document.createElement('button');b.className='opt'+(t===fWho?' on':'');b.textContent=personLabel(t);b.dataset.person=t;
     b.onclick=function(){fWho=t;[].forEach.call(pr.children,function(x){x.classList.remove('on');});b.classList.add('on');};
     pr.appendChild(b);
   });
@@ -400,55 +387,26 @@ function post(data){
   fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(data)});
 }
 
-function renderMgr(){
-  var el=document.getElementById('mgrList');el.innerHTML='';
-  PEOPLE.forEach(function(n){
-    var row=document.createElement('div');row.className='row';
-    row.innerHTML='<span class="who">'+n+'</span><span class="what '+cls(n)+'">顏色</span>';
-    var d=document.createElement('button');d.className='delbtn';d.textContent='✕';
-    d.onclick=function(){post({action:'delete',date:'人員',name:n,what:'成員'});
-      PEOPLE=PEOPLE.filter(function(x){return x!==n;});renderMgr();renderLegend();render();};
-    row.appendChild(d);el.appendChild(row);
-  });
-}
-document.getElementById('mgrBtn').onclick=function(){
-  if(!sheetPeople){PEOPLE.forEach(function(n){post({action:'add',date:'人員',name:n,what:'成員',note:''});});sheetPeople=true;}
-  renderMgr();document.getElementById('mgrOverlay').classList.add('show');
-};
-document.getElementById('mgrClose').onclick=function(){document.getElementById('mgrOverlay').classList.remove('show');};
-document.getElementById('mgrOverlay').onclick=function(e){if(e.target===this)this.classList.remove('show');};
-document.getElementById('addName').onclick=function(){
-  var v=document.getElementById('newName').value.trim();if(!v)return;
-  if(PEOPLE.indexOf(v)===-1){post({action:'add',date:'人員',name:v,what:'成員',note:''});PEOPLE.push(v);}
-  document.getElementById('newName').value='';renderMgr();renderLegend();render();
-};
 document.getElementById('prev').onclick=function(){cur.setMonth(cur.getMonth()-1);render();};
 document.getElementById('next').onclick=function(){cur.setMonth(cur.getMonth()+1);render();};
 document.getElementById('todayBtn').onclick=function(){cur=new Date();cur.setDate(1);selKey=key(new Date());render();showDetail(selKey);};
 
-function loadOptions(){
-  fetch(OPT_URL).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
-    var rows=parseCSV(t);
-    // 防呆：標題列必須是「事項／人員」，否則代表「選項」分頁不存在（Google 會回傳主資料表），一律忽略
-    if(!rows.length)return;
-    var h0=(rows[0][0]||'').trim(),h1=(rows[0][1]||'').trim();
-    if(h0.indexOf('事項')===-1||h1.indexOf('人員')===-1)return;
-    var types=[],people=[];
-    for(var i=1;i<rows.length;i++){
-      var a=(rows[i][0]||'').trim(),b=(rows[i][1]||'').trim();
-      if(a&&!/\d{4}[\/\-]/.test(a)&&types.indexOf(a)===-1)types.push(a);
-      if(b&&people.indexOf(b)===-1)people.push(b);
-    }
-    if(types.length){TYPES=types;if(TYPES.indexOf(SHOPEE_TYPE)===-1)TYPES.push(SHOPEE_TYPE);}
-    if(people.length)PEOPLE=people;
-    renderLegend();render();if(selKey)showDetail(selKey);
-  }).catch(function(){});
-}
+menu.attach('mgrBtn','person');
+menu.attach('personFormOptions','person');
+menu.attach('typeMgrBtn','event');
+menu.attach('typeFormOptions','event');
+menu.onChange(function(){
+  TYPES=menu.ids('event');
+  PEOPLE=menu.ids('person').concat('全體');
+  if(PEOPLE.indexOf(fWho)<0)fWho=null;
+  buildOpts();renderLegend();render();
+  if(selKey)showDetail(selKey);
+});
 
 renderLegend();
 render();
 load();
-loadOptions();
+menu.refresh();
 setInterval(load,60000);
 </script>
 </body>

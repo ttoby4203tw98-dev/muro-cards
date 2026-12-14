@@ -127,7 +127,7 @@
 
 <div class="wrap">
   <div class="card">
-    <div class="flabel">我是誰（打勾會記上名字）</div>
+    <div class="flabel">我是誰（打勾會記上名字） <button type="button" id="shippingOptions">管理姓名</button></div>
     <div class="optrow" id="whoRow"></div>
   </div>
 
@@ -159,6 +159,7 @@
   <footer><a href="team.html">← 回團隊首頁</a></footer>
 </div>
 
+<script src="muro-options.js?v=1"></script>
 <script>
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
 var SCRIPT_URL='https://script.google.com/macros/s/AKfycbxujluuIzHbqtxJJtssliT1bOiU8Q8J0NWhAbYJzGTueqUWaEKFhzraBMapcGLBq95QMg/exec';
@@ -200,7 +201,9 @@ var BLOCKS=[
 BLOCKS.forEach(function(b){b.all=[];b.sections.forEach(function(s){s.steps.forEach(function(x){b.all.push(x);});});});
 function blk(k){for(var i=0;i<BLOCKS.length;i++)if(BLOCKS[i].k===k)return BLOCKS[i];return BLOCKS[0];}
 
-var PEOPLE=['思維','秋悅','曉慧']; // 出貨流程固定三人，不跟打卡名單連動（順序同打卡，顏色才一致）
+var menu=MuroOptions.connect({csv:'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv',script:SCRIPT_URL,token:TOKEN});
+var PEOPLE=menu.ids('shipping');
+function personLabel(n){return menu.label('shipping',n);}
 var who=null,cur='下單';
 var S={}; // 各區塊今天的狀態 {steps,ans,note}
 var saveTimers={},sheetReady=false,allRec=null;
@@ -219,7 +222,7 @@ function LS(k){return 'muro_ship2_'+todayKey()+'_'+k;}
 function buildWho(){
   var r=document.getElementById('whoRow');r.innerHTML='';
   PEOPLE.forEach(function(n){
-    var b=document.createElement('button');b.className='opt s-p'+pidx(n)+(who===n?' on':'');b.textContent=n;
+    var b=document.createElement('button');b.className='opt s-p'+pidx(n)+(who===n?' on':'');b.textContent=personLabel(n);
     b.onclick=function(){who=n;try{localStorage.setItem('muro_ship_who',n);}catch(e){}
       [].forEach.call(r.children,function(x){x.classList.remove('on');});b.classList.add('on');hideMsg();};
     r.appendChild(b);
@@ -364,7 +367,7 @@ function namesOf(day){
   var w={};['下單','出貨','舊版'].forEach(function(k){var r=day[k];if(!r)return;
     var st=(r.bag&&r.bag.steps)||{};Object.keys(st).forEach(function(x){if(st[x].by)w[st[x].by]=1;});
     if(!Object.keys(st).length&&r.who)w[r.who]=1;});
-  return Object.keys(w).join('・');
+  return Object.keys(w).map(personLabel).join('・');
 }
 function tagOf(label,r){
   if(!r)return '<span class="tst none">'+label+'　未開始</span>';
@@ -451,6 +454,14 @@ BLOCKS.forEach(function(b){
 try{who=localStorage.getItem('muro_ship_who')||null;}catch(e){}
 try{var tb=localStorage.getItem('muro_ship_tab');if(tb==='下單'||tb==='出貨')cur=tb;}catch(e){}
 
+menu.attach('shippingOptions','shipping');
+menu.onChange(function(){
+  PEOPLE=menu.ids('shipping');
+  if(PEOPLE.indexOf(who)<0)who=null;
+  buildWho();render(false);
+  if(allRec)renderRec();
+});
+menu.refresh();
 buildWho();render(true);loadRecords();
 setInterval(loadRecords,60000);
 </script>
