@@ -121,7 +121,13 @@
   </form>
   <form id="managerEditor" hidden>
     <label>人員<select id="managerPerson" required></select></label>
-    <label>上班時間<input id="managerStart" type="time" required></label>
+    <label>班別<select id="managerStart" required>
+      <option value="" selected disabled>選擇班別</option>
+      <option value="06:00">早早班・06:00</option>
+      <option value="09:00">早班・09:00</option>
+      <option value="14:00">中班・14:00</option>
+      <option value="20:00">晚班・20:00</option>
+    </select></label>
     <p class="manager-note">出勤依行事曆。有休假就不用打卡。</p>
     <button type="submit" class="fopt on" id="managerSave">儲存班表</button>
     <button type="button" class="fopt" id="managerClear">移除此人的上班時間</button>
@@ -313,7 +319,14 @@ document.getElementById('btnIn').onclick=punch;
   }
   function fill(){
     var current=Object.hasOwn(schedules,person.value)?schedules[person.value]:null;
+    var previous=start.querySelector('[data-previous-start]');
+    if(previous)previous.remove();
     start.value=current?current.start:'';
+    if(current&&!start.value){
+      var existing=new Option('原上班時間・'+current.start,current.start);
+      existing.dataset.previousStart='';
+      start.add(existing);start.value=current.start;
+    }
     clear.hidden=!current;
   }
   function logout(){session='';schedules=Object.create(null);login.reset();editor.reset();editor.hidden=true;login.hidden=false;status.textContent='';}
