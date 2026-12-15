@@ -29,11 +29,10 @@
   .s-p0{background:#C2185B;}.s-p1{background:#00838F;}.s-p2{background:#7B3FBF;}.s-p3{background:#37474F;}
   .s-p4{background:#148F62;}.s-p5{background:#D6308A;}.s-p6{background:#C77800;}.s-p7{background:#E05716;}
   .s-p8{background:#33698C;}.s-p9{background:#A08A00;}.s-p10{background:#0E7C9E;}.s-p11{background:#7A6F52;}
-  .btnrow{display:flex;gap:12px;margin-top:16px;}
+  .btnrow{display:flex;margin-top:16px;}
   .punch{flex:1;border:none;border-radius:16px;font-size:19px;font-weight:800;padding:18px 0;cursor:pointer;color:#fff;letter-spacing:2px;}
   .punch:disabled{opacity:.4;}
   .b-in{background:#148F62;}
-  .b-out{background:var(--plum2);}
   #msg{margin-top:14px;font-size:15px;font-weight:700;text-align:center;border-radius:12px;padding:12px;display:none;}
   #msg.good{display:block;background:#E6F4EC;color:#146C48;}
   #msg.warn{display:block;background:#FCF3D7;color:#8a6a10;}
@@ -42,16 +41,26 @@
   .trow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px dashed var(--line);font-size:15px;}
   .trow:first-of-type{border-top:none;}
   .tname{font-weight:800;min-width:64px;}
-  .tin,.tout{font-size:13px;border-radius:6px;padding:2px 9px;font-weight:700;}
-  .tin{background:#E6F4EC;color:#146C48;}
-  .tout{background:#F0E7EE;color:#6b3f52;}
-  .tmiss{font-size:13px;color:#c9b3bd;}
+  .tin{font-size:13px;border-radius:6px;padding:2px 9px;font-weight:700;background:#E6F4EC;color:#146C48;}
   .empty{color:var(--ink2);font-size:14px;}
+  .rules summary{cursor:pointer;color:var(--plum2);font-weight:800;}
+  .rules ul{margin:10px 0 0;padding-left:1.3em;font-size:14px;line-height:1.7;}
+  .rules li+li{margin-top:6px;}
   .fopt{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px;font-size:13.5px;font-weight:700;cursor:pointer;color:var(--ink2);}
   .fopt.on{border-color:var(--plum2);background:var(--plum2);color:#fff;}
   #statLine b{color:var(--plum2);}
   footer{text-align:center;margin-top:22px;font-size:12px;color:#b9a8b0;}
   footer a{color:var(--rose);}
+  .manager-trigger{margin-left:6px;}
+  .manager{width:min(440px,calc(100% - 30px));max-height:calc(100% - 38px);overflow:auto;margin:auto;border:1px solid var(--line);border-radius:18px;padding:20px;color:var(--ink);background:white;}
+  .manager::backdrop{background:#372a306e;}
+  .manager h2{color:var(--plum2);font-size:19px;}
+  .manager label{display:block;margin:10px 0;font-size:14px;}
+  .manager input:not([type=checkbox]),.manager select{display:block;width:100%;padding:8px;margin-top:4px;border:1px solid var(--line);border-radius:8px;font:inherit;}
+  .manager fieldset{padding:8px 10px;margin:10px 0;border:1px solid var(--line);border-radius:8px;}
+  .manager fieldset label{display:inline-block;margin:2px 9px 2px 0;}
+  .manager .fopt{margin:4px 6px 4px 0;}
+  .manager-status{min-height:1.6em;font-size:14px;color:var(--plum2);margin-top:5px;}
 </style>
 </head>
 <body>
@@ -64,14 +73,24 @@
 
 <div class="wrap">
   <div class="card">
-    <div class="flabel">我是誰 <button type="button" id="personOptions">管理姓名</button></div>
+    <div class="flabel">我是誰 <button type="button" id="personOptions">管理姓名</button><button type="button" class="fopt manager-trigger" id="manageAttendance">管理編輯</button></div>
     <div class="optrow" id="whoRow"></div>
     <div class="btnrow">
-      <button class="punch b-in" id="btnIn">上班打卡</button>
-      <button class="punch b-out" id="btnOut">下班打卡</button>
+      <button type="button" class="punch b-in" id="btnIn">打卡</button>
     </div>
     <div id="msg"></div>
   </div>
+
+  <details class="card rules">
+    <summary>打卡規則</summary>
+    <ul>
+      <li>上班時選擇自己的姓名並打卡。每天以第一次成功打卡的時間為準。</li>
+      <li>上班時間依班表。每班寬限 5 分鐘，超出寬限的分鐘才計入本月遲到累計。</li>
+      <li>準時或提早打卡，每個排班日可抵扣本月已累計的遲到時間，最多 5 分鐘。寬限內晚到不計入累計，也不抵扣。餘額最低為 0，抵扣不跨月。</li>
+      <li>月底以最終累計分鐘試算。0～60 分鐘，每分鐘 0.01%。61～100 分鐘，每分鐘 0.015%。101 分鐘起，每分鐘 0.02%。全月累計分鐘使用同一級距的費率。</li>
+      <li>2026 年 12 月為試行期，實際扣薪為 0。2027 年 1 月起重新累計。忘記打卡或記錄異常，請於下一個工作日通知主管核對。</li>
+    </ul>
+  </details>
 
   <div class="card today">
     <h2>📋 今日打卡狀況</h2>
@@ -89,15 +108,31 @@
   <footer><a href="team.html">← 回團隊首頁</a></footer>
 </div>
 
+<dialog class="manager" id="attendanceManager" aria-labelledby="managerTitle">
+  <h2 id="managerTitle">管理上班時間</h2>
+  <form id="managerLogin">
+    <label>主管密碼<input id="managerPassword" type="password" autocomplete="current-password" required></label>
+    <button type="submit" class="fopt on" id="managerUnlock">解鎖</button>
+  </form>
+  <form id="managerEditor" hidden>
+    <label>人員<select id="managerPerson" required></select></label>
+    <label>上班時間<input id="managerStart" type="time" required></label>
+    <fieldset id="managerDays"><legend>適用星期</legend></fieldset>
+    <button type="submit" class="fopt on" id="managerSave">儲存班表</button>
+    <button type="button" class="fopt" id="managerClear">移除此人的上班時間</button>
+  </form>
+  <button type="button" class="fopt" id="managerClose">關閉</button>
+  <p class="manager-status" id="managerStatus" role="status"></p>
+</dialog>
+
 <script src="muro-options.js?v=2"></script>
 <script>
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
 var SCRIPT_URL='https://script.google.com/macros/s/AKfycbxujluuIzHbqtxJJtssliT1bOiU8Q8J0NWhAbYJzGTueqUWaEKFhzraBMapcGLBq95QMg/exec';
-var TOKEN='muro2026';
 var PUNCH_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('打卡');
 var MAIN_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv';
 
-var menu=MuroOptions.connect({csv:MAIN_CSV,script:SCRIPT_URL,token:TOKEN});
+var menu=MuroOptions.connect({csv:MAIN_CSV});
 var PEOPLE=menu.ids('person');
 function personLabel(n){return menu.label('person',n);}
 var esc=MuroOptions.escape;
@@ -128,8 +163,8 @@ function loadRecords(){
     if(rows.length&&(rows[0][0]||'').indexOf('日期')===-1){allPunch=[];renderRec();return;}
     for(var i=1;i<rows.length;i++){var d=normDate(rows[i][0]);if(!d)continue;
       var n=(rows[i][1]||'').trim(),ty=(rows[i][2]||'').trim(),tm=(rows[i][3]||'').trim();
-      var k=n+'|'+d;map[k]=map[k]||{date:d,name:n,in:'',out:''};
-      if(ty==='上班')map[k].in=tm;else if(ty==='下班')map[k].out=tm;}
+      if(ty!=='上班'||!n||!tm)continue;
+      var k=n+'|'+d;if(!map[k])map[k]={date:d,name:n,in:tm};}
     allPunch=Object.keys(map).map(function(k){return map[k];});buildRecCtrl();renderRec();
   }).catch(function(){allPunch=[];renderRec();});
 }
@@ -145,7 +180,7 @@ function renderRec(){
   stat.innerHTML=names.length?('本期打卡天數：'+names.map(function(n){return esc(personLabel(n))+' <b>'+Object.keys(days[n]).length+'</b> 天';}).join('　')):'';
   if(!recs.length){list.className='empty';list.textContent='這段期間沒有打卡紀錄。';return;}
   list.className='';
-  list.innerHTML=recs.map(function(r){return '<div class="trow"><span class="tname" style="min-width:70px">'+r.date.slice(5).replace('-','/')+'</span><span style="min-width:52px;font-weight:700">' +esc(personLabel(r.name))+'</span>'+(r.in?'<span class="tin">上 '+esc(r.in)+'</span>':'<span class="tmiss">缺上班</span>')+(r.out?'<span class="tout">下 '+esc(r.out)+'</span>':'<span class="tmiss">缺下班</span>')+'</div>';}).join('');
+  list.innerHTML=recs.map(function(r){return '<div class="trow"><span class="tname" style="min-width:70px">'+r.date.slice(5).replace('-','/')+'</span><span style="min-width:52px;font-weight:700">' +esc(personLabel(r.name))+'</span>'+'<span class="tin">上班 '+esc(r.in)+'</span>'+'</div>';}).join('');
 }
 
 function tick(){
@@ -164,7 +199,7 @@ function buildWho(){
     r.appendChild(b);
   });
 }
-function hideMsg(){document.getElementById('msg').className='';document.getElementById('msg').style.display='none';}
+function hideMsg(){document.getElementById('msg').className='';}
 function showMsg(cls,text){var m=document.getElementById('msg');m.className=cls;m.textContent=text;}
 
 function parseCSV(text){
@@ -188,8 +223,7 @@ function loadToday(){
     for(var i=1;i<rows.length;i++){
       if(normDate(rows[i][0])!==tk)continue;
       var n=(rows[i][1]||'').trim(),ty=(rows[i][2]||'').trim(),tm=(rows[i][3]||'').trim();
-      rec[n]=rec[n]||{};
-      if(ty==='上班')rec[n].in=tm; else if(ty==='下班')rec[n].out=tm;
+      if(ty==='上班'&&n&&tm&&!rec[n])rec[n]=tm;
     }
     renderToday(rec);
   }).catch(function(){renderToday({});});
@@ -203,9 +237,7 @@ function renderToday(rec){
   el.className='';
   el.innerHTML=names.map(function(n){
     return '<div class="trow"><span class="tname">'+esc(personLabel(n))+'</span>'+
-      (rec[n].in?'<span class="tin">上班 '+esc(rec[n].in)+'</span>':'<span class="tmiss">未打上班卡</span>')+
-      (rec[n].out?'<span class="tout">下班 '+esc(rec[n].out)+'</span>':'')+
-      '</div>';
+      '<span class="tin">上班 '+esc(rec[n])+'</span></div>';
   }).join('');
 }
 
@@ -227,41 +259,96 @@ function checkPlace(ok){
   navigator.geolocation.getCurrentPosition(function(p){
     var me={lat:p.coords.latitude,lng:p.coords.longitude};
     var d=Math.min(dist(me,OFFICE),dist(me,gcj(OFFICE.lat,OFFICE.lng)));
-    if(d<=RADIUS)ok();
+    if(d<=RADIUS)ok(me);
     else showMsg('bad','📍 你目前離公司約 '+(d>=1000?(d/1000).toFixed(1)+' 公里':Math.round(d)+' 公尺')+'，請到公司再打卡');
   },function(e){
     showMsg('bad',e.code===1?'📍 要允許「位置」權限才能打卡（到手機設定 → 瀏覽器 → 位置 打開）':'📍 定位失敗，請到窗邊或稍後再試');
   },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 }
 
-function punch(type){
+function punch(){
   if(!who){showMsg('warn','先選一下你是誰再打卡喔');return;}
   var selected=who;
-  checkPlace(function(){if(PEOPLE.indexOf(selected)>-1)doPunch(type,selected);else showMsg('warn','名單已更新，請重新選姓名');});
+  checkPlace(function(place){if(PEOPLE.indexOf(selected)>-1)doPunch(selected,place);else showMsg('warn','名單已更新，請重新選姓名');});
 }
-function doPunch(type,selected){
+function doPunch(selected,place){
   document.getElementById('btnIn').disabled=true;
-  document.getElementById('btnOut').disabled=true;
   showMsg('warn','打卡中…');
   fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
-    body:JSON.stringify({token:TOKEN,action:'punch',name:selected,type:type})})
+    body:JSON.stringify({action:'attendanceArrival',name:selected,lat:place.lat,lng:place.lng})})
   .then(function(r){return r.text();})
   .then(function(t){
-    if(t.indexOf('ok')===0){showMsg('good','✅ '+personLabel(selected)+'　'+type+'打卡成功　'+t.slice(3));}
-    else if(t.indexOf('dup')===0){showMsg('warn','⚠️ '+personLabel(selected)+' 今天已經打過'+type+'卡了（'+t.slice(4)+'）');}
+    if(t.indexOf('ok')===0){showMsg('good','✅ '+personLabel(selected)+'　打卡成功　'+t.slice(3));}
+    else if(t.indexOf('dup')===0){showMsg('warn','⚠️ '+personLabel(selected)+' 今天已經打過卡了（'+t.slice(4)+'）');}
+    else if(t==='outside'){showMsg('bad','定位不在公司範圍內，請到公司再打卡');}
+    else if(t==='notmember'){showMsg('warn','名單已更新，請重新整理後再選姓名');}
     else{showMsg('bad','打卡失敗，請再試一次');}
     loadToday();loadRecords();
   })
   .catch(function(){showMsg('bad','連不上打卡服務，請確認網路後再試');})
   .finally(function(){
     document.getElementById('btnIn').disabled=false;
-    document.getElementById('btnOut').disabled=false;
   });
 }
-document.getElementById('btnIn').onclick=function(){punch('上班');};
-document.getElementById('btnOut').onclick=function(){punch('下班');};
+document.getElementById('btnIn').onclick=punch;
 
-menu.attach('personOptions','person');
+(function setupAttendanceManager(){
+  function element(id){return document.getElementById(id);}
+  var dialog=element('attendanceManager'),login=element('managerLogin'),editor=element('managerEditor');
+  var person=element('managerPerson'),start=element('managerStart'),status=element('managerStatus');
+  var unlock=element('managerUnlock'),save=element('managerSave'),clear=element('managerClear');
+  var schedules=Object.create(null),session='',version=0;
+  var weekdays=['日','一','二','三','四','五','六'].map(function(day,index){
+    var box=document.createElement('input'),label=document.createElement('label');
+    box.type='checkbox';box.value=index;label.append(box,'週'+day);element('managerDays').appendChild(label);return box;
+  });
+  function request(payload){
+    return fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify(payload)}).then(function(response){
+        if(!response.ok)throw new Error('目前無法連線，請稍後再試。');
+        return response.json().catch(function(){throw new Error('班表管理服務尚未啟用。');});
+      }).then(function(data){if(!data.ok)throw new Error(data.message);return data;});
+  }
+  function fill(){
+    var current=Object.hasOwn(schedules,person.value)?schedules[person.value]:null;
+    start.value=current?current.start:'';
+    weekdays.forEach(function(box){box.checked=!!current&&current.days.indexOf(Number(box.value))>=0;});
+    clear.hidden=!current;
+  }
+  function logout(){session='';schedules=Object.create(null);login.reset();editor.reset();editor.hidden=true;login.hidden=false;status.textContent='';}
+  element('manageAttendance').onclick=function(){logout();dialog.showModal();};
+  element('managerClose').onclick=function(){dialog.close();};
+  dialog.addEventListener('close',logout);
+  person.addEventListener('change',function(){fill();status.textContent='';});
+  login.addEventListener('submit',function(event){
+    event.preventDefault();unlock.disabled=true;status.textContent='驗證中…';
+    var password=element('managerPassword').value;login.reset();
+    request({action:'attendanceManagerLogin',password:password}).then(function(data){
+      if(!dialog.open)return;
+      session=data.session;version=data.version;schedules=data.schedules;
+      person.replaceChildren.apply(person,PEOPLE.map(function(name){return new Option(personLabel(name),name);}));
+      login.hidden=true;editor.hidden=false;fill();status.textContent='';person.focus();
+    }).catch(function(error){if(dialog.open)status.textContent=error.message;}).finally(function(){unlock.disabled=false;});
+  });
+  function store(schedule){
+    if(save.disabled||!person.value)return;
+    var member=person.value,activeSession=session;
+    save.disabled=clear.disabled=person.disabled=true;status.textContent='儲存中…';
+    request({action:'attendanceManagerSave',session:activeSession,version:version,member:member,schedule:schedule}).then(function(data){
+      if(!dialog.open||session!==activeSession)return;
+      schedules=data.schedules;version=data.version;fill();status.textContent='已儲存 '+personLabel(member)+' 的上班設定。';
+    }).catch(function(error){if(dialog.open&&session===activeSession)status.textContent=error.message;}).finally(function(){save.disabled=clear.disabled=person.disabled=false;});
+  }
+  editor.addEventListener('submit',function(event){
+    event.preventDefault();
+    var days=weekdays.filter(function(box){return box.checked;}).map(function(box){return Number(box.value);});
+    if(!days.length){status.textContent='請至少選一天適用星期。';return;}
+    store({start:start.value,days:days});
+  });
+  clear.onclick=function(){if(window.confirm('移除 '+personLabel(person.value)+' 的上班時間？'))store(null);};
+})();
+
+document.getElementById('personOptions').onclick=function(){window.location.href='calendar.html';};
 menu.onChange(function(){
   PEOPLE=menu.ids('person');
   if(PEOPLE.indexOf(who)<0)who=null;
