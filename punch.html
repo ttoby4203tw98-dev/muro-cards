@@ -51,7 +51,8 @@
   #statLine b{color:var(--plum2);}
   footer{text-align:center;margin-top:22px;font-size:12px;color:#b9a8b0;}
   footer a{color:var(--rose);}
-  .manager-trigger{margin-left:6px;}
+  .admin-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:18px;}
+  .admin-actions + footer{margin-top:12px;}
   .manager{width:min(440px,calc(100% - 30px));max-height:calc(100% - 38px);overflow:auto;margin:auto;border:1px solid var(--line);border-radius:18px;padding:20px;color:var(--ink);background:white;}
   .manager::backdrop{background:#372a306e;}
   .manager h2{color:var(--plum2);font-size:19px;}
@@ -73,7 +74,7 @@
 
 <div class="wrap">
   <div class="card">
-    <div class="flabel">我是誰 <button type="button" id="personOptions">管理姓名</button><button type="button" class="fopt manager-trigger" id="manageAttendance">管理編輯</button></div>
+    <div class="flabel">我是誰</div>
     <div class="optrow" id="whoRow"></div>
     <div class="btnrow">
       <button type="button" class="punch b-in" id="btnIn">打卡</button>
@@ -105,6 +106,10 @@
     <div id="recList" class="empty">載入中…</div>
   </div>
 
+  <div class="admin-actions" aria-label="管理選項">
+    <button type="button" class="fopt" id="personOptions">管理姓名</button>
+    <button type="button" class="fopt" id="manageAttendance">管理編輯</button>
+  </div>
   <footer><a href="team.html">← 回團隊首頁</a></footer>
 </div>
 
