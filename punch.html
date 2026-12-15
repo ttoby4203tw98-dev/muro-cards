@@ -58,8 +58,7 @@
   .manager h2{color:var(--plum2);font-size:19px;}
   .manager label{display:block;margin:10px 0;font-size:14px;}
   .manager input:not([type=checkbox]),.manager select{display:block;width:100%;padding:8px;margin-top:4px;border:1px solid var(--line);border-radius:8px;font:inherit;}
-  .manager fieldset{padding:8px 10px;margin:10px 0;border:1px solid var(--line);border-radius:8px;}
-  .manager fieldset label{display:inline-block;margin:2px 9px 2px 0;}
+  .manager-note{font-size:14px;color:var(--ink2);margin-bottom:8px;}
   .manager .fopt{margin:4px 6px 4px 0;}
   .manager-status{min-height:1.6em;font-size:14px;color:var(--plum2);margin-top:5px;}
 </style>
@@ -85,7 +84,7 @@
   <details class="card rules">
     <summary>打卡規則</summary>
     <ul>
-      <li>上班選姓名打卡，以當日第一次為準。</li>
+      <li>行事曆有休假就不用打卡。其他日期以第一次打卡為準。</li>
       <li>每班緩衝 5 分鐘。09:00 上班，09:06 起算遲到，超出部分按月累計。</li>
       <li>準時打卡可抵扣 5 分鐘遲到時間。</li>
       <li>每分鐘試算費率：0～60 分鐘 0.01%，61～100 分鐘 0.015%，101 分鐘起 0.02%。全月套用同一級距。</li>
@@ -123,7 +122,7 @@
   <form id="managerEditor" hidden>
     <label>人員<select id="managerPerson" required></select></label>
     <label>上班時間<input id="managerStart" type="time" required></label>
-    <fieldset id="managerDays"><legend>適用星期</legend></fieldset>
+    <p class="manager-note">出勤依行事曆。有休假就不用打卡。</p>
     <button type="submit" class="fopt on" id="managerSave">儲存班表</button>
     <button type="button" class="fopt" id="managerClear">移除此人的上班時間</button>
   </form>
@@ -288,6 +287,7 @@ function doPunch(selected,place){
     else if(t.indexOf('dup')===0){showMsg('warn','⚠️ '+personLabel(selected)+' 今天已經打過卡了（'+t.slice(4)+'）');}
     else if(t==='outside'){showMsg('bad','定位不在公司範圍內，請到公司再打卡');}
     else if(t==='notmember'){showMsg('warn','名單已更新，請重新整理後再選姓名');}
+    else if(t==='off'){showMsg('good',personLabel(selected)+' 今天行事曆有休假，不用打卡。');}
     else{showMsg('bad','打卡失敗，請再試一次');}
     loadToday();loadRecords();
   })
@@ -304,10 +304,6 @@ document.getElementById('btnIn').onclick=punch;
   var person=element('managerPerson'),start=element('managerStart'),status=element('managerStatus');
   var unlock=element('managerUnlock'),save=element('managerSave'),clear=element('managerClear');
   var schedules=Object.create(null),session='',version=0;
-  var weekdays=['日','一','二','三','四','五','六'].map(function(day,index){
-    var box=document.createElement('input'),label=document.createElement('label');
-    box.type='checkbox';box.value=index;label.append(box,'週'+day);element('managerDays').appendChild(label);return box;
-  });
   function request(payload){
     return fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
       body:JSON.stringify(payload)}).then(function(response){
@@ -318,7 +314,6 @@ document.getElementById('btnIn').onclick=punch;
   function fill(){
     var current=Object.hasOwn(schedules,person.value)?schedules[person.value]:null;
     start.value=current?current.start:'';
-    weekdays.forEach(function(box){box.checked=!!current&&current.days.indexOf(Number(box.value))>=0;});
     clear.hidden=!current;
   }
   function logout(){session='';schedules=Object.create(null);login.reset();editor.reset();editor.hidden=true;login.hidden=false;status.textContent='';}
@@ -347,9 +342,7 @@ document.getElementById('btnIn').onclick=punch;
   }
   editor.addEventListener('submit',function(event){
     event.preventDefault();
-    var days=weekdays.filter(function(box){return box.checked;}).map(function(box){return Number(box.value);});
-    if(!days.length){status.textContent='請至少選一天適用星期。';return;}
-    store({start:start.value,days:days});
+    store({start:start.value});
   });
   clear.onclick=function(){if(window.confirm('移除 '+personLabel(person.value)+' 的上班時間？'))store(null);};
 })();
