@@ -48,6 +48,7 @@
   .rules li+li{margin-top:6px;}
   .fopt{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px;font-size:13.5px;font-weight:700;cursor:pointer;color:var(--ink2);}
   .fopt.on{border-color:var(--plum2);background:var(--plum2);color:#fff;}
+  .record-person{width:100%;margin-bottom:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;}
   #statLine b{color:var(--plum2);}
   footer{text-align:center;margin-top:22px;font-size:12px;color:#b9a8b0;}
   footer a{color:var(--rose);}
@@ -106,7 +107,9 @@
   <div class="card today">
     <h2>🗂 打卡紀錄</h2>
     <div class="optrow" id="periodRow" style="margin-bottom:8px;"></div>
-    <div class="optrow" id="filterRow" style="margin-bottom:10px;"></div>
+    <select id="recordPerson" class="record-person" aria-label="查詢打卡人" disabled>
+      <option value="">選擇打卡人</option>
+    </select>
     <div id="statLine" style="font-size:13px;color:var(--ink2);margin-bottom:10px;line-height:1.8;"></div>
     <div id="recList" class="empty">載入中…</div>
   </div>
@@ -158,12 +161,17 @@ function buildRecCtrl(){
     var b=document.createElement('button');b.className='fopt'+(p.v===recPeriod?' on':'');b.textContent=p.l;
     b.onclick=function(){recPeriod=p.v;[].forEach.call(pr.children,function(x){x.classList.remove('on');});b.classList.add('on');renderRec();};
     pr.appendChild(b);});
-  var fr=document.getElementById('filterRow');fr.innerHTML='';
-  var historical=allPunch ? allPunch.map(function(row){return row.name;}).filter(Boolean) : [];
-  Array.from(new Set(['全部'].concat(menu.ids('person',true),historical))).forEach(function(n){
-    var b=document.createElement('button');b.className='fopt'+(n===recWho?' on':'');b.textContent=personLabel(n);
-    b.onclick=function(){recWho=n;[].forEach.call(fr.children,function(x){x.classList.remove('on');});b.classList.add('on');renderRec();};
-    fr.appendChild(b);});
+}
+function buildRecordPeople(records){
+  var select=document.getElementById('recordPerson');
+  var people=Array.from(new Set(records.map(function(record){return record.name;})));
+  people.sort(function(a,b){return personLabel(a).localeCompare(personLabel(b),'zh-Hant');});
+  select.replaceChildren(new Option('選擇打卡人',''));
+  if(people.length)select.add(new Option('全部打卡人','全部'));
+  people.forEach(function(name){select.add(new Option(personLabel(name),name));});
+  select.value=recWho||'';
+  recWho=select.value||null;
+  select.disabled=!people.length;
 }
 function loadRecords(){
   fetch(PUNCH_CSV+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
@@ -179,14 +187,16 @@ function loadRecords(){
 function renderRec(){
   var list=document.getElementById('recList'),stat=document.getElementById('statLine');if(!list)return;
   if(!allPunch){list.className='empty';list.textContent='載入中…';return;}
-  if(!recWho){list.className='empty';list.textContent='點上面的「全部」或某個人，查看打卡紀錄';stat.innerHTML='';return;}
-  var start=periodStart();
-  var recs=allPunch.filter(function(r){return r.date>=start&&(recWho==='全部'||r.name===recWho);});
+  var start=periodStart(),today=todayKey();
+  var recs=allPunch.filter(function(record){return record.date>=start&&record.date<=today;});
+  buildRecordPeople(recs);
+  if(!recs.length){list.className='empty';list.textContent='這段期間沒有打卡紀錄。';stat.innerHTML='';return;}
+  if(!recWho){list.className='empty';list.textContent='選擇打卡人以查詢紀錄。';stat.innerHTML='';return;}
+  if(recWho!=='全部')recs=recs.filter(function(record){return record.name===recWho;});
   recs.sort(function(a,b){return a.date<b.date?1:(a.date>b.date?-1:(a.name<b.name?-1:1));});
   var days=Object.create(null);recs.forEach(function(r){days[r.name]=days[r.name]||{};days[r.name][r.date]=1;});
   var names=Object.keys(days).sort();
   stat.innerHTML=names.length?('本期打卡天數：'+names.map(function(n){return esc(personLabel(n))+' <b>'+Object.keys(days[n]).length+'</b> 天';}).join('　')):'';
-  if(!recs.length){list.className='empty';list.textContent='這段期間沒有打卡紀錄。';return;}
   list.className='';
   list.innerHTML=recs.map(function(r){return '<div class="trow"><span class="tname" style="min-width:70px">'+r.date.slice(5).replace('-','/')+'</span><span style="min-width:52px;font-weight:700">' +esc(personLabel(r.name))+'</span>'+'<span class="tin">上班 '+esc(r.in)+'</span>'+'</div>';}).join('');
 }
@@ -398,6 +408,7 @@ buildWho();
 loadToday();
 setInterval(loadToday,60000);
 buildRecCtrl();
+document.getElementById('recordPerson').onchange=function(){recWho=this.value||null;renderRec();};
 loadRecords();
 setInterval(loadRecords,60000);
 </script>
