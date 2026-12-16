@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <script src="gate.js"></script>
+  <script src="muro-options.js?v=2"></script>
+  <script>
+    if (window.MuroOptions) {
+      window.workLogUsesTeam = true;
+      window.workLogRoster = MuroOptions.connect({
+        csv: 'https://docs.google.com/spreadsheets/d/1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE/gviz/tq?tqx=out:csv'
+      });
+    } else {
+      window.workLogUsesTeam = true;
+    }
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#4a2c3a">
+  <title>工作日誌｜暮若</title>
+  <style>
+    :root{font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#382a30;background:#faf6f2;--plum:#4a2c3a;--muted:#735e69;--line:#e8dcd7;--surface:#fffdfb}
+    *{box-sizing:border-box} body{margin:0} button,input,select,textarea{font:inherit} [hidden]{display:none!important}
+    header{background:linear-gradient(135deg,#4a2c3a,#754554);color:#fff8f5;padding:22px 20px 28px;border-radius:0 0 24px 24px}
+    .inner,main{max-width:840px;margin:auto} header a{color:inherit;text-underline-offset:4px;font-size:.88rem} h1{margin:10px 0 5px;font-size:1.8rem} h2{margin:0 0 12px;font-size:1.18rem} h3{margin:0;font-size:1rem} p{margin:8px 0;line-height:1.55} header p{font-size:.88rem;color:#f5e2e7}
+    main{padding:18px 16px 46px} nav,.actions{display:flex;gap:8px;flex-wrap:wrap} nav{margin-bottom:14px} nav button{flex:1} nav button[aria-pressed=true],.primary{background:var(--plum);color:white;border-color:var(--plum)}
+    section,article{border:1px solid var(--line);background:var(--surface);border-radius:15px;padding:15px;margin-bottom:12px} article{background:white} article:last-child{margin-bottom:0}
+    .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px} .heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+    label{display:block;font-size:.91rem;font-weight:650} label>input:not([type=checkbox]),label>select,label>textarea{display:block;margin:6px 0 12px;width:100%;padding:9px 10px;border:1px solid #cdbcc3;border-radius:8px;background:white;color:inherit;min-height:42px;font-size:1rem} textarea{resize:vertical;min-height:72px} small,.muted{color:var(--muted);font-weight:400;font-size:.86rem} label small{display:block;margin-top:4px}
+    button{cursor:pointer;padding:9px 13px;min-height:42px;border-radius:9px;color:var(--plum);background:white;border:1px solid #cdbcc3;font-weight:650} button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #86506b;outline-offset:2px} fieldset{margin:0 0 12px;padding:9px 11px;border:1px solid var(--line);border-radius:9px} legend{font-size:.91rem;font-weight:650} .checks label{padding:7px 0;font-weight:500} input[type=checkbox]{accent-color:var(--plum);margin:0 6px 0 0}
+    .status{position:sticky;top:8px;z-index:1;border-radius:10px;background:#f1e5eb;padding:8px 12px;margin:0 0 12px;color:var(--plum)} .status:empty{display:none} .pill{font-size:.8rem;border-radius:30px;padding:4px 9px;background:#f3e7ec;color:var(--plum)} .detail{white-space:pre-wrap;overflow-wrap:anywhere} .heading>*{overflow-wrap:anywhere}
+    .phase-title{margin:16px 0 8px;font-size:1.12rem} .topic-group{padding:12px;margin-top:12px} .topic-group legend{color:var(--plum)} .topic-group>.actions{justify-content:flex-end} #person-bar label>select{margin-bottom:0} #single-person{margin:0} 
+    @media(max-width:430px){main{padding-inline:12px} section,article{padding:12px}} @media(max-width:340px){.fields{grid-template-columns:1fr;gap:0}}
+  </style>
+</head>
+<body>
+  <header><div class="inner">
+    <a id="back" href="team.html" hidden>‹ 返回暮若團隊</a>
+    <h1>工作日誌</h1>
+    <p>試用版 · 貨號、暗號和日誌保存在這個瀏覽器</p>
+  </div></header>
+  <main>
+    <nav aria-label="工作日誌功能">
+      <button type="button" id="host-tab" data-page="host" aria-pressed="true">主播</button>
+      <button type="button" id="control-tab" data-page="control" aria-pressed="false">中控</button>
+      <button type="button" id="assistant-tab" data-page="assistant" aria-pressed="false">營運助理</button>
+      <button type="button" id="manager-tab" data-page="manager" aria-pressed="false">管理總覽</button>
+    </nav>
+    <p id="message" class="status" role="status" aria-live="polite"></p>
+    <div id="staff">
+      <section id="person-bar" aria-label="填寫人員">
+        <label id="choose-person">填寫人員<select id="person"></select></label>
+        <p id="single-person" hidden></p>
+      </section>
+      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><label>商品貨號<select id="product-choice"></select></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
+      <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
+      <section>
+        <h2 id="log-title"></h2>
+        <form id="log">
+          <div class="fields">
+            <label id="date-label">開班日期<input type="date" name="date" required></label>
+            <label>班別<select name="shift" required></select></label>
+          </div>
+          <div id="log-fields"></div>
+          <div class="actions"><button type="submit" class="primary">儲存紀錄</button><button type="button" id="new-log" hidden>填下一筆</button></div>
+        </form>
+      </section>
+      <section><h2>我的紀錄</h2><div id="my-logs"></div></section>
+    </div>
+    <div id="manager" hidden>
+      <section>
+        <h2>新增備播商品</h2>
+        <form id="assign">
+          <div class="fields">
+            <label>商品貨號<input name="product" placeholder="輸入貨號" maxlength="100" required></label>
+          </div>
+          <button type="submit" class="primary">新增貨號</button>
+        </form>
+      </section>
+      <section>
+        <div class="fields">
+          <label>查看人員<select id="filter-person"></select></label>
+          <label>日誌日期<input type="date" id="filter-date"><small>留空可看全部日誌。商品任務可跨日。</small></label>
+        </div>
+      </section>
+      <section><h2>商品優化進度</h2><div id="all-tasks"></div></section>
+      <section><h2>主播直播紀錄與複盤</h2><div id="host-logs"></div></section>
+      <section><h2>中控直播回報</h2><div id="control-logs"></div></section>
+      <section><h2>營運助理與待交接</h2><div id="assistant-logs"></div></section>
+    </div>
+  </main>
+  <script>
+    'use strict';
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const shifts = {'早班1':'早班1 · 06:00','早班2':'早班2 · 09:00','晚班1':'晚班1 · 14:00','晚班2':'晚班2 · 20:00'};
+    const roles = {host:'主播', control:'中控', assistant:'營運助理'};
+    const tasks = ['採購出貨訂單','打包出貨','上架商品','客服售後'];
+    const ads = {normal:'正常',abnormal:'異常',off:'未投放'};
+    const pace = {smooth:'順暢',blocked:'有卡點'};
+    const demoPeople = [['demo-host','試用主播 A'],['demo-host-b','試用主播 B'],['demo-control','試用中控'],['demo-assistant','試用助理']];
+    const demoRoles = {'demo-host':'host','demo-host-b':'host','demo-control':'control','demo-assistant':'assistant'};
+    const roster = window.workLogRoster;
+    const isTeam = window.workLogUsesTeam === true;
+    const key = isTeam ? 'muro-work-log-v1' : 'muro-work-log-demo-v1';
+    const staff = $('#staff');
+    const log = $('#log');
+    let people = isTeam ? [] : demoPeople;
+    let editingLog = null;
+    let role = 'host';
+
+    function read() {
+      return JSON.parse(localStorage.getItem(key) || '{"assignments":{},"logs":{},"preferences":{}}');
+    }
+
+    function change(update, message) {
+      try {
+        const next = read();
+        if (update(next) === false) return false;
+        localStorage.setItem(key, JSON.stringify(next));
+        $('#message').textContent = message;
+        return true;
+      } catch {
+        $('#message').textContent = '無法儲存在此瀏覽器，請保留填寫內容並檢查瀏覽器儲存權限。';
+        return false;
+      }
+    }
+
+    function options(select, entries, preferred = select.value) {
+      select.replaceChildren(...entries.map(([value, label]) => new Option(label, value)));
+      if (entries.some(([value]) => value === preferred)) select.value = preferred;
+    }
+
+    function today(shift) {
+      const date = new Date();
+      const taipei = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'});
+      const dateParts = value => Object.fromEntries(taipei.formatToParts(value).map(({type,value}) => [type,value]));
+      let parts = dateParts(date);
+      if (shift.startsWith('晚班') && Number(parts.hour) < 6) parts = dateParts(new Date(date.getTime() - 86400000));
+      return `${parts.year}-${parts.month}-${parts.day}`;
+    }
+
+    function line(parent, text, className = 'detail') {
+      const p = document.createElement('p');
+      p.className = className;
+      p.textContent = text;
+      parent.append(p);
+      return p;
+    }
+
+    function button(parent, title, click) {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.textContent = title;
+      element.onclick = click;
+      parent.append(element);
+    }
+
+    function card(parent, title, state) {
+      const article = document.createElement('article');
+      const heading = document.createElement('div');
+      heading.className = 'heading';
+      const name = document.createElement('h3');
+      name.textContent = title;
+      heading.append(name);
+      if (state) {
+        const badge = document.createElement('span');
+        badge.className = 'pill';
+        badge.textContent = state;
+        heading.append(badge);
+      }
+      article.append(heading);
+      parent.append(article);
+      return article;
+    }
+
+    const hostFields = [
+      ['pain','1. 場景痛點','哪個場景出現哪一個具體問題？例如：久坐後起身去開會，褲頭往下翻，要停下來整理。'],
+      ['solution','2. 商品賣點','哪個設計解決這個痛點？用實際體驗說明。例如：我穿著坐下再起身，寬腰頭仍貼平。'],
+      ['value','3. 獲得的價值和帶來的好處','她因此得到什麼，又可以用它做什麼？例如：少花時間整理褲頭，更能專心準備開會。']
+    ];
+    const liveChecks = [
+      ['framework','按備播的三段框架介紹商品'],
+      ['timing','留意直播節奏，和中控配合過品、加時間或照常播'],
+      ['interaction','主動和觀眾互動，回應問題']
+    ];
+    const agreementFields = [
+      ['nextProduct','過品暗號','什麼情況切下一款？用什麼暗號，中控收到後怎麼接？'],
+      ['extraTime','加時間暗號','什麼情況要延長？暗號是什麼，中控怎麼配合？'],
+      ['keepGoing','正常播暗號','照原節奏繼續時，用什麼暗號確認？'],
+      ['nextInteraction','觀眾互動約定','例如：主播先問尺寸，中控整理留言，把重複問題提醒主播。']
+    ];
+    const reviewChecks = [
+      ['timing','和中控複盤過品、加時間或照常播的時機'],
+      ['audience','回想觀眾對商品、提問與互動的反應'],
+      ['interaction','和中控確認下一場的互動做法']
+    ];
+
+    function addField(parent, [name,title,hint], value) {
+      const label = document.createElement('label');
+      const field = document.createElement('textarea');
+      field.name = name;
+      field.maxLength = 1000;
+      field.value = value || '';
+      field.placeholder = hint;
+      label.append(title,field);
+      parent.append(label);
+    }
+
+    function groupsFor(item) {
+      return item.groups?.length ? item.groups : [{pain:item.pain,solution:item.solution,value:item.value}];
+    }
+
+    function completeGroups(groups) {
+      return groups.slice(0,3).filter(group => hostFields.every(([name]) => group[name]?.trim())).length;
+    }
+
+    function productList(data) {
+      return [...new Set([...(data.products || []),...Object.values(data.assignments).map(item => item.product)])];
+    }
+
+    function taskCard(parent, item, managerView) {
+      const groups = groupsFor(item);
+      const count = completeGroups(groups);
+      const article = card(parent,managerView ? personName(item.person) : item.product, count === 3 ? '3/3 · 已完成' : count + '/3');
+      if (managerView) {
+        if (!groups.some(group => hostFields.some(([name]) => group[name]))) return;
+        const detail = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = '查看備播內容';
+        detail.append(summary);
+        groups.forEach((group,index) => {
+          if (!hostFields.some(([name]) => group[name])) return;
+          line(detail,'第 ' + (index + 1) + ' 組','muted');
+          hostFields.forEach(([name,label]) => { if (group[name]) line(detail,label + '\n' + group[name]); });
+        });
+        article.append(detail);
+        return;
+      }
+
+      const form = document.createElement('form');
+      const check = addCheck(form,'tried','已實際試穿或體驗商品',item.tried);
+      const tabs = document.createElement('div');
+      tabs.className = 'actions';
+      tabs.setAttribute('aria-label','備播組別');
+      form.append(tabs);
+      const sections = [];
+      for (let index = 0; index < 3; index++) {
+        const fieldset = document.createElement('fieldset');
+        fieldset.className = 'topic-group';
+        const legend = document.createElement('legend');
+        legend.textContent = '第 ' + (index + 1) + ' 組';
+        fieldset.append(legend);
+        hostFields.forEach(field => addField(fieldset,field,groups[index]?.[field[0]]));
+        sections.push(fieldset);
+        button(tabs,legend.textContent,() => showGroup(index));
+        form.append(fieldset);
+      }
+      const progress = $('.pill',article);
+      function groupValues() {
+        return sections.map(group => Object.fromEntries(hostFields.map(([name]) => [name,group.querySelector('[name="'+name+'"]').value.trim()])));
+      }
+      function showGroup(index) {
+        sections.forEach((group,i) => {
+          group.hidden = i !== index;
+          const tab = tabs.children[i];
+          tab.setAttribute('aria-pressed',String(i === index));
+          tab.classList.toggle('primary',i === index);
+        });
+      }
+      const nextGroup = groups.slice(0,3).findIndex(group => completeGroups([group]) === 0);
+      showGroup(nextGroup >= 0 ? nextGroup : Math.min(count,2));
+      button(form,'儲存備播內容',() => {
+        const values = groupValues();
+        const finished = completeGroups(values);
+        if (change(data => {
+          const id = item.id || JSON.stringify([item.product,item.person]);
+          data.assignments[id] = {...data.assignments[id],id,person:item.person,product:item.product,groups:[...values,...groups.slice(3)],tried:check.checked};
+        },finished === 3 ? '已儲存，備播完成 3/3。' : '已儲存，備播完成 ' + finished + '/3。')) {
+          progress.textContent = finished === 3 ? '3/3 · 已完成' : finished + '/3';
+          if (finished < 3) showGroup(values.findIndex(group => completeGroups([group]) === 0));
+        }
+      });
+      article.append(form);
+    }
+
+    function addCheck(parent,name,title,checked) {
+      const label = document.createElement('label');
+      label.className = 'checks';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = name;
+      input.checked = !!checked;
+      label.append(input,title);
+      parent.append(label);
+      return input;
+    }
+
+    function checklist(parent,title,name,entries,checked = []) {
+      const group = document.createElement('fieldset');
+      group.className = 'phase-title checks';
+      const legend = document.createElement('legend');
+      legend.textContent = title;
+      group.append(legend);
+      entries.forEach(([id,label]) => {
+        addCheck(group,name,label,checked.includes(id)).value = id;
+      });
+      parent.append(group);
+      return group;
+    }
+
+    function showAgreements(parent, editable) {
+      parent.replaceChildren();
+      const agreements = read().agreements || {};
+      for (const [name,title] of agreementFields) {
+        line(parent,title + '｜' + (agreements[name] || '尚未設定'));
+      }
+      if (!editable) return;
+      button(parent,'編輯暗號與互動約定',() => {
+        parent.replaceChildren();
+        const editor = document.createElement('div');
+        agreementFields.forEach(field => addField(editor,field,agreements[field[0]]));
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        button(actions,'儲存約定',() => {
+          const values = Object.fromEntries(agreementFields.map(([name]) => [name,editor.querySelector('[name="'+name+'"]').value.trim()]));
+          if (change(data => { data.agreements = values; },'約定已儲存，主播和中控可隨時複習。')) showAgreements(parent,true);
+        });
+        button(actions,'取消',() => showAgreements(parent,true));
+        parent.append(editor,actions);
+      });
+    }
+
+    function personName(id) {
+      return people.find(([value]) => value === id)?.[1] || id;
+    }
+
+    function logCard(parent, item, managerView) {
+      const badge = item.role === 'control' && (item.ads === 'abnormal' || item.pace === 'blocked') ? '有異常或卡點' : '';
+      const article = card(parent,[managerView && personName(item.person),item.date,shifts[item.shift]?.split(' · ')[0],item.session].filter(Boolean).join(' · '),badge);
+      if (item.role === 'control') {
+        line(article,`廣告消耗 ${ads[item.ads]}　直播節奏 ${pace[item.pace]}`);
+        if (item.issue) line(article,`遇到的問題\n${item.issue}`);
+      }
+      if (item.improvement) line(article,item.improvement);
+      if (item.role === 'host') {
+        for (const [title,entries,selected] of [['直播中',liveChecks,item.live],['直播後複盤',reviewChecks,item.review]]) {
+          const checked = entries.filter(([id]) => selected?.includes(id));
+          if (checked.length) line(article,`${title} ${checked.length}/${entries.length}｜${checked.map(([,label]) => label).join('、')}`);
+        }
+        for (const [id,label] of [...liveChecks,...agreementFields]) {
+          if (item[id]) line(article,`${label}｜${item[id]}`);
+        }
+      }
+      if (item.completed?.length) line(article,item.completed.join('、'));
+      if (item.handoff) line(article,`待交接\n${item.handoff}`);
+      if (!managerView) button(article,'編輯',() => {
+        renderLogForm(item);
+        $('#log-title').scrollIntoView({block:'start'});
+      });
+    }
+
+    function list(parent, items, empty, render) {
+      parent.replaceChildren();
+      if (!items.length) line(parent,empty,'muted');
+      items.forEach(item => render(parent,item));
+    }
+
+    function newest(logs) {
+      return Object.values(logs).sort((a,b) => b.date.localeCompare(a.date) || b.updated.localeCompare(a.updated));
+    }
+
+    function renderStaffLists(refreshTasks = true) {
+      const data = read();
+      const person = $('#person').value;
+      $('#host-panel').hidden = role !== 'host';
+      $('#control-agreements').hidden = role !== 'control';
+      if (role === 'control') showAgreements($('#control-agreement-content'),false);
+      if (role === 'host' && refreshTasks) {
+        const productChoice = $('#product-choice');
+        options(productChoice,[['','請選商品貨號'],...productList(data).map(product => [product,product])]);
+        const product = productChoice.value;
+        const records = Object.values(data.assignments);
+        const item = records.find(item => item.person === person && item.product === product);
+        list($('#my-tasks'),product && person ? [item || {person,product}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : '管理總覽尚未新增貨號。',taskCard);
+      }
+      list($('#my-logs'),newest(data.logs).filter(item => item.person === person && item.role === role),'目前沒有紀錄。',logCard);
+    }
+
+    function renderManager() {
+      const data = read();
+      const person = $('#filter-person').value;
+      const date = $('#filter-date').value;
+      const matchesPerson = item => !person || item.person === person;
+      const hosts = peopleFor('host').filter(([id]) => !person || id === person);
+      const records = Object.values(data.assignments);
+      list($('#all-tasks'),hosts.length ? productList(data).reverse() : [],'目前沒有符合條件的備播紀錄。',(parent,product) => {
+        const article = card(parent,product);
+        hosts.forEach(([id]) => taskCard(article,records.find(item => item.person === id && item.product === product) || {person:id,product},true));
+      });
+      for (const role of Object.keys(roles)) {
+        const items = newest(data.logs).filter(item => item.role === role && matchesPerson(item) && (!date || item.date === date));
+        list($(`#${role}-logs`),items,'目前沒有符合條件的紀錄。',(parent,item) => logCard(parent,item,true));
+      }
+    }
+
+    function renderLogForm(item,slot) {
+      const data = read();
+      const person = $('#person').value;
+      const preference = data.preferences[person] || {};
+      const shift = item?.shift || slot?.shift || preference.shift || '早班1';
+      const date = item?.date || slot?.date || today(shift);
+      if (role === 'host' && !item) item = data.logs[JSON.stringify([person,role,date,shift,''])];
+      editingLog = item?.id || null;
+      $('#new-log').hidden = !editingLog || role === 'host';
+      $('#log-title').textContent = {host:'本場直播',control:'直播回報',assistant:'當班工作'}[role];
+      options(log.elements.shift,Object.entries(shifts),shift);
+      log.elements.date.value = date;
+      log.elements.date.oninput = () => { log.elements.date.dataset.changed = 'yes'; };
+      log.elements.date.onchange = () => {
+        if (role === 'host' && log.elements.date.value) renderLogForm(null,{date:log.elements.date.value,shift:log.elements.shift.value});
+      };
+      if (slot?.date) log.elements.date.dataset.changed = 'yes';
+      else delete log.elements.date.dataset.changed;
+      const fields = $('#log-fields');
+      if (role === 'host') {
+        fields.replaceChildren();
+        checklist(fields,'直播中｜流程確認','live',liveChecks,item?.live);
+        const review = checklist(fields,'直播後｜和中控複盤','review',reviewChecks,item?.review);
+        const agreements = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = '查看或編輯暗號與觀眾互動約定';
+        const agreementContent = document.createElement('div');
+        agreements.append(summary,agreementContent);
+        review.append(agreements);
+        showAgreements(agreementContent,true);
+        if (item?.improvement) line(fields,`初版備註｜${item.improvement}`,'muted');
+      } else if (role === 'control') {
+        fields.innerHTML = '<label>場次<input name="session" maxlength="80" required placeholder="例如：早場／10:00 小美場"></label><div class="fields"><label>廣告消耗<select name="ads" required></select></label><label>直播節奏<select name="pace" required></select></label></div><label>遇到的問題與處理方式<textarea name="issue" maxlength="1000" placeholder="有異常或卡點時填寫"></textarea></label><label>下一場可以怎麼改？<textarea name="improvement" maxlength="1000" placeholder="例如：切品前先準備好下一個連結。"></textarea></label>';
+        options(log.elements.ads,[['','請選擇'],...Object.entries(ads)],item?.ads);
+        options(log.elements.pace,[['','請選擇'],...Object.entries(pace)],item?.pace);
+      } else {
+        fields.innerHTML = '<fieldset class="checks"><legend>完成的工作</legend></fieldset><label>待交接<textarea name="handoff" maxlength="1000" placeholder="寫需接手的事與下一步，有需要再填。"></textarea></label>';
+        for (const job of tasks) {
+          const label = document.createElement('label');
+          const check = document.createElement('input');
+          check.type = 'checkbox';
+          check.name = 'completed';
+          check.value = job;
+          check.checked = !!item?.completed?.includes(job);
+          label.append(check,job);
+          $('fieldset',fields).append(label);
+        }
+      }
+      for (const name of ['session','issue','improvement','handoff']) {
+        if (log.elements[name]) log.elements[name].value = item?.[name] || '';
+      }
+    }
+
+    log.elements.shift.onchange = () => {
+      if (role === 'host') {
+        const date = log.elements.date.dataset.changed ? log.elements.date.value : undefined;
+        renderLogForm(null,{date,shift:log.elements.shift.value});
+        return;
+      }
+      if (!editingLog && !log.elements.date.dataset.changed) log.elements.date.value = today(log.elements.shift.value);
+    };
+
+    log.onsubmit = event => {
+      event.preventDefault();
+      const person = $('#person').value;
+      if (!person) return;
+      const form = new FormData(log);
+      const values = Object.fromEntries([...form].map(([name,value]) => [name,value.trim()]));
+      if (role === 'assistant') values.completed = form.getAll('completed');
+      if (role === 'host') {
+        agreementFields.forEach(([name]) => { delete values[name]; });
+        values.live = form.getAll('live');
+        values.review = form.getAll('review');
+        values.session = editingLog ? read().logs[editingLog]?.session || '' : '';
+        if (!editingLog && !values.live.length && !values.review.length) {
+          $('#message').textContent = '請勾選已完成的直播或複盤項目。';
+          return;
+        }
+      }
+      if (role === 'control' && !values.session || role === 'assistant' && !values.completed.length && !values.handoff) {
+        $('#message').textContent = '請填寫當班內容、直播場次或需要交接的事項。';
+        return;
+      }
+      if (role === 'control' && (values.ads === 'abnormal' || values.pace === 'blocked') && !values.issue) {
+        $('#message').textContent = '請補上廣告異常或直播卡點的情況。';
+        log.elements.issue.focus();
+        return;
+      }
+      const id = JSON.stringify([person,role,values.date,values.shift,values.session || '']);
+      if (change(data => {
+        if (id !== editingLog && data.logs[id]) {
+          $('#message').textContent = '這個班次或場次已存在，請從「我的紀錄」開啟編輯。';
+          return false;
+        }
+        const previous = editingLog ? data.logs[editingLog] : null;
+        if (editingLog && id !== editingLog) delete data.logs[editingLog];
+        data.logs[id] = {...previous,...values,id,person,role,updated:new Date().toISOString()};
+        data.preferences[person] = {role,shift:values.shift};
+      },'工作日誌已儲存。')) {
+        renderStaffLists(false);
+        renderLogForm(read().logs[id]);
+      }
+    };
+
+    $('#new-log').onclick = () => renderLogForm();
+    $('#assign').onsubmit = event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const product = form.get('product').trim();
+      if (!product) return;
+      if (change(data => {
+        const duplicate = productList(data).some(existing => existing.toUpperCase() === product.toUpperCase());
+        if (duplicate) {
+          $('#message').textContent = '這個貨號已在備播清單。';
+          return false;
+        }
+        data.products = [...(data.products || []),product];
+      },'貨號已新增，主播可直接選取。')) {
+        event.currentTarget.elements.product.value = '';
+        renderManager();
+      }
+    };
+
+    function selectPerson() {
+      renderLogForm();
+      renderStaffLists();
+    }
+
+    function peopleFor(selectedRole) {
+      if (isTeam && !roster?.role) return people;
+      return people.filter(([id]) => (roster ? roster.role(id) : demoRoles[id]) === selectedRole);
+    }
+
+    function setRolePeople() {
+      const entries = peopleFor(role);
+      const preferences = read().preferences;
+      const preferred = preferences.personByRole?.[role] || preferences.lastPerson;
+      options($('#person'),entries,preferred);
+      $('#choose-person').hidden = entries.length === 1;
+      $('#single-person').hidden = entries.length !== 1;
+      $('#single-person').textContent = entries.length === 1 ? `填寫人員｜${entries[0][1]}` : '';
+      if (!entries.length) options($('#person'),[['','尚無此職務人員']]);
+      $('button[type=submit]',log).disabled = !entries.length;
+      selectPerson();
+    }
+
+    function setPeople(entries) {
+      people = entries;
+      options($('#filter-person'),[['','全體'],...people]);
+      setRolePeople();
+      renderManager();
+    }
+
+    $('#person').onchange = () => {
+      change(data => {
+        data.preferences.personByRole ||= {};
+        data.preferences.personByRole[role] = $('#person').value;
+      },'');
+      selectPerson();
+    };
+    $('#product-choice').onchange = () => renderStaffLists();
+    $('#filter-person').onchange = $('#filter-date').onchange = renderManager;
+    const tabs = document.querySelectorAll('[data-page]');
+    for (const tab of tabs) {
+      tab.onclick = () => {
+        const page = tab.dataset.page;
+        const managerView = page === 'manager';
+        if (tab.getAttribute('aria-pressed') === 'true') return;
+        $('#manager').hidden = !managerView;
+        staff.hidden = managerView;
+        tabs.forEach(item => item.setAttribute('aria-pressed',String(item === tab)));
+        $('#message').textContent = '';
+        if (managerView) renderManager();
+        else if (role !== page) {
+          role = page;
+          setRolePeople();
+        } else renderStaffLists();
+      };
+    }
+
+    try {
+      setPeople(people);
+      if (isTeam) $('#back').hidden = false;
+      if (roster) {
+        roster.onChange(() => setPeople(roster.ids('person').map(id => [id,roster.label('person',id)])));
+        setPeople(roster.ids('person').map(id => [id,roster.label('person',id)]));
+      }
+    } catch {
+      $('#message').textContent = '此瀏覽器目前無法讀取工作日誌，請確認網站的儲存權限。';
+      staff.hidden = true;
+      $('nav').hidden = true;
+    }
+  </script>
+</body>
+</html>
