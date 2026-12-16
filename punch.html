@@ -83,7 +83,7 @@
     <div class="btnrow">
       <button type="button" class="punch b-in" id="btnIn">打卡</button>
     </div>
-    <div id="msg"></div>
+    <div id="msg" role="status"></div>
   </div>
 
   <details class="card rules">
@@ -207,7 +207,10 @@ function buildWho(){
     r.appendChild(b);
   });
 }
-function hideMsg(){document.getElementById('msg').className='';}
+function hideMsg(){
+  document.getElementById('msg').className='';
+  document.getElementById('btnIn').textContent='打卡';
+}
 function showMsg(cls,text){var m=document.getElementById('msg');m.className=cls;m.textContent=text;}
 
 function parseCSV(text){
@@ -262,22 +265,34 @@ function dist(a,b){var R=6371000,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.ln
   var h=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)*Math.sin(dn/2);
   return 2*R*Math.asin(Math.sqrt(h));}
 function checkPlace(ok){
-  if(!navigator.geolocation){showMsg('bad','這支手機無法定位，不能打卡');return;}
-  showMsg('warn','確認位置中…');
-  navigator.geolocation.getCurrentPosition(function(p){
-    var me={lat:p.coords.latitude,lng:p.coords.longitude};
-    var d=Math.min(dist(me,OFFICE),dist(me,gcj(OFFICE.lat,OFFICE.lng)));
-    if(d<=RADIUS)ok(me);
-    else showMsg('bad','📍 你目前離公司約 '+(d>=1000?(d/1000).toFixed(1)+' 公里':Math.round(d)+' 公尺')+'，請到公司再打卡');
-  },function(e){
-    showMsg('bad',e.code===1?'📍 要允許「位置」權限才能打卡（到手機設定 → 瀏覽器 → 位置 打開）':'📍 定位失敗，請到窗邊或稍後再試');
+  var button=document.getElementById('btnIn');
+  if(!navigator.geolocation){showMsg('bad','這個瀏覽器無法定位，請用手機瀏覽器開啟打卡頁。');return;}
+  button.disabled=true;
+  showMsg('warn','確認位置中…若跳出定位提示，請點「允許」。');
+  navigator.geolocation.getCurrentPosition(function(position){
+    var place={lat:position.coords.latitude,lng:position.coords.longitude};
+    var distance=Math.min(dist(place,OFFICE),dist(place,gcj(OFFICE.lat,OFFICE.lng)));
+    button.disabled=false;button.textContent='打卡';
+    if(distance<=RADIUS)ok(place);
+    else showMsg('bad','📍 你目前離公司約 '+(distance>=1000?(distance/1000).toFixed(1)+' 公里':Math.round(distance)+' 公尺')+'，請到公司再打卡');
+  },function(error){
+    button.disabled=false;button.textContent='重新定位並打卡';
+    if(error.code!==1){showMsg('bad','暫時取不到位置，請靠近窗邊後重試。');return;}
+    var isAppleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+      (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    showMsg('bad',isAppleMobile
+      ? '若沒有跳出定位提示，請用 Safari 開啟此頁，在網頁選單的「網站設定」將「位置」改為「詢問」或「允許」，再重試。'
+      : '若沒有跳出定位提示，請在網址旁的網站設定開啟位置權限，再重試。');
   },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 }
 
 function punch(){
   if(!who){showMsg('warn','先選一下你是誰再打卡喔');return;}
   var selected=who;
-  checkPlace(function(place){if(PEOPLE.indexOf(selected)>-1)doPunch(selected,place);else showMsg('warn','名單已更新，請重新選姓名');});
+  checkPlace(function(place){
+    if(PEOPLE.indexOf(selected)>-1)doPunch(selected,place);
+    else showMsg('warn','名單已更新，請重新選姓名');
+  });
 }
 function doPunch(selected,place){
   document.getElementById('btnIn').disabled=true;
