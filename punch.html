@@ -268,7 +268,7 @@ function checkPlace(ok){
   var button=document.getElementById('btnIn');
   if(!navigator.geolocation){showMsg('bad','這個瀏覽器無法定位，請用手機瀏覽器開啟打卡頁。');return;}
   button.disabled=true;
-  showMsg('warn','確認位置中…若跳出定位提示，請點「允許」。');
+  showMsg('warn','定位中…跳出提示時，請點「允許」。');
   navigator.geolocation.getCurrentPosition(function(position){
     var place={lat:position.coords.latitude,lng:position.coords.longitude};
     var distance=Math.min(dist(place,OFFICE),dist(place,gcj(OFFICE.lat,OFFICE.lng)));
@@ -276,13 +276,9 @@ function checkPlace(ok){
     if(distance<=RADIUS)ok(place);
     else showMsg('bad','📍 你目前離公司約 '+(distance>=1000?(distance/1000).toFixed(1)+' 公里':Math.round(distance)+' 公尺')+'，請到公司再打卡');
   },function(error){
-    button.disabled=false;button.textContent='重新定位並打卡';
+    button.disabled=false;button.textContent='重試打卡';
     if(error.code!==1){showMsg('bad','暫時取不到位置，請靠近窗邊後重試。');return;}
-    var isAppleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
-      (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    showMsg('bad',isAppleMobile
-      ? '若沒有跳出定位提示，請用 Safari 開啟此頁，在網頁選單的「網站設定」將「位置」改為「詢問」或「允許」，再重試。'
-      : '若沒有跳出定位提示，請在網址旁的網站設定開啟位置權限，再重試。');
+    showMsg('bad','請重試打卡，跳出提示時點「允許」。若仍未跳出，請聯絡主管。');
   },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 }
 
