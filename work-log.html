@@ -531,15 +531,19 @@
       renderStaffLists();
     }
 
+    const teamRoleNames = {
+      host: [['番茄'],['安琪'],['Naby'],['小美'],['阿琳']],
+      control: [['諾諾','诺诺'],['秋悅','秋悦'],['阿琳'],['小美']],
+      assistant: [['曉惠','曉慧']]
+    };
+
     function peopleFor(selectedRole) {
-      if (isTeam && selectedRole === 'host') {
-        const hostNames = ['番茄','安琪','Naby','小美','阿琳'];
-        return hostNames
-          .map(name => people.find(([,label]) => label.trim().toLowerCase() === name.toLowerCase()))
-          .filter(Boolean);
-      }
-      if (isTeam && !roster?.role) return people;
-      return people.filter(([id]) => (roster ? roster.role(id) : demoRoles[id]) === selectedRole);
+      if (!isTeam) return people.filter(([id]) => demoRoles[id] === selectedRole);
+      return teamRoleNames[selectedRole].map(([name,...aliases]) => {
+        const matchingNames = [name,...aliases].map(label => label.toLowerCase());
+        const member = people.find(([id,label]) => [id,label].some(value => matchingNames.includes(value.trim().toLowerCase())));
+        return [member?.[0] || name,name];
+      });
     }
 
     function setRolePeople() {
@@ -557,6 +561,7 @@
 
     function setPeople(entries) {
       people = entries;
+      if (isTeam) people = [...new Map([...people,...Object.keys(roles).flatMap(peopleFor)])];
       options($('#filter-person'),[['','全體'],...people]);
       setRolePeople();
       renderManager();
