@@ -3,6 +3,7 @@
 <head>
   <script src="gate.js"></script>
   <script src="muro-options.js?v=2"></script>
+  <script src="muro-today-work.js"></script>
 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -42,6 +43,7 @@
         <label id="choose-person">填寫人員<select id="person"></select></label>
         <p id="single-person" hidden></p>
       </section>
+      <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
       <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><label>商品貨號<select id="product-choice"></select></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section>
@@ -58,6 +60,7 @@
       <section><h2>我的紀錄</h2><div id="my-logs"></div></section>
     </div>
     <div id="manager" hidden>
+      <section><h2>今日確認與待填</h2><p class="muted">僅顯示這個瀏覽器的紀錄。跨裝置狀態尚未同步。</p><div id="today-work-overview"></div></section>
       <section>
         <h2>新增備播商品</h2>
         <form id="assign">
@@ -297,6 +300,7 @@
         },finished === 3 ? '已儲存，備播完成 3/3。' : '已儲存，備播完成 ' + finished + '/3。')) {
           progress.textContent = finished === 3 ? '3/3 · 已完成' : finished + '/3';
           if (finished < 3) showGroup(values.findIndex(group => completeGroups([group]) === 0));
+          renderTodayWork();
         }
       });
       article.append(form);
@@ -388,9 +392,67 @@
       return Object.values(logs).sort((a,b) => b.date.localeCompare(a.date) || b.updated.localeCompare(a.updated));
     }
 
+    function dailyTasks(data,person,workRole,date) {
+      const entries = Object.values(data.logs).filter(item => item.person === person && item.date === date && item.role === workRole);
+      if (workRole === 'host') {
+        const products = productList(data);
+        const reviewed = entries.some(item => reviewChecks.every(([name]) => item.review?.includes(name)));
+        const liveDone = entries.some(item => liveChecks.every(([name]) => item.live?.includes(name)));
+        const outstanding = products.filter(product => {
+          const item = Object.values(data.assignments).find(record => record.person === person && record.product === product);
+          return !item || completeGroups(groupsFor(item)) < 3;
+        }).length;
+        return [
+          outstanding ? '備播清單 ' + outstanding + ' 件待完成' : products.length ? '備播清單已完成' : '備播清單尚無貨號',
+          liveDone ? '直播流程已勾完' : '直播流程（直播中填寫）',
+          reviewed ? '播後複盤已勾完' : '直播複盤（下播後填寫）'
+        ];
+      }
+      const label = workRole === 'control' ? '直播回報' : '當班工作紀錄';
+      return [entries.length ? label + '已填寫' : label + '待填'];
+    }
+
+    function dailyEntry(state,person,name) {
+      return state.people[person] || Object.values(state.people).find(item => item.name === name);
+    }
+
+    function renderTodayWork(data = read()) {
+      if (!window.MuroTodayWork) return;
+      const state = MuroTodayWork.read();
+      const parent = $('#today-work-content');
+      const person = $('#person').value;
+      if (!person) { parent.replaceChildren(); return; }
+      const name = personName(person);
+      parent.replaceChildren();
+      const current = dailyEntry(state,person,name);
+      line(parent,state.date + ' · ' + (current?.confirmed ? current.confirmed + ' 已確認' : '尚未確認'));
+      dailyTasks(data,person,role,state.date).forEach(task => line(parent,task,'muted'));
+      if (!current?.confirmed) button(parent,'已確認今日工作',() => {
+        const saved = MuroTodayWork.confirm(person,name);
+        $('#message').textContent = saved ? '今日工作已確認。' : '目前無法儲存，請檢查瀏覽器儲存權限。';
+        if (saved) renderTodayWork();
+      });
+    }
+
+    function renderTodayOverview(data) {
+      if (!window.MuroTodayWork) return;
+      const state = MuroTodayWork.read();
+      const members = new Map(Object.keys(roles).flatMap(peopleFor));
+      const rows = [...members].map(([person,name]) => ({person,name,entry:dailyEntry(state,person,name)}))
+        .filter(item => item.entry)
+        .sort((a,b) => Number(!!a.entry.confirmed) - Number(!!b.entry.confirmed));
+      list($('#today-work-overview'),rows,'這個瀏覽器今天尚無簽到或確認紀錄。',(parent,{person,name,entry}) => {
+        const article = card(parent,name,entry.confirmed ? entry.confirmed + ' 已確認' : '尚未確認');
+        Object.keys(roles).filter(item => peopleFor(item).some(([id]) => id === person)).forEach(item => {
+          line(article,roles[item] + '｜' + dailyTasks(data,person,item,state.date).join('・'),'muted');
+        });
+      });
+    }
+
     function renderStaffLists(refreshTasks = true) {
       const data = read();
       const person = $('#person').value;
+      renderTodayWork(data);
       $('#host-panel').hidden = role !== 'host';
       $('#control-agreements').hidden = role !== 'control';
       if (role === 'control') showAgreements($('#control-agreement-content'),false);
@@ -407,6 +469,7 @@
 
     function renderManager() {
       const data = read();
+      renderTodayOverview(data);
       const person = $('#filter-person').value;
       const date = $('#filter-date').value;
       const matchesPerson = item => !person || item.person === person;
@@ -573,10 +636,10 @@
       });
     }
 
-    function setRolePeople() {
+    function setRolePeople(current) {
       const entries = peopleFor(role);
       const preferences = read().preferences;
-      const preferred = preferences.personByRole?.[role] || preferences.lastPerson;
+      const preferred = current || preferences.personByRole?.[role] || preferences.lastPerson;
       options($('#person'),entries,preferred);
       $('#choose-person').hidden = entries.length === 1;
       $('#single-person').hidden = entries.length !== 1;
@@ -590,7 +653,7 @@
       people = entries;
       if (isTeam) people = [...new Map([...people,...Object.keys(roles).flatMap(peopleFor)])];
       options($('#filter-person'),[['','全體'],...people]);
-      setRolePeople();
+      setRolePeople($('#person').value);
       renderManager();
     }
 
@@ -621,6 +684,23 @@
       };
     }
 
+    function openTodayLink() {
+      if (!window.MuroTodayWork || !new URLSearchParams(location.search).has('today')) return;
+      const state = MuroTodayWork.read();
+      const latest = state.people[state.latest];
+      if (!latest) return;
+      const member = people.find(([id,name]) => id === state.latest || name === latest.name);
+      if (!member) return;
+      const eligible = Object.keys(roles).filter(item => peopleFor(item).some(([id]) => id === member[0]));
+      const preferred = read().preferences[member[0]]?.role;
+      const chosenRole = eligible.includes(preferred) ? preferred : eligible[0];
+      if (!chosenRole) return;
+      $(`#${chosenRole}-tab`).click();
+      $('#person').value = member[0];
+      selectPerson();
+      $('#today-work').scrollIntoView({block:'start'});
+    }
+
     try {
       setPeople(people);
       if (isTeam) $('#back').hidden = false;
@@ -628,6 +708,7 @@
         roster.onChange(() => setPeople(roster.ids('person').map(id => [id,roster.label('person',id)])));
         setPeople(roster.ids('person').map(id => [id,roster.label('person',id)]));
       }
+      openTodayLink();
     } catch {
       $('#message').textContent = '此瀏覽器目前無法讀取工作日誌，請確認網站的儲存權限。';
       staff.hidden = true;

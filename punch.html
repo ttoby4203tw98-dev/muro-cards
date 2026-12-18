@@ -85,6 +85,7 @@
       <button type="button" class="punch b-in" id="btnIn">打卡</button>
     </div>
     <div id="msg" role="status"></div>
+    <a id="confirmTodayWork" href="work-log.html?today=1" class="fopt" style="margin-top:10px" hidden>確認今日工作</a>
   </div>
 
   <details class="card rules">
@@ -136,6 +137,7 @@
   <p class="manager-status" id="managerStatus" role="status"></p>
 </dialog>
 
+<script src="muro-today-work.js"></script>
 <script src="muro-options.js?v=2"></script>
 <script>
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
@@ -301,6 +303,8 @@ function punch(){
   });
 }
 function doPunch(selected,place){
+  var workLink=document.getElementById('confirmTodayWork');
+  workLink.hidden=true;
   document.getElementById('btnIn').disabled=true;
   showMsg('warn','打卡中…');
   fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
@@ -313,6 +317,11 @@ function doPunch(selected,place){
     else if(t==='notmember'){showMsg('warn','名單已更新，請重新整理後再選姓名');}
     else if(t==='off'){showMsg('good',personLabel(selected)+' 今天行事曆有休假，不用打卡。');}
     else{showMsg('bad','打卡失敗，請再試一次');}
+    if(t.indexOf('ok')===0 || t.indexOf('dup')===0){
+      window.MuroTodayWork?.arrival(selected,personLabel(selected));
+      workLink.textContent=window.MuroTodayWork?.read().people[selected]?.confirmed?'查看今日工作':'確認今日工作';
+      workLink.hidden=false;
+    }
     loadToday();loadRecords();
   })
   .catch(function(){showMsg('bad','連不上打卡服務，請確認網路後再試');})
