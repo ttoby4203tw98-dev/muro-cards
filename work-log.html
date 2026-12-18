@@ -73,7 +73,7 @@
           <label>日誌日期<input type="date" id="filter-date"><small>留空可看全部日誌。商品任務可跨日。</small></label>
         </div>
       </section>
-      <section><h2>商品優化進度</h2><div id="all-tasks"></div></section>
+      <section><h2>主播備播進度</h2><div id="all-tasks"></div></section>
       <section><h2>主播直播紀錄與複盤</h2><div id="host-logs"></div></section>
       <section><h2>中控直播回報</h2><div id="control-logs"></div></section>
       <section><h2>營運助理與待交接</h2><div id="assistant-logs"></div></section>
@@ -218,12 +218,31 @@
       return [...new Set([...(data.products || []),...Object.values(data.assignments).map(item => item.product)])];
     }
 
+    const productProgress = [0,33,66,100];
+
+    function preparedProducts(records,person) {
+      const products = new Map();
+      for (const item of records) {
+        if (item.person !== person || products.has(item.product)) continue;
+        if (groupsFor(item).some(group => hostFields.some(([name]) => group[name]?.trim()))) {
+          products.set(item.product,item);
+        }
+      }
+      return [...products.values()];
+    }
+
+    function averageProductProgress(products) {
+      if (!products.length) return 0;
+      const total = products.reduce((sum,item) => sum + productProgress[completeGroups(groupsFor(item))],0);
+      return Math.round(total / products.length * 10) / 10;
+    }
+
     function taskCard(parent, item, managerView) {
       const groups = groupsFor(item);
       const count = completeGroups(groups);
-      const article = card(parent,managerView ? personName(item.person) : item.product, count === 3 ? '3/3 · 已完成' : count + '/3');
+      const status = managerView ? productProgress[count] + '%' : count === 3 ? '3/3 · 已完成' : count + '/3';
+      const article = card(parent,item.product,status);
       if (managerView) {
-        if (!groups.some(group => hostFields.some(([name]) => group[name]))) return;
         const detail = document.createElement('details');
         const summary = document.createElement('summary');
         summary.textContent = '查看備播內容';
@@ -393,9 +412,17 @@
       const matchesPerson = item => !person || item.person === person;
       const hosts = peopleFor('host').filter(([id]) => !person || id === person);
       const records = Object.values(data.assignments);
-      list($('#all-tasks'),hosts.length ? productList(data).reverse() : [],'目前沒有符合條件的備播紀錄。',(parent,product) => {
-        const article = card(parent,product);
-        hosts.forEach(([id]) => taskCard(article,records.find(item => item.person === id && item.product === product) || {person:id,product},true));
+      list($('#all-tasks'),hosts,'目前沒有符合條件的主播。',(parent,[id,name]) => {
+        const products = preparedProducts(records,id);
+        const average = averageProductProgress(products);
+        const article = card(parent,name,`${products.length} 個商品 · 平均進度 ${average}%`);
+        if (!products.length) return;
+        const detail = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = '查看商品進度';
+        detail.append(summary);
+        products.forEach(item => taskCard(detail,item,true));
+        article.append(detail);
       });
       for (const role of Object.keys(roles)) {
         const items = newest(data.logs).filter(item => item.role === role && matchesPerson(item) && (!date || item.date === date));
