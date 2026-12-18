@@ -532,6 +532,12 @@
     }
 
     function peopleFor(selectedRole) {
+      if (isTeam && selectedRole === 'host') {
+        const hostNames = ['番茄','安琪','Naby','小美','阿琳'];
+        return hostNames
+          .map(name => people.find(([,label]) => label.trim().toLowerCase() === name.toLowerCase()))
+          .filter(Boolean);
+      }
       if (isTeam && !roster?.role) return people;
       return people.filter(([id]) => (roster ? roster.role(id) : demoRoles[id]) === selectedRole);
     }
