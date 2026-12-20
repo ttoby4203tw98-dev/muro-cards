@@ -45,6 +45,7 @@
         <p id="single-person" hidden></p>
       </section>
       <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div></section>
+      <section id="muro-offers" hidden><h2>日常優惠與贈品</h2><div id="muro-offer-list"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
       <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><label>商品貨號<select id="product-choice"></select></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
@@ -62,6 +63,18 @@
       <section><h2>我的紀錄</h2><div id="my-logs"></div></section>
     </div>
     <div id="manager" hidden>
+      <section>
+        <h2>管理日常優惠與贈品</h2>
+        <form id="muro-offer-form">
+          <div class="fields">
+            <label>類型<select name="type"><option value="coupon">常駐優惠券</option><option value="gift">贈品</option></select></label>
+            <label>名稱<input name="title" maxlength="80" placeholder="例如：直播滿額券" required></label>
+          </div>
+          <label>使用條件<textarea name="conditions" maxlength="600" placeholder="寫滿額門檻、適用品項、怎麼領或怎麼送" required></textarea></label>
+          <div class="actions"><button type="submit" class="primary">新增</button><button type="button" id="muro-offer-cancel" hidden>取消編輯</button></div>
+        </form>
+        <div id="manager-offer-list"></div>
+      </section>
       <section>
         <h2>直播指標管理</h2>
         <p class="muted">數據與目標保存在這個瀏覽器。近 30 天按各場有效指標取平均。</p>
@@ -231,7 +244,7 @@
       ['flow','和主播對好商品順序、商品連結及切換流程'],
       ['newProducts','和主播確認本場要講的新品'],
       ['shopee','確認蝦皮今天有沒有活動及適用條件'],
-      ['store','確認暮若今天的優惠、活動及使用條件']
+      ['store','確認暮若的日常優惠券、贈品與使用條件']
     ];
     const controlDuring = [
       ['host','留意主播狀態，隨時配合調整節奏']
@@ -791,12 +804,91 @@
       line(parent,'不成立率由運營助理追原因，交給對應人員改善。','muted');
     }
 
+    const offerTypes = {coupon:'常駐優惠券',gift:'贈品'};
+    const offerForm = $('#muro-offer-form');
+    let editingOffer = '';
+
+    function shownOffers(offers) {
+      return (offers || []).filter(item => item.active);
+    }
+
+    function renderMuroOffers(offers) {
+      const panel = $('#muro-offers');
+      panel.hidden = role !== 'host' && role !== 'control';
+      if (panel.hidden) return;
+      const parent = $('#muro-offer-list');
+      list(parent,shownOffers(offers),'目前沒有常駐優惠券或贈品。',(target,item) => {
+        const article = card(target,item.title,offerTypes[item.type]);
+        line(article,item.conditions);
+        line(article,'更新於 ' + item.updated,'muted');
+      });
+    }
+
+    function setOfferForm(item) {
+      editingOffer = item?.id || '';
+      offerForm.reset();
+      if (item) {
+        offerForm.elements.type.value = item.type;
+        offerForm.elements.title.value = item.title;
+        offerForm.elements.conditions.value = item.conditions;
+        offerForm.elements.title.focus();
+      }
+      $('button[type=submit]',offerForm).textContent = item ? '儲存更新' : '新增';
+      $('#muro-offer-cancel').hidden = !item;
+    }
+
+    function renderManagerOffers(offers) {
+      list($('#manager-offer-list'),offers || [],'目前沒有優惠與贈品。',(target,item) => {
+        const article = card(target,item.title,offerTypes[item.type] + (item.active ? '' : ' · 已暫停'));
+        line(article,item.conditions);
+        line(article,'更新於 ' + item.updated,'muted');
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        button(actions,'編輯',() => setOfferForm(item));
+        button(actions,item.active ? '暫停顯示' : '恢復顯示',() => {
+          if (change(data => {
+            const current = data.muroOffers?.find(offer => offer.id === item.id);
+            if (!current) return false;
+            current.active = !item.active;
+            current.updated = today('');
+          },item.active ? '已暫停顯示。' : '已恢復顯示。')) renderManagerOffers(read().muroOffers);
+        });
+        article.append(actions);
+      });
+    }
+
+    $('#muro-offer-cancel').onclick = () => setOfferForm();
+    offerForm.onsubmit = event => {
+      event.preventDefault();
+      const form = new FormData(offerForm);
+      const type = form.get('type');
+      const title = form.get('title').trim();
+      const conditions = form.get('conditions').trim();
+      if (!title || !conditions) {
+        $('#message').textContent = '請填寫名稱與使用條件。';
+        return;
+      }
+      if (change(data => {
+        data.muroOffers ||= [];
+        const values = {type,title,conditions,updated:today('')};
+        if (editingOffer) {
+          const item = data.muroOffers.find(offer => offer.id === editingOffer);
+          if (!item) return false;
+          Object.assign(item,values);
+        } else data.muroOffers.push({...values,id:crypto.randomUUID(),active:true});
+      },'優惠與贈品已儲存。')) {
+        setOfferForm();
+        renderManagerOffers(read().muroOffers);
+      }
+    };
+
     function renderStaffLists(refreshTasks = true) {
       const data = read();
       const person = $('#person').value;
       renderTodayWork(data);
       if (role === 'assistant') renderAssistantRates(data);
       else renderKpis(data);
+      renderMuroOffers(data.muroOffers);
       $('#host-panel').hidden = role !== 'host';
       $('#control-agreements').hidden = role !== 'control';
       if (role === 'control') showAgreements($('#control-agreement-content'),false);
@@ -814,6 +906,7 @@
     function renderManager() {
       const data = read();
       renderTodayOverview(data);
+      renderManagerOffers(data.muroOffers);
       renderKpiTargets(true);
       const person = $('#filter-person').value;
       const date = $('#filter-date').value;
