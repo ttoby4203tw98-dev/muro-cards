@@ -213,14 +213,14 @@
     load().catch(function(){});
   })();
 </script>
-<script src="muro-today-work.js"></script>
+<script src="muro-today-work.js?v=auto-complete"></script>
 <script>
   function refreshWorkReminder() {
     if (!window.MuroTodayWork) return;
     var state = MuroTodayWork.read();
     var status = document.getElementById('home-work-status');
     var item = state.people[state.latest];
-    status.textContent = item?.confirmed ? '今日工作已確認' : item?.arrived ? '今日尚未確認・點此查看' : status.textContent;
+    status.textContent = item?.completed ? '已完成今日工作' : item?.arrived ? '今日工作待完成・點此查看' : '主播備播・直播流程・複盤';
   }
   refreshWorkReminder();
   window.addEventListener('pageshow',refreshWorkReminder);

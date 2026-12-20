@@ -85,7 +85,7 @@
       <button type="button" class="punch b-in" id="btnIn">打卡</button>
     </div>
     <div id="msg" role="status"></div>
-    <a id="confirmTodayWork" href="work-log.html?today=1" class="fopt" style="margin-top:10px" hidden>確認今日工作</a>
+    <a id="confirmTodayWork" href="work-log.html?today=1" class="fopt" style="margin-top:10px" hidden>查看今日工作</a>
   </div>
 
   <details class="card rules">
@@ -137,7 +137,7 @@
   <p class="manager-status" id="managerStatus" role="status"></p>
 </dialog>
 
-<script src="muro-today-work.js"></script>
+<script src="muro-today-work.js?v=auto-complete"></script>
 <script src="muro-options.js?v=2"></script>
 <script>
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
@@ -319,7 +319,7 @@ function doPunch(selected,place){
     else{showMsg('bad','打卡失敗，請再試一次');}
     if(t.indexOf('ok')===0 || t.indexOf('dup')===0){
       window.MuroTodayWork?.arrival(selected,personLabel(selected));
-      workLink.textContent=window.MuroTodayWork?.read().people[selected]?.confirmed?'查看今日工作':'確認今日工作';
+      workLink.textContent=window.MuroTodayWork?.read().people[selected]?.completed?'已完成今日工作':'查看今日工作';
       workLink.hidden=false;
     }
     loadToday();loadRecords();

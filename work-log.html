@@ -3,7 +3,7 @@
 <head>
   <script src="gate.js"></script>
   <script src="muro-options.js?v=2"></script>
-  <script src="muro-today-work.js"></script>
+  <script src="muro-today-work.js?v=auto-complete"></script>
 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -80,7 +80,7 @@
           </form>
         </details>
       </section>
-      <section><h2>今日確認與待填</h2><p class="muted">僅顯示這個瀏覽器的紀錄。跨裝置狀態尚未同步。</p><div id="today-work-overview"></div></section>
+      <section><h2>今日工作進度</h2><p class="muted">僅顯示這個瀏覽器的紀錄。跨裝置狀態尚未同步。</p><div id="today-work-overview"></div></section>
       <section>
         <h2>新增備播商品</h2>
         <form id="assign">
@@ -148,6 +148,7 @@
         const next = read();
         if (update(next) === false) return false;
         localStorage.setItem(key, JSON.stringify(next));
+        syncTodayCompletion(next);
         $('#message').textContent = message;
         return true;
       } catch {
@@ -451,38 +452,75 @@
       return Object.values(logs).sort((a,b) => b.date.localeCompare(a.date) || b.updated.localeCompare(a.updated));
     }
 
-    function dailyTasks(data,person,workRole,date) {
+    function allChecked(checks,selected) {
+      return checks.every(([id]) => selected?.includes(id));
+    }
+
+    function dailyWork(data,person,workRole,date) {
       const entries = Object.values(data.logs).filter(item => item.person === person && item.date === date && item.role === workRole);
       if (workRole === 'host') {
         const products = productList(data);
-        const reviewed = entries.some(item => reviewChecks.every(([name]) => item.review?.includes(name)));
-        const liveDone = entries.some(item => liveChecks.every(([name]) => item.live?.includes(name)));
+        const assignments = Object.values(data.assignments);
         const outstanding = products.filter(product => {
-          const item = Object.values(data.assignments).find(record => record.person === person && record.product === product);
+          const item = assignments.find(record => record.person === person && record.product === product);
           return !item || completeGroups(groupsFor(item)) < 3;
         }).length;
-        return [
-          outstanding ? '備播清單 ' + outstanding + ' 件待完成' : products.length ? '備播清單已完成' : '備播清單尚無貨號',
-          liveDone ? '直播流程已勾完' : '直播流程（直播中填寫）',
-          reviewed ? '播後複盤已勾完' : '直播複盤（下播後填寫）'
-        ];
+        const liveDone = entries.length > 0 && entries.every(item => allChecked(liveChecks,item.live));
+        const reviewed = entries.length > 0 && entries.every(item => allChecked(reviewChecks,item.review));
+        return {
+          recorded:entries.length > 0,done:!outstanding && liveDone && reviewed,
+          tasks:[
+            outstanding ? '備播清單 ' + outstanding + ' 件待完成' : products.length ? '備播清單已完成' : '備播清單尚無貨號',
+            liveDone ? '直播流程已勾完' : '直播流程（直播中填寫）',
+            reviewed ? '播後複盤已勾完' : '直播複盤（下播後填寫）'
+          ]
+        };
       }
       if (workRole === 'control') {
-        if (!entries.length) return ['直播回報待填'];
-        return entries.map(item => {
+        const sessions = entries.map(item => {
           const pending = [];
-          if (!controlBefore.every(([name]) => item.controlBefore?.includes(name))) pending.push('播前確認');
-          if (!item.ads || !item.pace || !controlDuring.every(([name]) => item.controlDuring?.includes(name))) pending.push('直播中確認');
-          if (!controlAfter.every(([name]) => item.controlAfter?.includes(name))) pending.push('播後復原與複盤');
-          return (item.session || '直播回報') + '：' + (pending.length ? '待確認 ' + pending.join('、') : '已完成');
+          if (!allChecked(controlBefore,item.controlBefore)) pending.push('播前確認');
+          if (!item.ads || !item.pace || !allChecked(controlDuring,item.controlDuring)) pending.push('直播中確認');
+          if (!allChecked(controlAfter,item.controlAfter)) pending.push('播後復原與複盤');
+          return {session:item.session || '直播回報',pending};
         });
+        return {
+          recorded:entries.length > 0,done:sessions.length > 0 && sessions.every(item => !item.pending.length),
+          tasks:sessions.length ? sessions.map(item => item.session + '：' + (item.pending.length ? '待確認 ' + item.pending.join('、') : '已完成')) : ['直播回報待填']
+        };
       }
-      const label = '當班工作紀錄';
-      return [entries.length ? label + '已填寫' : label + '待填'];
+      const checked = new Set(entries.flatMap(item => item.completed || []));
+      const pending = [...assistantOrders,...assistantProducts].filter(([id]) => !checked.has(id));
+      return {
+        recorded:entries.length > 0,done:!pending.length,
+        tasks:pending.length ? ['待完成｜' + pending.map(([,title]) => title.replace(/已(處理|更新|上架或更新)$/,'')).join('、')] : ['當班工作已勾完']
+      };
     }
 
     function dailyEntry(state,person,name) {
       return state.people[person] || Object.values(state.people).find(item => item.name === name);
+    }
+
+    function dailyRows(data,state) {
+      const members = new Map(Object.keys(roles).flatMap(peopleFor));
+      return [...members].flatMap(([person,name]) => {
+        const entry = dailyEntry(state,person,name);
+        const eligible = Object.keys(roles).filter(item => peopleFor(item).some(([id]) => id === person));
+        const duties = eligible.map(item => ({role:item,...dailyWork(data,person,item,state.date)}));
+        const recorded = duties.filter(item => item.recorded);
+        if (!entry?.arrived && !recorded.length) return [];
+        const preferred = data.preferences[person]?.role;
+        const active = recorded.length ? recorded : [duties.find(item => item.role === preferred) || duties[0]];
+        return [{person,name,arrivalId:entry?.arrived ? Object.keys(state.people).find(id => state.people[id] === entry) : null,
+          done:active.every(item => item.done),duties:active}];
+      }).sort((a,b) => Number(a.done) - Number(b.done));
+    }
+
+    function syncTodayCompletion(data) {
+      if (!window.MuroTodayWork?.updateCompletion) return;
+      const state = MuroTodayWork.read();
+      const updates = dailyRows(data,state).map(row => ({...row,person:row.arrivalId || row.person}));
+      MuroTodayWork.updateCompletion(updates);
     }
 
     function renderTodayWork(data = read()) {
@@ -490,31 +528,22 @@
       const state = MuroTodayWork.read();
       const parent = $('#today-work-content');
       const person = $('#person').value;
-      if (!person) { parent.replaceChildren(); return; }
-      const name = personName(person);
       parent.replaceChildren();
-      const current = dailyEntry(state,person,name);
-      line(parent,state.date + ' · ' + (current?.confirmed ? current.confirmed + ' 已確認' : '尚未確認'));
-      dailyTasks(data,person,role,state.date).forEach(task => line(parent,task,'muted'));
-      if (!current?.confirmed) button(parent,'已確認今日工作',() => {
-        const saved = MuroTodayWork.confirm(person,name);
-        $('#message').textContent = saved ? '今日工作已確認。' : '目前無法儲存，請檢查瀏覽器儲存權限。';
-        if (saved) renderTodayWork();
-      });
+      if (!person) return;
+      const result = dailyWork(data,person,role,state.date);
+      const row = dailyRows(data,state).find(item => item.person === person);
+      const done = result.done && (row?.done ?? true);
+      line(parent,state.date + ' · ' + (done ? '已完成今日工作' : '今日工作待完成'));
+      result.tasks.forEach(task => line(parent,task,'muted'));
+      if (result.done && !done) line(parent,'此職務已完成，其他已填寫職務仍有待完成事項。','muted');
     }
 
     function renderTodayOverview(data) {
       if (!window.MuroTodayWork) return;
-      const state = MuroTodayWork.read();
-      const members = new Map(Object.keys(roles).flatMap(peopleFor));
-      const rows = [...members].map(([person,name]) => ({person,name,entry:dailyEntry(state,person,name)}))
-        .filter(item => item.entry)
-        .sort((a,b) => Number(!!a.entry.confirmed) - Number(!!b.entry.confirmed));
-      list($('#today-work-overview'),rows,'這個瀏覽器今天尚無簽到或確認紀錄。',(parent,{person,name,entry}) => {
-        const article = card(parent,name,entry.confirmed ? entry.confirmed + ' 已確認' : '尚未確認');
-        Object.keys(roles).filter(item => peopleFor(item).some(([id]) => id === person)).forEach(item => {
-          line(article,roles[item] + '｜' + dailyTasks(data,person,item,state.date).join('・'),'muted');
-        });
+      const rows = dailyRows(data,MuroTodayWork.read());
+      list($('#today-work-overview'),rows,'這個瀏覽器今天尚無打卡或工作紀錄。',(parent,{name,done,duties}) => {
+        const article = card(parent,name,done ? '已完成今日工作' : '今日工作待完成');
+        duties.forEach(item => line(article,roles[item.role] + '｜' + item.tasks.join('・'),'muted'));
       });
     }
 
@@ -982,6 +1011,7 @@
       if (isTeam) people = [...new Map([...people,...Object.keys(roles).flatMap(peopleFor)])];
       options($('#filter-person'),[['','全體'],...people]);
       setRolePeople($('#person').value);
+      syncTodayCompletion(read());
       renderManager();
     }
 
