@@ -22,6 +22,7 @@
     .status{position:sticky;top:8px;z-index:1;border-radius:10px;background:#f1e5eb;padding:8px 12px;margin:0 0 12px;color:var(--plum)} .status:empty{display:none} .pill{font-size:.8rem;border-radius:30px;padding:4px 9px;background:#f3e7ec;color:var(--plum)} .detail{white-space:pre-wrap;overflow-wrap:anywhere} .heading>*{overflow-wrap:anywhere}
     .phase-title{margin:16px 0 8px;font-size:1.12rem} .topic-group{padding:12px;margin-top:12px} .topic-group legend{color:var(--plum)} .topic-group>.actions{justify-content:flex-end} #person-bar label>select{margin-bottom:0} #single-person{margin:0} 
     @media(max-width:430px){main{padding-inline:12px} section,article{padding:12px}} @media(max-width:340px){.fields{grid-template-columns:1fr;gap:0}}
+    .kpi-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.kpi-table th,.kpi-table td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:right;font-size:.86rem}.kpi-table th:first-child{text-align:left}.kpi-table thead th{color:var(--muted)} .kpi-table tbody th{font-weight:650}
   </style>
 </head>
 <body>
@@ -43,6 +44,7 @@
         <label id="choose-person">填寫人員<select id="person"></select></label>
         <p id="single-person" hidden></p>
       </section>
+      <section id="livestream-kpi" hidden><h2>我的直播指標</h2><div id="livestream-kpi-table"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
       <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><label>商品貨號<select id="product-choice"></select></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
@@ -60,6 +62,24 @@
       <section><h2>我的紀錄</h2><div id="my-logs"></div></section>
     </div>
     <div id="manager" hidden>
+      <section>
+        <h2>直播指標管理</h2>
+        <p class="muted">數據與目標保存在這個瀏覽器。近 30 天按各場有效指標取平均。</p>
+        <details><summary>匯入直播數據</summary>
+          <form id="kpi-import">
+            <label>數據年份<input name="year" type="number" min="2000" max="2099" required></label>
+            <label>貼上「直播數據」月份分頁的 A:U 欄<textarea name="rows" required placeholder="複製場次資料列後貼在這裡"></textarea></label>
+            <button type="submit" class="primary">匯入場次</button>
+          </form>
+        </details>
+        <details><summary>設定個人目標</summary>
+          <form id="kpi-target">
+            <div class="fields"><label>職務<select name="role"><option value="host">主播</option><option value="control">中控</option></select></label><label>人員<select name="person"></select></label></div>
+            <div class="fields" id="kpi-target-fields"></div>
+            <button type="submit" class="primary">儲存目標</button>
+          </form>
+        </details>
+      </section>
       <section><h2>今日確認與待填</h2><p class="muted">僅顯示這個瀏覽器的紀錄。跨裝置狀態尚未同步。</p><div id="today-work-overview"></div></section>
       <section>
         <h2>新增備播商品</h2>
@@ -481,10 +501,158 @@
       });
     }
 
+    const kpiRoles = {
+      host:[['orders','下單轉化率','%'],['basket','客單價','元']],
+      control:[['clicks','商品點擊率','%'],['cart','加購轉化率','%']]
+    };
+    const kpiImportForm = $('#kpi-import');
+    const kpiTargetForm = $('#kpi-target');
+
+    function kpiName(name) {
+      return String(name || '').trim().toLowerCase().replaceAll('诺','諾').replaceAll('悦','悅');
+    }
+
+    function kpiNumber(value) {
+      if (value == null || String(value).trim() === '') return null;
+      const number = Number(String(value).replace(/^NT\$/i,'').replace(/[,$\s]/g,''));
+      return Number.isFinite(number) && number >= 0 ? number : null;
+    }
+
+    function kpiRate(count,total) {
+      return count !== null && total > 0 ? count / total * 100 : null;
+    }
+
+    function parseKpiSessions(text,year) {
+      const rows = [];
+      const skipped = [];
+      for (const line of text.trim().split(/\r?\n/)) {
+        const cells = line.split('\t').map(value => value.trim());
+        const match = cells[0]?.match(/^(\d{2})(\d{2})(\d{2})$/);
+        if (!match || !/^\d{1,2}:\d{2}(:\d{2})?$/.test(cells[1] || '')) {
+          if (match) skipped.push(cells[0]);
+          continue;
+        }
+        const date = year + '-' + match[1] + '-' + match[2];
+        const timestamp = Date.parse(date);
+        if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0,10) !== date ||
+            cells.length < 15 || (!cells[3] && !cells[4])) {
+          skipped.push(cells[0]);
+          continue;
+        }
+        const [viewers,buyers,clicks,carts,basket] = [10,12,13,14,20].map(index => kpiNumber(cells[index]));
+        const metrics = {orders:kpiRate(buyers,clicks),basket,clicks:kpiRate(clicks,viewers),cart:kpiRate(carts,clicks)};
+        if (Object.values(metrics).every(value => value === null)) {
+          skipped.push(cells[0]);
+          continue;
+        }
+        rows.push({id:year + '-' + cells[0],date,time:cells[1].split(':').map(part => part.padStart(2,'0')).join(':'),host:kpiName(cells[3]),control:kpiName(cells[4]),metrics});
+      }
+      return {rows,skipped};
+    }
+
+    function summarizeKpis(sessions,workRole,name,asOf) {
+      const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);
+      const matching = Object.values(sessions || {}).filter(item => item[workRole] === kpiName(name) && item.date <= asOf)
+        .sort((a,b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time) || b.id.localeCompare(a.id));
+      const latest = matching[0];
+      const recent = matching.filter(item => item.date >= firstDay);
+      const values = kpiRoles[workRole].map(([id]) => {
+        const valid = recent.map(item => item.metrics[id]).filter(Number.isFinite);
+        return {latest:latest?.metrics[id] ?? null,average:valid.length ? valid.reduce((total,value) => total+value,0)/valid.length : null};
+      });
+      return {latest,values};
+    }
+
+    function kpiText(value,unit) {
+      if (!Number.isFinite(value)) return '—';
+      return unit === '%' ? value.toFixed(2) + '%' : 'NT$' + Math.round(value).toLocaleString('zh-TW');
+    }
+
+    function renderKpis(data) {
+      const section = $('#livestream-kpi');
+      const metrics = kpiRoles[role];
+      const person = $('#person').value;
+      section.hidden = !metrics || !person;
+      if (section.hidden) return;
+      const name = personName(person);
+      const parent = $('#livestream-kpi-table');
+      const result = summarizeKpis(data.kpiSessions,role,name,today(''));
+      const targets = data.kpiTargets?.[role]?.[person] || {};
+      parent.innerHTML = '<table class="kpi-table"><thead><tr><th scope="col">負責指標</th><th scope="col">上場直播</th><th scope="col">近 30 天平均</th><th scope="col">目標</th></tr></thead><tbody></tbody></table>';
+      const body = $('tbody',parent);
+      metrics.forEach(([id,label,unit],index) => {
+        const row = document.createElement('tr');
+        const header = document.createElement('th');
+        header.scope = 'row';
+        header.textContent = label;
+        row.append(header);
+        const entry = result.values[index];
+        [entry.latest,entry.average,targets[id]].forEach(value => {
+          const cell = document.createElement('td');
+          cell.textContent = kpiText(value,unit);
+          row.append(cell);
+        });
+        body.append(row);
+      });
+      line(parent,result.latest ? '上場：' + result.latest.date + ' ' + result.latest.time : '此瀏覽器尚無此人場次。可從管理總覽匯入。','muted');
+    }
+
+    function renderKpiTargets(refreshPeople = false) {
+      const chosenRole = kpiTargetForm.elements.role.value;
+      const picker = kpiTargetForm.elements.person;
+      if (refreshPeople) options(picker,peopleFor(chosenRole));
+      const current = read().kpiTargets?.[chosenRole]?.[picker.value] || {};
+      const fields = $('#kpi-target-fields');
+      fields.replaceChildren();
+      kpiRoles[chosenRole].forEach(([id,title,unit]) => {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        label.textContent = title + '（' + unit + '）';
+        input.name = id;
+        input.type = 'number';
+        input.min = '0';
+        input.step = unit === '%' ? '0.01' : '1';
+        input.value = current[id] ?? '';
+        input.placeholder = '尚未設定';
+        label.append(input);
+        fields.append(label);
+      });
+    }
+
+    kpiTargetForm.elements.role.onchange = () => renderKpiTargets(true);
+    kpiTargetForm.elements.person.onchange = () => renderKpiTargets();
+    kpiTargetForm.onsubmit = event => {
+      event.preventDefault();
+      const chosenRole = kpiTargetForm.elements.role.value;
+      const id = kpiTargetForm.elements.person.value;
+      if (!id) return;
+      const targets = Object.fromEntries(kpiRoles[chosenRole].map(([key]) => [key,kpiNumber(kpiTargetForm.elements[key].value)]));
+      change(data => {
+        data.kpiTargets ||= {};
+        data.kpiTargets[chosenRole] ||= {};
+        data.kpiTargets[chosenRole][id] = targets;
+      },'個人指標目標已儲存。');
+    };
+
+    kpiImportForm.elements.year.value = today('').slice(0,4);
+    kpiImportForm.onsubmit = event => {
+      event.preventDefault();
+      const {rows,skipped} = parseKpiSessions(kpiImportForm.elements.rows.value,kpiImportForm.elements.year.value);
+      if (!rows.length) {
+        $('#message').textContent = '沒有可匯入的場次。請從月份分頁複製 A:U 欄的場次資料列。';
+        return;
+      }
+      if (change(data => {
+        data.kpiSessions ||= {};
+        rows.forEach(row => { data.kpiSessions[row.id] = row; });
+      },'已匯入 ' + rows.length + ' 筆場次。同一場次會更新原紀錄。' + (skipped.length ? ' 另有 ' + skipped.length + ' 筆無有效數據。' : ''))) kpiImportForm.elements.rows.value = '';
+    };
+
     function renderStaffLists(refreshTasks = true) {
       const data = read();
       const person = $('#person').value;
       renderTodayWork(data);
+      renderKpis(data);
       $('#host-panel').hidden = role !== 'host';
       $('#control-agreements').hidden = role !== 'control';
       if (role === 'control') showAgreements($('#control-agreement-content'),false);
@@ -502,6 +670,7 @@
     function renderManager() {
       const data = read();
       renderTodayOverview(data);
+      renderKpiTargets(true);
       const person = $('#filter-person').value;
       const date = $('#filter-date').value;
       const matchesPerson = item => !person || item.person === person;
