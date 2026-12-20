@@ -98,7 +98,7 @@
     const shifts = {'早班1':'早班1 · 06:00','早班2':'早班2 · 09:00','晚班1':'晚班1 · 14:00','晚班2':'晚班2 · 20:00'};
     const roles = {host:'主播', control:'中控', assistant:'營運助理'};
     const tasks = ['採購出貨訂單','打包出貨','上架商品','客服售後'];
-    const ads = {normal:'正常',abnormal:'異常',off:'未投放'};
+    const ads = {normal:'有消耗',abnormal:'消耗異常',off:'未投放'};
     const pace = {smooth:'順暢',blocked:'有卡點'};
     const demoPeople = [['demo-host','試用主播 A'],['demo-host-b','試用主播 B'],['demo-control','試用中控'],['demo-assistant','試用助理']];
     const demoRoles = {'demo-host':'host','demo-host-b':'host','demo-control':'control','demo-assistant':'assistant'};
@@ -196,6 +196,20 @@
       ['timing','和中控複盤過品、加時間或照常播的時機'],
       ['audience','回想觀眾對商品、提問與互動的反應'],
       ['interaction','和中控確認下一場的互動做法']
+    ];
+
+    const controlBefore = [
+      ['flow','和主播對好商品順序、商品連結及切換流程'],
+      ['newProducts','和主播確認本場要講的新品'],
+      ['shopee','確認蝦皮今天有沒有活動及適用條件'],
+      ['store','確認暮若今天的優惠、活動及使用條件']
+    ];
+    const controlDuring = [
+      ['host','留意主播狀態，隨時配合調整節奏']
+    ];
+    const controlAfter = [
+      ['reset','直播間已復原'],
+      ['review','已和主播複盤']
     ];
 
     function addField(parent, [name,title,hint], value) {
@@ -358,10 +372,18 @@
     }
 
     function logCard(parent, item, managerView) {
-      const badge = item.role === 'control' && (item.ads === 'abnormal' || item.pace === 'blocked') ? '有異常或卡點' : '';
+      const badge = item.role === 'control'
+        ? item.supervisorReport ? '需主管處理' : (item.ads === 'abnormal' || item.pace === 'blocked') ? '有異常或卡點' : ''
+        : '';
       const article = card(parent,[managerView && personName(item.person),item.date,shifts[item.shift]?.split(' · ')[0],item.session].filter(Boolean).join(' · '),badge);
       if (item.role === 'control') {
-        line(article,`廣告消耗 ${ads[item.ads]}　直播節奏 ${pace[item.pace]}`);
+        for (const [title,items,checked] of [['直播前',controlBefore,item.controlBefore],['直播中',controlDuring,item.controlDuring],['直播後',controlAfter,item.controlAfter]]) {
+          const finished = items.filter(([id]) => checked?.includes(id));
+          if (finished.length) line(article,title + '｜' + finished.map(([,label]) => label).join('、'));
+        }
+        if (item.ads || item.pace) line(article,[item.ads && '廣告：' + ads[item.ads],item.pace && '節奏：' + pace[item.pace]].filter(Boolean).join('　'));
+        if (item.reviewNotes) line(article,'直播中記錄｜' + item.reviewNotes);
+        if (item.supervisorReport) line(article,'主管回報｜' + item.supervisorReport);
         if (item.issue) line(article,`遇到的問題\n${item.issue}`);
       }
       if (item.improvement) line(article,item.improvement);
@@ -408,7 +430,17 @@
           reviewed ? '播後複盤已勾完' : '直播複盤（下播後填寫）'
         ];
       }
-      const label = workRole === 'control' ? '直播回報' : '當班工作紀錄';
+      if (workRole === 'control') {
+        if (!entries.length) return ['直播回報待填'];
+        return entries.map(item => {
+          const pending = [];
+          if (!controlBefore.every(([name]) => item.controlBefore?.includes(name))) pending.push('播前確認');
+          if (!item.ads || !item.pace || !controlDuring.every(([name]) => item.controlDuring?.includes(name))) pending.push('直播中確認');
+          if (!controlAfter.every(([name]) => item.controlAfter?.includes(name))) pending.push('播後復原與複盤');
+          return (item.session || '直播回報') + '：' + (pending.length ? '待確認 ' + pending.join('、') : '已完成');
+        });
+      }
+      const label = '當班工作紀錄';
       return [entries.length ? label + '已填寫' : label + '待填'];
     }
 
@@ -525,9 +557,21 @@
         showAgreements(agreementContent,true);
         if (item?.improvement) line(fields,`初版備註｜${item.improvement}`,'muted');
       } else if (role === 'control') {
-        fields.innerHTML = '<label>場次<input name="session" maxlength="80" required placeholder="例如：早場／10:00 小美場"></label><div class="fields"><label>廣告消耗<select name="ads" required></select></label><label>直播節奏<select name="pace" required></select></label></div><label>遇到的問題與處理方式<textarea name="issue" maxlength="1000" placeholder="有異常或卡點時填寫"></textarea></label><label>下一場可以怎麼改？<textarea name="improvement" maxlength="1000" placeholder="例如：切品前先準備好下一個連結。"></textarea></label>';
-        options(log.elements.ads,[['','請選擇'],...Object.entries(ads)],item?.ads);
-        options(log.elements.pace,[['','請選擇'],...Object.entries(pace)],item?.pace);
+        fields.innerHTML = '<label>場次<input name="session" maxlength="80" required placeholder="例如：10:00 小美場"></label>';
+        checklist(fields,'直播前｜和主播對好流程','controlBefore',controlBefore,item?.controlBefore);
+        const during = checklist(fields,'直播中｜廣告、節奏與觀察','controlDuring',controlDuring,item?.controlDuring);
+        const statusFields = document.createElement('div');
+        statusFields.className = 'fields';
+        statusFields.innerHTML = '<label>廣告是否確實消耗<select name="ads"></select></label><label>直播節奏<select name="pace"></select></label>';
+        during.children[0].after(statusFields);
+        options(log.elements.ads,[['','尚未確認'],...Object.entries(ads)],item?.ads);
+        options(log.elements.pace,[['','尚未確認'],...Object.entries(pace)],item?.pace);
+        addField(during,['reviewNotes','直播中記錄｜留給播後複盤','記下發生時間、商品、主播狀態或當時怎麼配合。'],item?.reviewNotes);
+        if (item?.issue) line(during,'先前紀錄｜' + item.issue,'muted');
+        const after = checklist(fields,'直播後｜復原、複盤與回報','controlAfter',controlAfter,item?.controlAfter);
+        addField(after,['improvement','複盤結果／下場調整','和主播確認下一場要改的一件事。'],item?.improvement);
+        addField(after,['supervisorReport','有問題才填｜需主管處理的狀況','寫發生什麼、已怎麼處理，以及需要主管協助什麼。'],item?.supervisorReport);
+        line(after,'儲存後會標在管理總覽，急件請直接通知主管。','muted');
       } else {
         fields.innerHTML = '<fieldset class="checks"><legend>完成的工作</legend></fieldset><label>待交接<textarea name="handoff" maxlength="1000" placeholder="寫需接手的事與下一步，有需要再填。"></textarea></label>';
         for (const job of tasks) {
@@ -562,6 +606,9 @@
       const form = new FormData(log);
       const values = Object.fromEntries([...form].map(([name,value]) => [name,value.trim()]));
       if (role === 'assistant') values.completed = form.getAll('completed');
+      if (role === 'control') {
+        for (const name of ['controlBefore','controlDuring','controlAfter']) values[name] = form.getAll(name);
+      }
       if (role === 'host') {
         agreementFields.forEach(([name]) => { delete values[name]; });
         values.live = form.getAll('live');
@@ -576,9 +623,10 @@
         $('#message').textContent = '請填寫當班內容、直播場次或需要交接的事項。';
         return;
       }
-      if (role === 'control' && (values.ads === 'abnormal' || values.pace === 'blocked') && !values.issue) {
+      if (role === 'control' && (values.ads === 'abnormal' || values.pace === 'blocked') &&
+          !values.reviewNotes && !values.supervisorReport && !(editingLog && read().logs[editingLog]?.issue)) {
         $('#message').textContent = '請補上廣告異常或直播卡點的情況。';
-        log.elements.issue.focus();
+        log.elements.reviewNotes.focus();
         return;
       }
       const id = JSON.stringify([person,role,values.date,values.shift,values.session || '']);
