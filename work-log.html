@@ -117,7 +117,15 @@
     const $ = (selector, root = document) => root.querySelector(selector);
     const shifts = {'早班1':'早班1 · 06:00','早班2':'早班2 · 09:00','晚班1':'晚班1 · 14:00','晚班2':'晚班2 · 20:00'};
     const roles = {host:'主播', control:'中控', assistant:'營運助理'};
-    const tasks = ['採購出貨訂單','打包出貨','上架商品','客服售後'];
+    const assistantOrders = [
+      ['採購出貨訂單','採購與出貨訂單已處理'],
+      ['打包出貨','打包出貨已處理'],
+      ['客服售後','客服與售後已處理']
+    ];
+    const assistantProducts = [
+      ['上架商品','商品已上架或更新'],
+      ['商品庫更新','商品庫已更新']
+    ];
     const ads = {normal:'有消耗',abnormal:'消耗異常',off:'未投放'};
     const pace = {smooth:'順暢',blocked:'有卡點'};
     const demoPeople = [['demo-host','試用主播 A'],['demo-host-b','試用主播 B'],['demo-control','試用中控'],['demo-assistant','試用助理']];
@@ -418,6 +426,15 @@
       }
       if (item.completed?.length) line(article,item.completed.join('、'));
       if (item.handoff) line(article,`待交接\n${item.handoff}`);
+      if (item.role === 'assistant') {
+        if (item.productNotes) line(article,'商品庫與上架｜' + item.productNotes);
+        for (const video of item.videos || []) {
+          line(article,'短影片｜' + video.sku + ' · ' + video.units + ' 件 / ' + video.orders + ' 筆 · ' + (video.filmed ? '已實拍' : '待實拍') + '｜' + video.question);
+        }
+        for (const [id,label] of assistantRates) {
+          if (Number.isFinite(item.assistantRates?.[id])) line(article,label + '｜' + kpiText(item.assistantRates[id],'%'));
+        }
+      }
       if (!managerView) button(article,'編輯',() => {
         renderLogForm(item);
         $('#log-title').scrollIntoView({block:'start'});
@@ -648,11 +665,109 @@
       },'已匯入 ' + rows.length + ' 筆場次。同一場次會更新原紀錄。' + (skipped.length ? ' 另有 ' + skipped.length + ' 筆無有效數據。' : ''))) kpiImportForm.elements.rows.value = '';
     };
 
+    const assistantRates = [['returns','退貨率'],['unfulfilled','不成立率']];
+
+    function assistantInput(parent,name,label,type,value,settings = {}) {
+      const wrapper = document.createElement('label');
+      const input = document.createElement('input');
+      Object.assign(input,{name,type,value:value ?? '',...settings});
+      wrapper.append(label,input);
+      parent.append(wrapper);
+    }
+
+    function renderAssistantFields(fields,item) {
+      fields.replaceChildren();
+      const orders = checklist(fields,'訂單與客服','completed',assistantOrders,item?.completed);
+      addField(orders,['handoff','異常與待交接','記原因、下一步、誰接手。有需要再填。'],item?.handoff);
+      const products = checklist(fields,'商品上架與內容','completed',assistantProducts,item?.completed);
+      addField(products,['productNotes','本班上架／更新的貨號','例如：2801 上架，2802 更新主圖與尺碼表。'],item?.productNotes);
+      const videos = document.createElement('fieldset');
+      const title = document.createElement('legend');
+      title.textContent = '短影片｜每週最多實拍 2 款';
+      videos.append(title);
+      line(videos,'單一貨號近 7 天至少售出 5 件，來自至少 3 筆訂單。同款不同色、尺寸合併，扣除已取消或退貨。','muted');
+      for (let i = 0; i < 2; i++) {
+        const entry = item?.videos?.[i] || {};
+        const detail = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = entry.sku ? '短影片｜' + entry.sku : '新增短影片候選 ' + (i+1);
+        detail.open = i === 0 || !!entry.sku;
+        detail.append(summary);
+        assistantInput(detail,'videoSku'+i,'商品貨號','text',entry.sku,{maxLength:80});
+        const numbers = document.createElement('div');
+        numbers.className = 'fields';
+        assistantInput(numbers,'videoUnits'+i,'近 7 天銷量','number',entry.units,{min:'0',step:'1'});
+        assistantInput(numbers,'videoOrders'+i,'近 7 天訂單數','number',entry.orders,{min:'0',step:'1'});
+        detail.append(numbers);
+        addField(detail,['videoQuestion'+i,'這支影片要回答哪個買家問題？','例如：久坐後腰頭會不會翻？'],entry.question);
+        addCheck(detail,'videoFilmed'+i,'已拿到實品拍攝',entry.filmed);
+        videos.append(detail);
+      }
+      fields.append(videos);
+      const rates = document.createElement('details');
+      const rateTitle = document.createElement('summary');
+      rateTitle.textContent = '更新退貨率與不成立率';
+      rates.open = !!item?.assistantRates;
+      rates.append(rateTitle);
+      line(rates,'有更新再填，採用後台當時顯示的百分比。','muted');
+      assistantRates.forEach(([id,label]) => assistantInput(rates,id,label+'（%）','number',item?.assistantRates?.[id],{min:'0',max:'100',step:'0.01'}));
+      fields.append(rates);
+    }
+
+    function assistantWeek(date) {
+      const day = new Date(date);
+      return Math.floor((day.getTime()/86400000 + 3) / 7);
+    }
+
+    function assistantLogValues(form,values,person) {
+      values.completed = form.getAll('completed');
+      values.assistantRates = {};
+      assistantRates.forEach(([id]) => {
+        const number = kpiNumber(values[id]);
+        if (number !== null) values.assistantRates[id] = number;
+        delete values[id];
+      });
+      values.videos = [];
+      for (let i = 0; i < 2; i++) {
+        const sku = values['videoSku'+i];
+        const units = kpiNumber(values['videoUnits'+i]);
+        const orders = kpiNumber(values['videoOrders'+i]);
+        const question = values['videoQuestion'+i];
+        const filmed = form.has('videoFilmed'+i);
+        for (const key of ['videoSku','videoUnits','videoOrders','videoQuestion','videoFilmed']) delete values[key+i];
+        if (!sku && units === null && orders === null && !question && !filmed) continue;
+        if (!sku || units < 5 || orders < 3 || !question) return '短影片請填貨號和買家問題，並確認近 7 天至少 5 件、3 筆訂單。';
+        if (values.videos.some(video => video.sku.toUpperCase() === sku.toUpperCase())) return '同一貨號只要填一次。';
+        values.videos.push({sku,units,orders,question,filmed});
+      }
+      const videos = Object.values(read().logs)
+        .filter(item => item.role === 'assistant' && item.person === person && item.id !== editingLog && assistantWeek(item.date) === assistantWeek(values.date))
+        .flatMap(item => item.videos || []).concat(values.videos);
+      const filmed = new Set(videos.filter(video => video.filmed).map(video => video.sku.toUpperCase()));
+      if (filmed.size > 2) return '這週已達 2 款實拍上限，可以先保留候選選題。';
+      if (!values.completed.length && !values.handoff && !values.productNotes && !values.videos.length && !Object.keys(values.assistantRates).length) return '請填當班工作、交接、短影片或更新的指標。';
+      return '';
+    }
+
+    function renderAssistantRates(data) {
+      const panel = $('#livestream-kpi');
+      const parent = $('#livestream-kpi-table');
+      panel.hidden = false;
+      parent.replaceChildren();
+      const entries = newest(data.logs).filter(item => item.person === $('#person').value && item.role === 'assistant');
+      assistantRates.forEach(([id,label]) => {
+        const recent = entries.find(item => Number.isFinite(item.assistantRates?.[id]));
+        line(parent,label + '｜' + (recent ? kpiText(recent.assistantRates[id],'%') + '（' + recent.date + '）' : '尚未填報'));
+      });
+      line(parent,'不成立率由運營助理追原因，交給對應人員改善。','muted');
+    }
+
     function renderStaffLists(refreshTasks = true) {
       const data = read();
       const person = $('#person').value;
       renderTodayWork(data);
-      renderKpis(data);
+      if (role === 'assistant') renderAssistantRates(data);
+      else renderKpis(data);
       $('#host-panel').hidden = role !== 'host';
       $('#control-agreements').hidden = role !== 'control';
       if (role === 'control') showAgreements($('#control-agreement-content'),false);
@@ -742,17 +857,7 @@
         addField(after,['supervisorReport','有問題才填｜需主管處理的狀況','寫發生什麼、已怎麼處理，以及需要主管協助什麼。'],item?.supervisorReport);
         line(after,'儲存後會標在管理總覽，急件請直接通知主管。','muted');
       } else {
-        fields.innerHTML = '<fieldset class="checks"><legend>完成的工作</legend></fieldset><label>待交接<textarea name="handoff" maxlength="1000" placeholder="寫需接手的事與下一步，有需要再填。"></textarea></label>';
-        for (const job of tasks) {
-          const label = document.createElement('label');
-          const check = document.createElement('input');
-          check.type = 'checkbox';
-          check.name = 'completed';
-          check.value = job;
-          check.checked = !!item?.completed?.includes(job);
-          label.append(check,job);
-          $('fieldset',fields).append(label);
-        }
+        renderAssistantFields(fields,item);
       }
       for (const name of ['session','issue','improvement','handoff']) {
         if (log.elements[name]) log.elements[name].value = item?.[name] || '';
@@ -774,7 +879,13 @@
       if (!person) return;
       const form = new FormData(log);
       const values = Object.fromEntries([...form].map(([name,value]) => [name,value.trim()]));
-      if (role === 'assistant') values.completed = form.getAll('completed');
+      if (role === 'assistant') {
+        const problem = assistantLogValues(form,values,person);
+        if (problem) {
+          $('#message').textContent = problem;
+          return;
+        }
+      }
       if (role === 'control') {
         for (const name of ['controlBefore','controlDuring','controlAfter']) values[name] = form.getAll(name);
       }
@@ -788,7 +899,7 @@
           return;
         }
       }
-      if (role === 'control' && !values.session || role === 'assistant' && !values.completed.length && !values.handoff) {
+      if (role === 'control' && !values.session) {
         $('#message').textContent = '請填寫當班內容、直播場次或需要交接的事項。';
         return;
       }
