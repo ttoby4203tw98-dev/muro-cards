@@ -44,7 +44,7 @@
         <label id="choose-person">填寫人員<select id="person"></select></label>
         <p id="single-person" hidden></p>
       </section>
-      <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div></section>
+      <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
       <section id="muro-offers" hidden><h2>日常優惠與贈品</h2><div id="muro-offer-list"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
       <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><label>商品貨號<select id="product-choice"></select></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
@@ -78,10 +78,18 @@
       <section>
         <h2>直播指標管理</h2>
         <p class="muted">數據與目標保存在這個瀏覽器。近 30 天按各場有效指標取平均。</p>
-        <details><summary>匯入直播數據</summary>
+        <details><summary>連接 Google 試算表</summary>
+          <form id="kpi-google-form">
+            <label>Google OAuth 網頁用戶端 ID<input name="client" type="text" placeholder="…apps.googleusercontent.com" required></label>
+            <p class="muted">使用試算表已授權的 Google 帳號登入。這裡只需要用戶端 ID。</p>
+            <button type="submit" class="primary">儲存連線設定</button>
+            <button type="button" id="kpi-google-sync">更新 Google 試算表資料</button>
+          </form>
+        </details>
+        <details><summary>手動匯入直播數據</summary>
           <form id="kpi-import">
             <label>數據年份<input name="year" type="number" min="2000" max="2099" required></label>
-            <label>貼上「直播數據」月份分頁的 A:U 欄<textarea name="rows" required placeholder="複製場次資料列後貼在這裡"></textarea></label>
+            <label>貼上「直播數據」月份分頁的 A:W 欄（含表頭）<textarea name="rows" required placeholder="複製場次資料列後貼在這裡"></textarea></label>
             <button type="submit" class="primary">匯入場次</button>
           </form>
         </details>
@@ -582,29 +590,33 @@
     }
 
     function parseKpiSessions(text,year) {
+      return parseKpiTable(text.trim().split(/\r?\n/).map(line => line.split('\t')),year);
+    }
+
+    function parseKpiTable(table,year) {
+      const names = ['直播場次','開播時間','主播','中控','觀眾人數','買家數','商品點擊數','加入購物車','客單'];
+      const header = table.find(row => row.some(value => String(value || '').trim() === '直播場次'));
+      if (!header) return {rows:[],skipped:[],invalidHeader:true};
+      const indexed = names.map(name => header.findIndex(value => String(value || '').trim() === name));
       const rows = [];
       const skipped = [];
-      for (const line of text.trim().split(/\r?\n/)) {
-        const cells = line.split('\t').map(value => value.trim());
-        const match = cells[0]?.match(/^(\d{2})(\d{2})(\d{2})$/);
-        if (!match || !/^\d{1,2}:\d{2}(:\d{2})?$/.test(cells[1] || '')) {
-          if (match) skipped.push(cells[0]);
-          continue;
-        }
+      if (indexed.some(index => index < 0)) return {rows,skipped,invalidHeader:true};
+      for (const cells of table) {
+        const [session,opening,host,control,viewers,buyers,clicks,carts,basket] = indexed.map(index => cells[index]);
+        const code = String(session || '').trim();
+        const time = String(opening || '').trim();
+        const match = code.match(/^(\d{2})(\d{2})(\d{2})$/);
+        if (!match) continue;
         const date = year + '-' + match[1] + '-' + match[2];
         const timestamp = Date.parse(date);
         if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0,10) !== date ||
-            cells.length < 15 || (!cells[3] && !cells[4])) {
-          skipped.push(cells[0]);
+            !/^\d{1,2}:\d{2}(:\d{2})?$/.test(time) || (!host && !control)) {
+          skipped.push(code);
           continue;
         }
-        const [viewers,buyers,clicks,carts,basket] = [10,12,13,14,20].map(index => kpiNumber(cells[index]));
-        const metrics = {orders:kpiRate(buyers,clicks),basket,clicks:kpiRate(clicks,viewers),cart:kpiRate(carts,clicks)};
-        if (Object.values(metrics).every(value => value === null)) {
-          skipped.push(cells[0]);
-          continue;
-        }
-        rows.push({id:year + '-' + cells[0],date,time:cells[1].split(':').map(part => part.padStart(2,'0')).join(':'),host:kpiName(cells[3]),control:kpiName(cells[4]),metrics});
+        const [v,b,c,a,k] = [viewers,buyers,clicks,carts,basket].map(kpiNumber);
+        const metrics = {orders:kpiRate(b,c),basket:b > 0 ? k : null,clicks:kpiRate(c,v),cart:kpiRate(a,c)};
+        rows.push({id:year + '-' + code,date,time:time.split(':').map(part => part.padStart(2,'0')).join(':'),host:kpiName(host),control:kpiName(control),metrics});
       }
       return {rows,skipped};
     }
@@ -612,7 +624,7 @@
     function summarizeKpis(sessions,workRole,name,asOf) {
       const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);
       const matching = Object.values(sessions || {}).filter(item => item[workRole] === kpiName(name) && item.date <= asOf)
-        .sort((a,b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time) || b.id.localeCompare(a.id));
+        .sort((a,b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
       const latest = matching[0];
       const recent = matching.filter(item => item.date >= firstDay);
       const values = kpiRoles[workRole].map(([id]) => {
@@ -632,6 +644,7 @@
       const metrics = kpiRoles[role];
       const person = $('#person').value;
       section.hidden = !metrics || !person;
+      $('#kpi-refresh').hidden = !data.kpiGoogleClient;
       if (section.hidden) return;
       const name = personName(person);
       const parent = $('#livestream-kpi-table');
@@ -653,7 +666,7 @@
         });
         body.append(row);
       });
-      line(parent,result.latest ? '上場：' + result.latest.date + ' ' + result.latest.time : '此瀏覽器尚無此人場次。可從管理總覽匯入。','muted');
+      line(parent,result.latest ? '上場：' + result.latest.date + ' ' + result.latest.time : '此瀏覽器尚無此人場次。可從管理總覽連接試算表或匯入。','muted');
     }
 
     function renderKpiTargets(refreshPeople = false) {
@@ -696,9 +709,9 @@
     kpiImportForm.elements.year.value = today('').slice(0,4);
     kpiImportForm.onsubmit = event => {
       event.preventDefault();
-      const {rows,skipped} = parseKpiSessions(kpiImportForm.elements.rows.value,kpiImportForm.elements.year.value);
+      const {rows,skipped,invalidHeader} = parseKpiSessions(kpiImportForm.elements.rows.value,kpiImportForm.elements.year.value);
       if (!rows.length) {
-        $('#message').textContent = '沒有可匯入的場次。請從月份分頁複製 A:U 欄的場次資料列。';
+        $('#message').textContent = invalidHeader ? '表頭缺少必要欄位，請複製月份分頁 A:W 欄（含表頭）。' : '找不到場次，請複製月份分頁的表頭與場次資料。';
         return;
       }
       if (change(data => {
@@ -882,6 +895,82 @@
       }
     };
 
+    const googleKpiForm = $('#kpi-google-form');
+    const liveDataSheet = '13-FWJbDjUXmcvTSBRCfk3-OBv3NuUCtlqsX5gqawNu8';
+    const liveDataYear = '2026';
+    let googleIdentityLoading;
+    let googleKpiSyncing = false;
+
+    function googleIdentity() {
+      if (window.google?.accounts?.oauth2) return Promise.resolve(window.google.accounts.oauth2);
+      googleIdentityLoading ||= new Promise((resolve,reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.onload = () => resolve(window.google.accounts.oauth2);
+        script.onerror = () => {
+          googleIdentityLoading = null;
+          script.remove();
+          reject(new Error('Google 登入暫時無法使用。'));
+        };
+        document.head.append(script);
+      });
+      return googleIdentityLoading;
+    }
+
+    async function syncGoogleKpis() {
+      const clientId = read().kpiGoogleClient;
+      if (!clientId) {
+        $('#message').textContent = '請先在管理總覽設定 Google OAuth 網頁用戶端 ID。';
+        return;
+      }
+      if (googleKpiSyncing) return;
+      googleKpiSyncing = true;
+      try {
+        const identity = await googleIdentity();
+        const accessToken = await new Promise((resolve,reject) => {
+          const login = identity.initTokenClient({
+            client_id:clientId,
+            scope:'https://www.googleapis.com/auth/spreadsheets.readonly',
+            callback:response => response.access_token ? resolve(response.access_token) : reject(new Error('Google 尚未授權讀取試算表。')),
+            error_callback:() => reject(new Error('Google 登入未完成，請再試一次。'))
+          });
+          login.requestAccessToken();
+        });
+        const params = new URLSearchParams({valueRenderOption:'FORMATTED_VALUE'});
+        for (const month of [11,12]) params.append('ranges',"'" + month + "月份'!A1:W500");
+        const response = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + liveDataSheet + '/values:batchGet?' + params,{
+          headers:{Authorization:'Bearer ' + accessToken}
+        });
+        if (!response.ok) throw new Error('讀取失敗，請確認登入帳號已有這份試算表的讀取權限。');
+        const result = await response.json();
+        const parsed = (result.valueRanges || []).map(range => parseKpiTable(range.values || [],liveDataYear));
+        if (parsed.some(item => item.invalidHeader)) throw new Error('試算表有月份分頁缺少必要欄位，請檢查表頭。');
+        const rows = parsed.flatMap(item => item.rows);
+        if (!rows.length) throw new Error('這份試算表目前沒有可讀取的場次。');
+        if (change(data => {
+          data.kpiSessions ||= {};
+          rows.forEach(row => { data.kpiSessions[row.id] = row; });
+        },'已更新 ' + rows.length + ' 筆場次。')) renderKpis(read());
+      } catch (error) {
+        $('#message').textContent = error.message;
+      } finally {
+        googleKpiSyncing = false;
+      }
+    }
+
+    googleKpiForm.onsubmit = event => {
+      event.preventDefault();
+      const client = googleKpiForm.elements.client.value.trim();
+      if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(client)) {
+        $('#message').textContent = '請填有效的 Google OAuth 網頁用戶端 ID。';
+        return;
+      }
+      if (change(data => { data.kpiGoogleClient = client; },'已儲存 Google 試算表連線設定。')) {
+        googleIdentity().catch(() => {});
+      }
+    };
+    $('#kpi-google-sync').onclick = $('#kpi-refresh').onclick = syncGoogleKpis;
+
     function renderStaffLists(refreshTasks = true) {
       const data = read();
       const person = $('#person').value;
@@ -906,6 +995,8 @@
     function renderManager() {
       const data = read();
       renderTodayOverview(data);
+      googleKpiForm.elements.client.value = data.kpiGoogleClient || '';
+      if (data.kpiGoogleClient) googleIdentity().catch(() => {});
       renderManagerOffers(data.muroOffers);
       renderKpiTargets(true);
       const person = $('#filter-person').value;
@@ -1154,6 +1245,7 @@
 
     try {
       setPeople(people);
+      if (read().kpiGoogleClient) googleIdentity().catch(() => {});
       if (isTeam) $('#back').hidden = false;
       if (roster) {
         roster.onChange(() => setPeople(roster.ids('person').map(id => [id,roster.label('person',id)])));
