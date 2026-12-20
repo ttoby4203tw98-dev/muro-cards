@@ -45,7 +45,7 @@
         <p id="single-person" hidden></p>
       </section>
       <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
-      <section id="muro-offers" hidden><h2>日常優惠與贈品</h2><div id="muro-offer-list"></div></section>
+      <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
       <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><label>商品貨號<select id="product-choice"></select></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
@@ -64,11 +64,15 @@
     </div>
     <div id="manager" hidden>
       <section>
-        <h2>管理日常優惠與贈品</h2>
+        <h2>管理優惠、贈品與引流款</h2>
         <form id="muro-offer-form">
           <div class="fields">
-            <label>類型<select name="type"><option value="coupon">常駐優惠券</option><option value="gift">贈品</option></select></label>
+            <label>類型<select name="type"><option value="coupon">常駐優惠券</option><option value="gift">贈品</option><option value="traffic">引流款</option></select></label>
             <label>名稱<input name="title" maxlength="80" placeholder="例如：直播滿額券" required></label>
+          </div>
+          <div class="fields" id="traffic-offer-fields" hidden>
+            <label>商品貨號<input name="sku" maxlength="80"></label>
+            <label>直播價（可留空）<input name="price" type="number" min="0" step="1"></label>
           </div>
           <label>使用條件<textarea name="conditions" maxlength="600" placeholder="寫滿額門檻、適用品項、怎麼領或怎麼送" required></textarea></label>
           <div class="actions"><button type="submit" class="primary">新增</button><button type="button" id="muro-offer-cancel" hidden>取消編輯</button></div>
@@ -815,7 +819,7 @@
       line(parent,'不成立率由運營助理追原因，交給對應人員改善。','muted');
     }
 
-    const offerTypes = {coupon:'常駐優惠券',gift:'贈品'};
+    const offerTypes = {coupon:'常駐優惠券',gift:'贈品',traffic:'引流款'};
     const offerForm = $('#muro-offer-form');
     let editingOffer = '';
 
@@ -823,15 +827,33 @@
       return (offers || []).filter(item => item.active);
     }
 
+    function offerDetails(article,item) {
+      if (item.type === 'traffic') {
+        const price = Number.isFinite(item.price) ? ' · 直播價 NT$' + item.price.toLocaleString('zh-TW') : '';
+        line(article,'貨號 ' + item.sku + price);
+      }
+      if (item.conditions) line(article,item.conditions);
+      line(article,'更新於 ' + item.updated,'muted');
+    }
+
+    function updateOfferFields() {
+      const traffic = offerForm.elements.type.value === 'traffic';
+      $('#traffic-offer-fields').hidden = !traffic;
+      offerForm.elements.sku.required = traffic;
+      offerForm.elements.sku.disabled = !traffic;
+      offerForm.elements.price.disabled = !traffic;
+      offerForm.elements.conditions.required = !traffic;
+      offerForm.elements.conditions.placeholder = traffic ? '可填直播限量、限購或適用條件' : '寫滿額門檻、適用品項、怎麼領或怎麼送';
+    }
+
     function renderMuroOffers(offers) {
       const panel = $('#muro-offers');
       panel.hidden = role !== 'host' && role !== 'control';
       if (panel.hidden) return;
       const parent = $('#muro-offer-list');
-      list(parent,shownOffers(offers),'目前沒有常駐優惠券或贈品。',(target,item) => {
+      list(parent,shownOffers(offers),'目前沒有優惠、贈品或引流款。',(target,item) => {
         const article = card(target,item.title,offerTypes[item.type]);
-        line(article,item.conditions);
-        line(article,'更新於 ' + item.updated,'muted');
+        offerDetails(article,item);
       });
     }
 
@@ -842,17 +864,19 @@
         offerForm.elements.type.value = item.type;
         offerForm.elements.title.value = item.title;
         offerForm.elements.conditions.value = item.conditions;
+        offerForm.elements.sku.value = item.sku || '';
+        offerForm.elements.price.value = item.price ?? '';
         offerForm.elements.title.focus();
       }
+      updateOfferFields();
       $('button[type=submit]',offerForm).textContent = item ? '儲存更新' : '新增';
       $('#muro-offer-cancel').hidden = !item;
     }
 
     function renderManagerOffers(offers) {
-      list($('#manager-offer-list'),offers || [],'目前沒有優惠與贈品。',(target,item) => {
+      list($('#manager-offer-list'),offers || [],'目前沒有優惠、贈品或引流款。',(target,item) => {
         const article = card(target,item.title,offerTypes[item.type] + (item.active ? '' : ' · 已暫停'));
-        line(article,item.conditions);
-        line(article,'更新於 ' + item.updated,'muted');
+        offerDetails(article,item);
         const actions = document.createElement('div');
         actions.className = 'actions';
         button(actions,'編輯',() => setOfferForm(item));
@@ -868,6 +892,8 @@
       });
     }
 
+    offerForm.elements.type.onchange = updateOfferFields;
+    updateOfferFields();
     $('#muro-offer-cancel').onclick = () => setOfferForm();
     offerForm.onsubmit = event => {
       event.preventDefault();
@@ -875,19 +901,22 @@
       const type = form.get('type');
       const title = form.get('title').trim();
       const conditions = form.get('conditions').trim();
-      if (!title || !conditions) {
-        $('#message').textContent = '請填寫名稱與使用條件。';
+      const traffic = type === 'traffic';
+      const sku = traffic ? (form.get('sku') || '').trim() : '';
+      const price = traffic ? kpiNumber(form.get('price')) : null;
+      if (!title || (traffic ? !sku : !conditions)) {
+        $('#message').textContent = traffic ? '請填寫名稱與商品貨號。' : '請填寫名稱與使用條件。';
         return;
       }
       if (change(data => {
         data.muroOffers ||= [];
-        const values = {type,title,conditions,updated:today('')};
+        const values = {type,title,conditions,sku,price,updated:today('')};
         if (editingOffer) {
           const item = data.muroOffers.find(offer => offer.id === editingOffer);
           if (!item) return false;
           Object.assign(item,values);
         } else data.muroOffers.push({...values,id:crypto.randomUUID(),active:true});
-      },'優惠與贈品已儲存。')) {
+      },'已儲存。')) {
         setOfferForm();
         renderManagerOffers(read().muroOffers);
       }
