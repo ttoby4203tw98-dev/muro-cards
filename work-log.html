@@ -48,7 +48,7 @@
       <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
       <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><label>商品貨號<select id="product-choice"></select></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
+      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section>
         <h2 id="log-title"></h2>
@@ -293,10 +293,22 @@
       const assigned = productList(data);
       const catalog = window.CARD_GOODS?.goods || {};
       const own = Object.values(data.assignments).filter(item => item.person === person).map(item => item.product);
-      const available = [...new Set([...Object.keys(catalog),...own])].filter(sku => !assigned.includes(sku))
-        .sort((a,b) => a.localeCompare(b,'zh-TW',{numeric:true}));
+      const layers = $('#product-layer');
+      const parts = $('#product-part');
+      const sortCodes = (a,b) => a.localeCompare(b,'zh-TW',{numeric:true});
+      const products = Object.entries(catalog);
+      const layerOf = item => item.tab || '其他';
+      const partOf = item => item.main || '其他';
+      const byName = rows => [...new Set(rows)].sort(sortCodes).map(name => [name,name]);
+      options(layers,[['','請選層級'],...byName(products.map(([,item]) => layerOf(item)))]);
+      const withinLayer = layers.value ? products.filter(([,item]) => layerOf(item) === layers.value) : [];
+      options(parts,[['',layers.value ? '請選部位' : '先選層級'],...byName(withinLayer.map(([,item]) => partOf(item)))]);
+      parts.disabled = !layers.value;
+      const available = parts.value ? withinLayer.filter(([,item]) => partOf(item) === parts.value).map(([sku]) => sku).sort(sortCodes) : [];
+      const saved = [...new Set(own)].filter(sku => !assigned.includes(sku) && !available.includes(sku)).sort(sortCodes);
+      const matching = available.filter(sku => !assigned.includes(sku));
       select.replaceChildren(new Option('請選商品貨號',''));
-      for (const [label,items] of [['管理總覽指定',assigned],['商品庫',available]]) {
+      for (const [label,items] of [['管理總覽指定',assigned],['已備播的商品',saved],['商品庫',matching]]) {
         if (!items.length) continue;
         const group = document.createElement('optgroup');
         group.label = label;
@@ -306,8 +318,17 @@
         }
         select.append(group);
       }
-      if (assigned.includes(previous) || available.includes(previous)) select.value = previous;
+      if ([...assigned,...saved,...matching].includes(previous)) select.value = previous;
       return assigned;
+    }
+
+    function showPrepCode(sku) {
+      const hint = $('#product-code-hint');
+      const match = sku.match(/^([A-Z])(\d)(\d{3})$/i);
+      hint.hidden = !sku;
+      hint.textContent = match
+        ? '貨號拆解：' + match[1] + '｜' + match[2] + '｜' + match[3] + '（字母前綴｜首位數字｜末三碼）'
+        : '貨號：' + sku;
     }
 
     const productProgress = [0,33,66,100];
@@ -1035,9 +1056,10 @@
         const productChoice = $('#product-choice');
         const assigned = fillPrepProducts(productChoice,data,person);
         const product = productChoice.value;
+        showPrepCode(product);
         const records = Object.values(data.assignments);
         const item = records.find(item => item.person === person && item.product === product);
-        list($('#my-tasks'),product && person ? [item || {person,product,catalogOnly:!assigned.includes(product)}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : '商品庫暫時無法載入，也可從管理總覽新增貨號。',taskCard);
+        list($('#my-tasks'),product && person ? [item || {person,product,catalogOnly:!assigned.includes(product)}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '先選層級與部位，就會顯示對應的貨號。' : '商品庫暫時無法載入，也可從管理總覽新增貨號。',taskCard);
       }
       list($('#my-logs'),newest(data.logs).filter(item => item.person === person && item.role === role),'目前沒有紀錄。',logCard);
     }
@@ -1256,7 +1278,11 @@
       },'');
       selectPerson();
     };
-    $('#product-choice').onchange = () => renderStaffLists();
+    $('#product-layer').onchange = () => {
+      $('#product-part').value = '';
+      renderStaffLists();
+    };
+    $('#product-part').onchange = $('#product-choice').onchange = () => renderStaffLists();
     $('#filter-person').onchange = $('#filter-date').onchange = renderManager;
     const tabs = document.querySelectorAll('[data-page]');
     for (const tab of tabs) {
