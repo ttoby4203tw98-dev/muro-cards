@@ -109,15 +109,6 @@
       </section>
       <section><h2>今日工作進度</h2><p class="muted">僅顯示這個瀏覽器的紀錄。跨裝置狀態尚未同步。</p><div id="today-work-overview"></div></section>
       <section>
-        <h2>新增備播商品</h2>
-        <form id="assign">
-          <div class="fields">
-            <label>商品貨號<input name="product" placeholder="輸入貨號" maxlength="100" required></label>
-          </div>
-          <button type="submit" class="primary">新增貨號</button>
-        </form>
-      </section>
-      <section>
         <div class="fields">
           <label>查看人員<select id="filter-person"></select></label>
           <label>日誌日期<input type="date" id="filter-date"><small>留空可看全部日誌。商品任務可跨日。</small></label>
@@ -285,10 +276,6 @@
       return groups.slice(0,3).filter(group => hostFields.every(([name]) => group[name]?.trim())).length;
     }
 
-    function productList(data) {
-      return [...new Set([...(data.products || []),...Object.values(data.assignments).filter(item => !item.catalogOnly).map(item => item.product)].map(prepSku))];
-    }
-
     const prepCodes = window.MuroPrepCatalog || {classifications:{},goods:{},aliases:{}};
 
     function prepSku(sku) {
@@ -308,7 +295,6 @@
 
     function fillPrepProducts(select,data,person) {
       const previous = select.value;
-      const assigned = productList(data);
       const catalog = catalogPrepItems();
       const categories = prepCodes.classifications;
       const own = Object.values(data.assignments).filter(item => item.person === person).map(item => prepSku(item.product));
@@ -323,23 +309,26 @@
         return [code,code.slice(1) + '｜' + body.slice(2) + '第 ' + kind + ' 類・' + title];
       })]);
       parts.disabled = !layers.value;
-      const available = parts.value ? Object.keys(catalog).filter(sku => catalog[sku][0] === parts.value).sort(sortCodes) : [];
-      const saved = [...new Set(own)].filter(sku => !assigned.includes(sku) && !available.includes(sku)).sort(sortCodes);
-      const matching = available.filter(sku => !assigned.includes(sku));
+      const categoryOf = sku => catalog[sku]?.[0] || (/^[A-E][TUFX]\d{4}$/.test(sku) ? sku.slice(0,3) : '');
+      const selectedLayer = layers.value;
+      const selectedPart = parts.value;
+      const visible = sku => selectedPart
+        ? categoryOf(sku) === selectedPart
+        : !selectedLayer || categoryOf(sku).startsWith(selectedLayer);
+      const saved = own.filter(visible);
+      const items = selectedPart ? [...saved,...Object.keys(catalog).filter(visible)] : saved;
+      const choices = [...new Set(items)].sort(sortCodes);
       select.replaceChildren(new Option('請選商品貨號',''));
-      for (const [label,items] of [['管理總覽指定',assigned],['已備播的商品',saved],['商品庫',matching]]) {
-        if (!items.length) continue;
-        const group = document.createElement('optgroup');
-        group.label = label;
-        for (const sku of items) {
-          const [code,style] = catalog[sku] || [];
-          const title = [categories[code]?.[3],style].filter(Boolean).join('・');
-          group.append(new Option(title ? sku + '｜' + title : sku,sku));
-        }
-        select.append(group);
+      if (!choices.length) return;
+      const group = document.createElement('optgroup');
+      group.label = selectedPart || '已備播的商品';
+      for (const sku of choices) {
+        const [code,style] = catalog[sku] || [];
+        const title = [categories[code]?.[3],style].filter(Boolean).join('・');
+        group.append(new Option(title ? sku + '｜' + title : sku,sku));
       }
-      if ([...assigned,...saved,...matching].includes(previous)) select.value = previous;
-      return assigned;
+      select.append(group);
+      if (choices.includes(previous)) select.value = previous;
     }
 
     function showPrepCode(sku) {
@@ -428,7 +417,7 @@
         const finished = completeGroups(values);
         if (change(data => {
           const id = item.id || JSON.stringify([item.product,item.person]);
-          data.assignments[id] = {...data.assignments[id],id,person:item.person,product:item.product,catalogOnly:!!item.catalogOnly,groups:[...values,...groups.slice(3)],tried:check.checked};
+          data.assignments[id] = {...data.assignments[id],id,person:item.person,product:item.product,prepDate:today(log.elements.shift.value),groups:[...values,...groups.slice(3)],tried:check.checked};
         },finished === 3 ? '已儲存，備播完成 3/3。' : '已儲存，備播完成 ' + finished + '/3。')) {
           progress.textContent = finished === 3 ? '3/3 · 已完成' : finished + '/3';
           if (finished < 3) showGroup(values.findIndex(group => completeGroups([group]) === 0));
@@ -548,18 +537,14 @@
     function dailyWork(data,person,workRole,date) {
       const entries = Object.values(data.logs).filter(item => item.person === person && item.date === date && item.role === workRole);
       if (workRole === 'host') {
-        const products = productList(data);
-        const assignments = Object.values(data.assignments);
-        const outstanding = products.filter(product => {
-          const item = findPrepAssignment(assignments,person,product);
-          return !item || completeGroups(groupsFor(item)) < 3;
-        }).length;
+        const products = preparedProducts(Object.values(data.assignments).filter(item => item.prepDate === date),person);
+        const outstanding = products.filter(item => completeGroups(groupsFor(item)) < 3).length;
         const liveDone = entries.length > 0 && entries.every(item => allChecked(liveChecks,item.live));
         const reviewed = entries.length > 0 && entries.every(item => allChecked(reviewChecks,item.review));
         return {
-          recorded:entries.length > 0,done:!outstanding && liveDone && reviewed,
+          recorded:entries.length > 0 || products.length > 0,done:!outstanding && liveDone && reviewed,
           tasks:[
-            outstanding ? '備播清單 ' + outstanding + ' 件待完成' : products.length ? '備播清單已完成' : '備播清單尚無貨號',
+            outstanding ? '今日已填的備播商品有 ' + outstanding + ' 件待完成' : products.length ? '今日已填的備播商品已完成' : '今日尚無備播紀錄',
             liveDone ? '直播流程已勾完' : '直播流程（直播中填寫）',
             reviewed ? '播後複盤已勾完' : '直播複盤（下播後填寫）'
           ]
@@ -1076,12 +1061,12 @@
       if (role === 'control') showAgreements($('#control-agreement-content'),false);
       if (role === 'host' && refreshTasks) {
         const productChoice = $('#product-choice');
-        const assigned = fillPrepProducts(productChoice,data,person);
+        fillPrepProducts(productChoice,data,person);
         const product = productChoice.value;
         showPrepCode(product);
         const records = Object.values(data.assignments);
         const item = findPrepAssignment(records,person,product);
-        list($('#my-tasks'),product && person ? [{...item,person,product,catalogOnly:!assigned.includes(product)}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '先選層級與部位＋種類，就會顯示對應的貨號。' : '商品庫暫時無法載入，也可從管理總覽新增貨號。',taskCard);
+        list($('#my-tasks'),product && person ? [{...item,person,product}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '先選層級與部位＋種類，就會顯示對應的貨號。' : '商品庫暫時無法載入，請重新整理後再試。',taskCard);
       }
       list($('#my-logs'),newest(data.logs).filter(item => item.person === person && item.role === role),'目前沒有紀錄。',logCard);
     }
@@ -1233,24 +1218,6 @@
     };
 
     $('#new-log').onclick = () => renderLogForm();
-    $('#assign').onsubmit = event => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      const product = prepSku(form.get('product'));
-      if (!product) return;
-      if (change(data => {
-        const duplicate = productList(data).some(existing => existing.toUpperCase() === product.toUpperCase());
-        if (duplicate) {
-          $('#message').textContent = '這個貨號已在備播清單。';
-          return false;
-        }
-        data.products = [...(data.products || []),product];
-      },'貨號已新增，主播可直接選取。')) {
-        event.currentTarget.elements.product.value = '';
-        renderManager();
-      }
-    };
-
     function selectPerson() {
       renderLogForm();
       renderStaffLists();
