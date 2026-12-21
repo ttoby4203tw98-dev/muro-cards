@@ -52,7 +52,15 @@
       <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
       <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
+      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><details id="scene-library">
+          <summary>編輯場景＋痛點</summary>
+          <form id="scene-form">
+            <label>編輯既有組合<select name="entry"></select></label>
+            <label>場景<input name="scene" maxlength="60" placeholder="例如：上班久坐" required></label>
+            <label>痛點<textarea name="pain" maxlength="200" placeholder="例如：起身時褲頭往下翻，要停下來整理" required></textarea></label>
+            <button type="submit" class="primary">新增到清單</button>
+          </form>
+        </details><div id="my-tasks"></div></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section>
         <h2 id="log-title"></h2>
@@ -411,6 +419,77 @@
       return Math.round(total / products.length * 10) / 10;
     }
 
+    const sceneForm = $('#scene-form');
+
+    function sceneLabel(item) {
+      return item.scene + '｜' + item.pain;
+    }
+
+    function sceneComparison(value) {
+      return value.normalize('NFKC').toLocaleLowerCase().replace(/[\p{P}\s]+/gu,'');
+    }
+
+    function renderSceneEditor(entries,preferred = sceneForm.elements.entry.value) {
+      const picker = sceneForm.elements.entry;
+      options(picker,[['','＋ 新增組合'],...entries.map(item => [item.id,sceneLabel(item)])],preferred);
+      const item = entries.find(entry => entry.id === picker.value);
+      sceneForm.elements.scene.value = item?.scene || '';
+      sceneForm.elements.pain.value = item?.pain || '';
+      $('button[type=submit]',sceneForm).textContent = item ? '儲存編輯' : '新增到清單';
+    }
+
+    function scenePickerOptions(picker,entries) {
+      const field = picker.closest('fieldset').querySelector('textarea[name=pain]');
+      const selected = entries.find(item => sceneLabel(item) === field.value.trim());
+      options(picker,[['','選用已儲存的場景＋痛點'],...entries.map(item => [item.id,sceneLabel(item)])],selected?.id || '');
+    }
+
+    function addScenePicker(fieldset) {
+      const wrapper = document.createElement('label');
+      wrapper.textContent = '從清單選用';
+      const picker = document.createElement('select');
+      picker.dataset.prepScene = '';
+      wrapper.append(picker);
+      $('textarea[name=pain]',fieldset).parentElement.before(wrapper);
+      scenePickerOptions(picker,read().prepScenes || []);
+      picker.onchange = () => {
+        const item = (read().prepScenes || []).find(entry => entry.id === picker.value);
+        if (item) $('textarea[name=pain]',fieldset).value = sceneLabel(item);
+      };
+    }
+
+    sceneForm.elements.entry.onchange = () => renderSceneEditor(read().prepScenes || []);
+    $('#scene-library').addEventListener('toggle',event => {
+      if (event.currentTarget.open) renderSceneEditor(read().prepScenes || []);
+    });
+    sceneForm.onsubmit = event => {
+      event.preventDefault();
+      const scene = sceneForm.elements.scene.value.trim();
+      const pain = sceneForm.elements.pain.value.trim();
+      const currentId = sceneForm.elements.entry.value;
+      if (!sceneComparison(scene) || !sceneComparison(pain)) {
+        $('#message').textContent = '請填寫具體場景與痛點。';
+        return;
+      }
+      const id = currentId || crypto.randomUUID();
+      if (change(data => {
+        data.prepScenes ||= [];
+        const duplicate = data.prepScenes.some(item => item.id !== id &&
+          sceneComparison(item.scene) === sceneComparison(scene) &&
+          sceneComparison(item.pain) === sceneComparison(pain));
+        if (duplicate) {
+          $('#message').textContent = '這組場景＋痛點已在清單中，可以直接選用。';
+          return false;
+        }
+        const current = data.prepScenes.find(item => item.id === id);
+        if (current) Object.assign(current,{scene,pain});
+        else data.prepScenes.push({id,scene,pain});
+      },currentId ? '場景＋痛點已更新。' : '已新增到場景＋痛點清單。')) {
+        const entries = read().prepScenes || [];
+        renderSceneEditor(entries,id);
+        document.querySelectorAll('[data-prep-scene]').forEach(picker => scenePickerOptions(picker,entries));
+      }
+    };
     function taskCard(parent, item, managerView) {
       const groups = groupsFor(item);
       const count = completeGroups(groups);
@@ -447,6 +526,7 @@
         legend.textContent = '第 ' + (index + 1) + ' 組';
         fieldset.append(legend);
         hostFields.forEach(field => addField(fieldset,field,groups[index]?.[field[0]]));
+        addScenePicker(fieldset);
         sections.push(fieldset);
         button(tabs,legend.textContent,() => showGroup(index));
         form.append(fieldset);
@@ -1362,6 +1442,7 @@
     }
 
     try {
+      renderSceneEditor(read().prepScenes || []);
       setPeople(people);
       if (read().kpiGoogleClient) googleIdentity().catch(() => {});
       if (isTeam) $('#back').hidden = false;
