@@ -35,7 +35,7 @@
     .prep-scene-heading{margin:10px 0 3px;font-size:.96rem}
     .prep-option-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;font-size:.9rem;font-weight:650}
     .prep-option-heading button{font-size:.82rem;min-height:36px;padding:5px 11px}
-    .pain-tag{--scene-bg:#fff;--scene-border:#cdbcc3;--scene-text:#523643;text-align:left}
+    .prep-neutral-tag{--scene-bg:#fff;--scene-border:#cdbcc3;--scene-text:#523643;text-align:left}
     .prep-option-hint{margin:7px 0 13px}
     .prep-options-dialog{width:min(480px,calc(100% - 28px));max-height:calc(100% - 32px);border:1px solid var(--line);border-radius:14px;padding:20px;color:inherit}
     .prep-options-dialog::backdrop{background:#38263872}
@@ -495,16 +495,6 @@
       return value.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
     }
 
-    function prepSelect(fieldset,[name,label]) {
-      const wrapper = document.createElement('label');
-      wrapper.textContent = label;
-      const picker = document.createElement('select');
-      picker.name = name;
-      wrapper.append(picker);
-      fieldset.append(wrapper);
-      return picker;
-    }
-
     function lifeScene(item) {
       return item.category || item.scene;
     }
@@ -639,11 +629,28 @@
       painValue.type = 'hidden';
       painValue.name = 'pain';
       fieldset.append(painHint,painValue);
-      const valuePicker = prepSelect(fieldset,hostFields[2]);
+      const valueHeading = document.createElement('h3');
+      valueHeading.className = 'prep-scene-heading';
+      valueHeading.textContent = hostFields[2][1];
+      const valueTags = document.createElement('div');
+      valueTags.className = 'scene-tags';
+      valueTags.setAttribute('role','group');
+      valueTags.setAttribute('aria-label','解決後的好處＋額外價值');
+      const valueHint = document.createElement('p');
+      valueHint.className = 'muted prep-option-hint';
+      const valueInput = document.createElement('input');
+      valueInput.type = 'hidden';
+      valueInput.name = 'value';
+      fieldset.append(valueHeading,valueTags,valueHint,valueInput);
       let entries;
       let names;
       let activeScene = '';
       const savedScene = '舊紀錄';
+
+      function chooseValue(value) {
+        valueInput.value = value;
+        for (const tag of valueTags.children) tag.setAttribute('aria-pressed',String(tag.dataset.value === value));
+      }
 
       function setPain(pain,preferred = '') {
         painValue.value = pain;
@@ -651,8 +658,17 @@
         const item = entries.find(entry => sceneLabel(entry) === pain);
         const pairs = (item?.benefits || []).map(pair => [valueLabel(pair),valueLabel(pair)]);
         if (preferred && !pairs.some(([value]) => value === preferred)) pairs.push([preferred,'舊紀錄：' + preferred]);
-        options(valuePicker,[['',pain ? '請選對應的好處與額外價值' : '請先選痛點'],...pairs],preferred);
-        valuePicker.disabled = !pain;
+        valueTags.replaceChildren();
+        if (pain) {
+          pairs.forEach(([value,label]) => {
+            const tag = button(valueTags,label,() => chooseValue(value));
+            tag.className = 'scene-tag prep-neutral-tag';
+            tag.dataset.value = value;
+          });
+        }
+        valueHint.hidden = valueTags.childElementCount > 0;
+        valueHint.textContent = pain ? '此痛點尚未有好處與額外價值，可用「編輯痛點」新增。' : '請先選痛點。';
+        chooseValue(pain ? preferred : '');
       }
 
       function pickScene(scene,preferred = '',preferredValue = '') {
@@ -663,7 +679,7 @@
         painTags.replaceChildren();
         choices.forEach(([value,label]) => {
           const tag = button(painTags,label,() => { if (painValue.value !== value) setPain(value); });
-          tag.className = 'scene-tag pain-tag';
+          tag.className = 'scene-tag prep-neutral-tag';
           tag.dataset.pain = value;
         });
         painEdit.disabled = !names.includes(scene);
@@ -698,7 +714,7 @@
 
       fieldset.addEventListener('prep-scenes-changed',event => {
         if (activeScene === event.detail.oldScene) activeScene = event.detail.newScene;
-        renderScenes(painValue.value,valuePicker.value);
+        renderScenes(painValue.value,valueInput.value);
       });
       renderScenes(group?.pain,group?.value);
     }
