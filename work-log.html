@@ -4,6 +4,7 @@
   <script src="gate.js"></script>
   <script src="muro-options.js?v=2"></script>
   <script src="card-goods.js"></script>
+  <script src="prep-catalog.js"></script>
   <script src="muro-today-work.js?v=auto-complete"></script>
 
   <meta charset="utf-8">
@@ -48,7 +49,7 @@
       <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
       <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
+      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section>
         <h2 id="log-title"></h2>
@@ -285,26 +286,44 @@
     }
 
     function productList(data) {
-      return [...new Set([...(data.products || []),...Object.values(data.assignments).filter(item => !item.catalogOnly).map(item => item.product)])];
+      return [...new Set([...(data.products || []),...Object.values(data.assignments).filter(item => !item.catalogOnly).map(item => item.product)].map(prepSku))];
+    }
+
+    const prepCodes = window.MuroPrepCatalog || {classifications:{},goods:{},aliases:{}};
+
+    function prepSku(sku) {
+      const normalized = String(sku || '').trim().toUpperCase();
+      return prepCodes.aliases[normalized] || normalized;
+    }
+
+    function findPrepAssignment(records,person,product) {
+      const candidates = records.filter(item => item.person === person && prepSku(item.product) === product);
+      return candidates.find(item => item.product === product) || candidates[0];
+    }
+
+    function catalogPrepItems() {
+      const live = Object.entries(window.CARD_GOODS?.goods || {}).filter(([sku]) => /^[A-E][TUFX]\d{4}$/.test(sku) && Object.hasOwn(prepCodes.classifications,sku.slice(0,3)));
+      return {...prepCodes.goods,...Object.fromEntries(live.map(([sku,item]) => [sku,[sku.slice(0,3),item.style || '']]))};
     }
 
     function fillPrepProducts(select,data,person) {
       const previous = select.value;
       const assigned = productList(data);
-      const catalog = window.CARD_GOODS?.goods || {};
-      const own = Object.values(data.assignments).filter(item => item.person === person).map(item => item.product);
+      const catalog = catalogPrepItems();
+      const categories = prepCodes.classifications;
+      const own = Object.values(data.assignments).filter(item => item.person === person).map(item => prepSku(item.product));
       const layers = $('#product-layer');
       const parts = $('#product-part');
       const sortCodes = (a,b) => a.localeCompare(b,'zh-TW',{numeric:true});
-      const products = Object.entries(catalog);
-      const layerOf = item => item.tab || '其他';
-      const partOf = item => item.main || '其他';
-      const byName = rows => [...new Set(rows)].sort(sortCodes).map(name => [name,name]);
-      options(layers,[['','請選層級'],...byName(products.map(([,item]) => layerOf(item)))]);
-      const withinLayer = layers.value ? products.filter(([,item]) => layerOf(item) === layers.value) : [];
-      options(parts,[['',layers.value ? '請選部位' : '先選層級'],...byName(withinLayer.map(([,item]) => partOf(item)))]);
+      const codes = [...new Set(Object.values(catalog).map(([code]) => code))].sort(sortCodes);
+      options(layers,[['','請選層級'],...[...new Map(codes.map(code => [code[0],categories[code][0]]))]]);
+      const withinLayer = codes.filter(code => code[0] === layers.value);
+      options(parts,[['',layers.value ? '請選部位＋種類' : '先選層級'],...withinLayer.map(code => {
+        const [,body,kind,title] = categories[code];
+        return [code,code.slice(1) + '｜' + body.slice(2) + '第 ' + kind + ' 類・' + title];
+      })]);
       parts.disabled = !layers.value;
-      const available = parts.value ? withinLayer.filter(([,item]) => partOf(item) === parts.value).map(([sku]) => sku).sort(sortCodes) : [];
+      const available = parts.value ? Object.keys(catalog).filter(sku => catalog[sku][0] === parts.value).sort(sortCodes) : [];
       const saved = [...new Set(own)].filter(sku => !assigned.includes(sku) && !available.includes(sku)).sort(sortCodes);
       const matching = available.filter(sku => !assigned.includes(sku));
       select.replaceChildren(new Option('請選商品貨號',''));
@@ -313,7 +332,8 @@
         const group = document.createElement('optgroup');
         group.label = label;
         for (const sku of items) {
-          const title = [catalog[sku]?.main,catalog[sku]?.style].filter(Boolean).join('・');
+          const [code,style] = catalog[sku] || [];
+          const title = [categories[code]?.[3],style].filter(Boolean).join('・');
           group.append(new Option(title ? sku + '｜' + title : sku,sku));
         }
         select.append(group);
@@ -324,10 +344,11 @@
 
     function showPrepCode(sku) {
       const hint = $('#product-code-hint');
-      const match = sku.match(/^([A-Z])(\d)(\d{3})$/i);
+      const match = sku.match(/^([A-E])([TUFX]\d)(\d{3})$/);
+      const category = match && prepCodes.classifications[match[1] + match[2]];
       hint.hidden = !sku;
-      hint.textContent = match
-        ? '貨號拆解：' + match[1] + '｜' + match[2] + '｜' + match[3] + '（字母前綴｜首位數字｜末三碼）'
+      hint.textContent = category
+        ? category[0] + '｜' + match[2] + ' ' + category[1].slice(2) + '第 ' + category[2] + ' 類｜順序 ' + match[3]
         : '貨號：' + sku;
     }
 
@@ -336,9 +357,10 @@
     function preparedProducts(records,person) {
       const products = new Map();
       for (const item of records) {
-        if (item.person !== person || products.has(item.product)) continue;
+        const sku = prepSku(item.product);
+        if (item.person !== person || products.has(sku)) continue;
         if (groupsFor(item).some(group => hostFields.some(([name]) => group[name]?.trim()))) {
-          products.set(item.product,item);
+          products.set(sku,{...item,product:sku});
         }
       }
       return [...products.values()];
@@ -529,7 +551,7 @@
         const products = productList(data);
         const assignments = Object.values(data.assignments);
         const outstanding = products.filter(product => {
-          const item = assignments.find(record => record.person === person && record.product === product);
+          const item = findPrepAssignment(assignments,person,product);
           return !item || completeGroups(groupsFor(item)) < 3;
         }).length;
         const liveDone = entries.length > 0 && entries.every(item => allChecked(liveChecks,item.live));
@@ -1058,8 +1080,8 @@
         const product = productChoice.value;
         showPrepCode(product);
         const records = Object.values(data.assignments);
-        const item = records.find(item => item.person === person && item.product === product);
-        list($('#my-tasks'),product && person ? [item || {person,product,catalogOnly:!assigned.includes(product)}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '先選層級與部位，就會顯示對應的貨號。' : '商品庫暫時無法載入，也可從管理總覽新增貨號。',taskCard);
+        const item = findPrepAssignment(records,person,product);
+        list($('#my-tasks'),product && person ? [{...item,person,product,catalogOnly:!assigned.includes(product)}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '先選層級與部位＋種類，就會顯示對應的貨號。' : '商品庫暫時無法載入，也可從管理總覽新增貨號。',taskCard);
       }
       list($('#my-logs'),newest(data.logs).filter(item => item.person === person && item.role === role),'目前沒有紀錄。',logCard);
     }
@@ -1214,7 +1236,7 @@
     $('#assign').onsubmit = event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
-      const product = form.get('product').trim();
+      const product = prepSku(form.get('product'));
       if (!product) return;
       if (change(data => {
         const duplicate = productList(data).some(existing => existing.toUpperCase() === product.toUpperCase());
