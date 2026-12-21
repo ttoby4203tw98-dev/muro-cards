@@ -52,15 +52,23 @@
       <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
       <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><details id="scene-library">
+      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後先寫一個商品賣點，再選一組它能解決的場景＋痛點，最後選一個買家得到的好處與額外價值。</p><details id="scene-library">
           <summary>編輯場景＋痛點</summary>
           <form id="scene-form">
             <label>編輯既有組合<select name="entry"></select></label>
             <label>場景<input name="scene" maxlength="60" placeholder="例如：上班久坐" required></label>
             <label>痛點<textarea name="pain" maxlength="200" placeholder="例如：起身時褲頭往下翻，要停下來整理" required></textarea></label>
-            <button type="submit" class="primary">新增到清單</button>
+            <label>解決後的好處<input name="benefit" maxlength="160" required placeholder="例如：起身時少一次整理褲頭"></label><label>額外價值<input name="extra" maxlength="160" required placeholder="例如：少被打斷，更專心開會"></label><button type="submit" class="primary">新增到清單</button>
           </form>
-        </details><div id="my-tasks"></div></section>
+        </details><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
+          <summary>Google 試算表同步</summary>
+          <form id="prep-sheet-form" hidden>
+            <label>主播同步碼<input type="password" name="access" autocomplete="off" maxlength="64"></label>
+            <button type="submit">儲存同步碼並同步</button>
+          </form>
+          <p id="prep-sheet-state" class="muted" role="status"></p>
+          <button type="button" id="prep-sheet-retry" hidden>重試同步</button>
+        </details></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section>
         <h2 id="log-title"></h2>
@@ -235,9 +243,9 @@
     }
 
     const hostFields = [
-      ['pain','1. 場景痛點','哪個場景出現哪一個具體問題？例如：久坐後起身去開會，褲頭往下翻，要停下來整理。'],
-      ['solution','2. 商品賣點','哪個設計解決這個痛點？用實際體驗說明。例如：我穿著坐下再起身，寬腰頭仍貼平。'],
-      ['value','3. 獲得的價值和帶來的好處','她因此得到什麼，又可以用它做什麼？例如：少花時間整理褲頭，更能專心準備開會。']
+      ['solution','1. 商品賣點','寫下實際試穿或體驗確認的一個特點，例如：寬版褲頭，坐下再起身時仍貼平。'],
+      ['pain','2. 場景＋痛點'],
+      ['value','3. 解決後的好處＋額外價值']
     ];
     const liveChecks = [
       ['framework','按備播的三段框架介紹商品'],
@@ -419,14 +427,42 @@
       return Math.round(total / products.length * 10) / 10;
     }
 
+    const defaultScenes = [
+      ["久坐後反覆整理衣著", "上班久坐、起身開會", "褲頭翻捲或往下滑，每次起身都要拉回來。", ["起身時少一次拉整褲頭", "開會或工作轉場更俐落"], ["坐下再站起時衣著比較穩定", "更專心在眼前的工作"]],
+      ["久站與走動時衣著移位", "門市輪班、久站走動", "走動時褲管往上跑，要找空檔拉整。", ["少停下來整理褲管", "接待客人時不用分心顧衣著"], ["走動時衣著比較服貼", "下班接著辦事也不用頻繁調整"]],
+      ["日常活動時間不足", "下班散步、做簡單伸展", "衣物卡住動作，出門前得先換一套。", ["散步前少一次換裝", "把省下的時間留給走路"], ["伸展時衣物比較不牽扯", "比較容易把活動排進日常"]],
+      ["家務時彎腰衣著跑位", "收拾家裡、蹲下拿東西", "彎腰或蹲下時後腰跑位，站起來要重新整理。", ["彎腰站起時少拉整一次", "接著做下一件家務更順手"], ["做家務時衣物比較跟得上動作", "早點收完，把剩下的時間留給自己"]],
+      ["照顧家人時來回奔波", "陪長輩看診、順路買菜", "一趟要跑好幾個地方，衣物移位時很難停下整理。", ["移動時少分心整理衣物", "能把注意力留給家人和行程"], ["換場景時少一次整理穿搭", "回家後多留一點休息時間"]],
+      ["長時間工作後想少一層負擔", "連續開會或值班到下班", "一整天穿著，肩帶壓著或往下滑，得反覆調整。", ["肩帶少滑動、少拉整", "做事時能少分心一次"], ["肩部少一個衣物受力點", "回家或外出前少一次換裝"]],
+      ["睡前環境干擾", "夜間休息、室外燈或晨光照進房間", "躺下後還得起身處理房間裡的光線。", ["躺著就能減少光線干擾", "少一次起身，讓睡前流程更省事"], ["旅行時能自己調整眼前亮度", "在陌生環境也容易維持原本的睡前習慣"]],
+      ["悶熱出汗時穿著黏身", "夏天通勤、室內外切換", "走一段路就流汗，衣料黏住皮膚。", ["衣料和皮膚少一些黏貼感", "到了公司或聚會可直接接續行程"], ["流汗後穿著比較不悶", "外出時少分心整理衣物"]],
+      ["衣物換洗後來不及備用", "下班洗衣、隔天又要穿", "常穿的內搭還沒乾，早上得臨時另找一件。", ["依洗標清洗後更容易安排輪替", "早上少一件臨時找衣服的事"], ["能安排好下一次穿著", "把備衣時間留給早餐或休息"]],
+      ["吃飯時腰口勒住", "午餐或家庭聚餐後坐著聊天", "吃完飯坐下時，腰口緊得需要一直挪位置。", ["飯後坐下時腰口少一點束縛感", "聚餐時能多專心聊天"], ["坐姿變換時衣物有活動空間", "用餐後可以接著原本的行程"]],
+      ["出門前沒有時間反覆搭配", "上班後接聚餐或家庭行程", "同一天要跑不同場合，出門前反覆換內搭。", ["少試穿一次就能搭好外衣", "省下時間吃早餐或準時出門"], ["同一套內搭能銜接兩個場合", "外出少帶一套備用衣物"]],
+      ["休息時室內冷暖落差", "冷氣房午休、追劇或睡前", "冷氣開著時腿腳冷，關掉又覺得悶，得反覆調冷氣。", ["需要時可以只替腿腳多蓋一層", "少起身調整冷氣，多留一點休息時間"], ["加減覆蓋比較方便", "和家人一起休息時，各自調到舒服的程度"]]
+    ].map(([topic,scene,pain,...benefits],index) => ({
+      id:'base-' + (index + 1),topic,scene,pain,benefits
+    }));
     const sceneForm = $('#scene-form');
+
+    function prepScenes(data = read()) {
+      const saved = data.prepScenes || [];
+      return [
+        ...defaultScenes.map(base => ({...base,...saved.find(item => item.id === base.id)})),
+        ...saved.filter(item => !defaultScenes.some(base => base.id === item.id))
+      ];
+    }
 
     function sceneLabel(item) {
       return item.scene + '｜' + item.pain;
     }
 
+    function valueLabel(pair) {
+      return pair.join(' → ');
+    }
+
     function sceneComparison(value) {
-      return value.normalize('NFKC').toLocaleLowerCase().replace(/[\p{P}\s]+/gu,'');
+      return value.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
     }
 
     function renderSceneEditor(entries,preferred = sceneForm.elements.entry.value) {
@@ -435,61 +471,170 @@
       const item = entries.find(entry => entry.id === picker.value);
       sceneForm.elements.scene.value = item?.scene || '';
       sceneForm.elements.pain.value = item?.pain || '';
+      sceneForm.elements.benefit.value = item?.benefits?.[0]?.[0] || '';
+      sceneForm.elements.extra.value = item?.benefits?.[0]?.[1] || '';
       $('button[type=submit]',sceneForm).textContent = item ? '儲存編輯' : '新增到清單';
     }
 
-    function scenePickerOptions(picker,entries) {
-      const field = picker.closest('fieldset').querySelector('textarea[name=pain]');
-      const selected = entries.find(item => sceneLabel(item) === field.value.trim());
-      options(picker,[['','選用已儲存的場景＋痛點'],...entries.map(item => [item.id,sceneLabel(item)])],selected?.id || '');
-    }
-
-    function addScenePicker(fieldset) {
+    function prepSelect(fieldset,[name,label]) {
       const wrapper = document.createElement('label');
-      wrapper.textContent = '從清單選用';
+      wrapper.textContent = label;
       const picker = document.createElement('select');
-      picker.dataset.prepScene = '';
+      picker.name = name;
       wrapper.append(picker);
-      $('textarea[name=pain]',fieldset).parentElement.before(wrapper);
-      scenePickerOptions(picker,read().prepScenes || []);
-      picker.onchange = () => {
-        const item = (read().prepScenes || []).find(entry => entry.id === picker.value);
-        if (item) $('textarea[name=pain]',fieldset).value = sceneLabel(item);
-      };
+      fieldset.append(wrapper);
+      return picker;
     }
 
-    sceneForm.elements.entry.onchange = () => renderSceneEditor(read().prepScenes || []);
+    function addSceneChoices(fieldset,group) {
+      const scenePicker = prepSelect(fieldset,hostFields[1]);
+      const valuePicker = prepSelect(fieldset,hostFields[2]);
+      let entries = prepScenes();
+
+      function renderValues(preferred = '', keepSaved = false) {
+        const item = entries.find(entry => sceneLabel(entry) === scenePicker.value);
+        const pairs = (item?.benefits || []).map(pair => [valueLabel(pair),valueLabel(pair)]);
+        if (keepSaved && preferred && !pairs.some(([value]) => value === preferred)) {
+          pairs.push([preferred,'舊紀錄：' + preferred]);
+        }
+        options(valuePicker,[['',scenePicker.value ? '請選對應的好處與額外價值' : '請先選場景＋痛點'],...pairs],preferred);
+        valuePicker.disabled = !scenePicker.value;
+      }
+
+      function renderScenes(preferred, preferredValue) {
+        entries = prepScenes();
+        const choices = entries.map(entry => [sceneLabel(entry),entry.topic ? entry.topic + '｜' + sceneLabel(entry) : sceneLabel(entry)]);
+        if (preferred && !choices.some(([value]) => value === preferred)) choices.push([preferred,'舊紀錄：' + preferred]);
+        options(scenePicker,[['','請選場景＋痛點'],...choices],preferred);
+        renderValues(preferredValue,true);
+      }
+
+      scenePicker.onchange = () => renderValues();
+      fieldset.addEventListener('prep-scenes-changed',() => renderScenes(scenePicker.value,valuePicker.value));
+      renderScenes(group?.pain,group?.value);
+    }
+
+    sceneForm.elements.entry.onchange = () => renderSceneEditor(prepScenes());
     $('#scene-library').addEventListener('toggle',event => {
-      if (event.currentTarget.open) renderSceneEditor(read().prepScenes || []);
+      if (event.currentTarget.open) renderSceneEditor(prepScenes());
     });
     sceneForm.onsubmit = event => {
       event.preventDefault();
-      const scene = sceneForm.elements.scene.value.trim();
-      const pain = sceneForm.elements.pain.value.trim();
-      const currentId = sceneForm.elements.entry.value;
-      if (!sceneComparison(scene) || !sceneComparison(pain)) {
-        $('#message').textContent = '請填寫具體場景與痛點。';
+      const {entry,scene,pain,benefit,extra} = Object.fromEntries([...new FormData(sceneForm)].map(([name,value]) => [name,value.trim()]));
+      if (![scene,pain,benefit,extra].every(sceneComparison)) {
+        $('#message').textContent = '請填寫場景、痛點，以及對應的好處和額外價值。';
         return;
       }
-      const id = currentId || crypto.randomUUID();
+      const id = entry || crypto.randomUUID();
       if (change(data => {
-        data.prepScenes ||= [];
-        const duplicate = data.prepScenes.some(item => item.id !== id &&
-          sceneComparison(item.scene) === sceneComparison(scene) &&
-          sceneComparison(item.pain) === sceneComparison(pain));
+        const entries = prepScenes(data);
+        const duplicate = entries.some(item => item.id !== id &&
+          sceneComparison(item.scene) === sceneComparison(scene) && sceneComparison(item.pain) === sceneComparison(pain));
         if (duplicate) {
           $('#message').textContent = '這組場景＋痛點已在清單中，可以直接選用。';
           return false;
         }
-        const current = data.prepScenes.find(item => item.id === id);
-        if (current) Object.assign(current,{scene,pain});
-        else data.prepScenes.push({id,scene,pain});
-      },currentId ? '場景＋痛點已更新。' : '已新增到場景＋痛點清單。')) {
-        const entries = read().prepScenes || [];
-        renderSceneEditor(entries,id);
-        document.querySelectorAll('[data-prep-scene]').forEach(picker => scenePickerOptions(picker,entries));
+        const previous = entries.find(item => item.id === id);
+        const updated = {id,scene,pain,benefits:[[benefit,extra],...(previous?.benefits || []).slice(1)]};
+        data.prepScenes = [...(data.prepScenes || []).filter(item => item.id !== id),updated];
+      },entry ? '場景＋痛點已更新。' : '已新增到場景＋痛點清單。')) {
+        renderSceneEditor(prepScenes(),id);
+        document.querySelectorAll('.topic-group').forEach(group => group.dispatchEvent(new Event('prep-scenes-changed')));
       }
     };
+
+    const prepSyncEndpoint = '';
+    const prepSheetSettings = $('#prep-sheet-settings');
+    const prepSheetForm = $('#prep-sheet-form');
+    const prepSheetState = $('#prep-sheet-state');
+    const prepSyncing = new Set();
+
+    function queuePrepSync(data,record,previous) {
+      if (!isTeam) return;
+      const host = peopleFor('host').find(([id]) => id === record.person)?.[1];
+      if (!host) return;
+      const entries = prepScenes(data);
+      const before = previous ? groupsFor(previous) : [];
+      record.groups.slice(0,3).forEach((group,index) => {
+        if (!completeGroups([group])) return;
+        if (previous?.tried === record.tried && hostFields.every(([key]) => before[index]?.[key] === group[key])) return;
+        const item = entries.find(entry => sceneLabel(entry) === group.pain);
+        const pair = item?.benefits?.find(values => valueLabel(values) === group.value);
+        (data.prepSyncQueue ||= []).push({
+          id:crypto.randomUUID(),person:record.person,host,sku:record.product,
+          group:index + 1,date:record.prepDate,solution:group.solution,topic:item?.topic || '',
+          scene:item?.scene || group.pain,pain:item?.pain || '',benefit:pair?.[0] || group.value,
+          extra:pair?.[1] || '',tried:record.tried
+        });
+      });
+    }
+
+    function refreshPrepSync(message) {
+      const person = $('#person').value;
+      prepSheetSettings.hidden = !isTeam || role !== 'host' || !person;
+      if (prepSheetSettings.hidden) return;
+      prepSheetForm.hidden = !prepSyncEndpoint;
+      $('#prep-sheet-retry').hidden = !prepSyncEndpoint;
+      const data = read();
+      const waiting = (data.prepSyncQueue || []).filter(row => row.person === person).length;
+      prepSheetState.textContent = message || (waiting ? waiting + ' 組待同步。' : '目前無待同步紀錄。');
+      if (!prepSyncEndpoint) prepSheetState.textContent = 'Google 同步尚待管理者啟用。備播內容會先儲存在此瀏覽器。' + (waiting ? ' 已有 ' + waiting + ' 組待同步。' : '');
+    }
+
+    async function syncPrepRows(person) {
+      const data = read();
+      const access = data.prepSyncAccess?.[person];
+      const pending = (data.prepSyncQueue || []).filter(row => row.person === person);
+      if (!access || !pending.length || prepSyncing.has(person)) return;
+      if (!prepSyncEndpoint.startsWith('https://script.google.com/')) {
+        refreshPrepSync('Google 同步尚未啟用，紀錄保留在此瀏覽器。');
+        return;
+      }
+      prepSyncing.add(person);
+      try {
+        for (let index = 0; index < pending.length; index += 20) {
+          const batch = pending.slice(index,index + 20);
+          const response = await fetch(prepSyncEndpoint,{
+            method:'POST',
+            headers:{'Content-Type':'text/plain;charset=UTF-8'},
+            body:JSON.stringify({access,rows:batch.map(({person,...row}) => row)}),
+            signal:AbortSignal.timeout(20000)
+          });
+          if (!response.ok) throw new Error();
+          const result = await response.json();
+          if (!result.ok || result.count !== batch.length) throw new Error();
+          const sent = new Set(batch.map(row => row.id));
+          const current = read();
+          current.prepSyncQueue = (current.prepSyncQueue || []).filter(row => !sent.has(row.id));
+          localStorage.setItem(key,JSON.stringify(current));
+        }
+        if ($('#person').value === person) refreshPrepSync('已寫入 Google 試算表。');
+      } catch {
+        if ($('#person').value === person) refreshPrepSync('暫時無法同步，紀錄已保留在此瀏覽器。請確認同步碼和網路後重試。');
+      } finally {
+        prepSyncing.delete(person);
+      }
+    }
+
+    prepSheetForm.onsubmit = event => {
+      event.preventDefault();
+      const person = $('#person').value;
+      const access = prepSheetForm.elements.access.value.trim();
+      if (!person || !/^[a-f0-9]{32}$/i.test(access)) {
+        refreshPrepSync('請輸入管理者提供的主播同步碼。');
+        return;
+      }
+      if (change(data => {
+        (data.prepSyncAccess ||= {})[person] = access;
+      },'已儲存主播同步碼。')) {
+        prepSheetForm.reset();
+        refreshPrepSync();
+        syncPrepRows(person);
+      }
+    };
+    $('#prep-sheet-retry').onclick = () => syncPrepRows($('#person').value);
+
+
     function taskCard(parent, item, managerView) {
       const groups = groupsFor(item);
       const count = completeGroups(groups);
@@ -525,8 +670,8 @@
         const legend = document.createElement('legend');
         legend.textContent = '第 ' + (index + 1) + ' 組';
         fieldset.append(legend);
-        hostFields.forEach(field => addField(fieldset,field,groups[index]?.[field[0]]));
-        addScenePicker(fieldset);
+        addField(fieldset,hostFields[0],groups[index]?.solution);
+        addSceneChoices(fieldset,groups[index]);
         sections.push(fieldset);
         button(tabs,legend.textContent,() => showGroup(index));
         form.append(fieldset);
@@ -550,11 +695,16 @@
         const finished = completeGroups(values);
         if (change(data => {
           const id = item.id || JSON.stringify([item.product,item.person]);
-          data.assignments[id] = {...data.assignments[id],id,person:item.person,product:item.product,prepDate:today(log.elements.shift.value),groups:[...values,...groups.slice(3)],tried:check.checked};
+          const previous = data.assignments[id];
+          const record = {...previous,id,person:item.person,product:item.product,prepDate:today(log.elements.shift.value),groups:[...values,...groups.slice(3)],tried:check.checked};
+          data.assignments[id] = record;
+          queuePrepSync(data,record,previous);
         },finished === 3 ? '已儲存，備播完成 3/3。' : '已儲存，備播完成 ' + finished + '/3。')) {
           progress.textContent = finished === 3 ? '3/3 · 已完成' : finished + '/3';
           if (finished < 3) showGroup(values.findIndex(group => completeGroups([group]) === 0));
           renderTodayWork();
+          refreshPrepSync();
+          syncPrepRows(item.person);
         }
       });
       article.append(form);
@@ -1185,6 +1335,7 @@
     function renderStaffLists(refreshTasks = true) {
       const data = read();
       const person = $('#person').value;
+      refreshPrepSync();
       renderTodayWork(data);
       if (role === 'assistant') renderAssistantRates(data);
       else renderKpis(data);
@@ -1442,7 +1593,7 @@
     }
 
     try {
-      renderSceneEditor(read().prepScenes || []);
+      renderSceneEditor(prepScenes());
       setPeople(people);
       if (read().kpiGoogleClient) googleIdentity().catch(() => {});
       if (isTeam) $('#back').hidden = false;
