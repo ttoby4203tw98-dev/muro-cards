@@ -32,6 +32,14 @@
     .scene-tag{border:1px solid var(--scene-border);background:var(--scene-bg);color:var(--scene-text);border-radius:999px;min-height:38px;padding:5px 14px;font-size:.9rem}
     .scene-tag[aria-pressed=true]{border-color:var(--scene-text);background:var(--scene-text);color:white}
     .scene-tag[aria-pressed=true]::before{content:"✓";margin-right:.4em}
+    .prep-scene-heading{margin:10px 0 3px;font-size:.96rem}
+    .prep-option-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;font-size:.9rem;font-weight:650}
+    .prep-option-heading button{font-size:.82rem;min-height:36px;padding:5px 11px}
+    .pain-tag{--scene-bg:#fff;--scene-border:#cdbcc3;--scene-text:#523643;text-align:left}
+    .prep-option-hint{margin:7px 0 13px}
+    .prep-options-dialog{width:min(480px,calc(100% - 28px));max-height:calc(100% - 32px);border:1px solid var(--line);border-radius:14px;padding:20px;color:inherit}
+    .prep-options-dialog::backdrop{background:#38263872}
+    .prep-options-dialog h2{margin-top:0}
   </style>
 </head>
 <body>
@@ -56,15 +64,7 @@
       <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
       <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後先寫一個商品賣點，再選生活場景、對應的問題點，以及解決後的好處與額外價值。</p><details id="scene-library">
-          <summary>新增或編輯生活場景＋問題點</summary>
-          <form id="scene-form">
-            <label>選擇要編輯的生活場景＋問題點<select name="entry"></select></label>
-            <label>生活場景<input name="scene" list="prep-life-scenes" maxlength="60" placeholder="例如：辦公、買菜" required></label><datalist id="prep-life-scenes"></datalist>
-            <label>問題點<textarea name="pain" maxlength="200" placeholder="例如：起身時褲頭往下翻，要停下來整理" required></textarea></label>
-            <label>解決後的好處<input name="benefit" maxlength="160" required placeholder="例如：起身時少一次整理褲頭"></label><label>額外價值<input name="extra" maxlength="160" required placeholder="例如：少被打斷，更專心開會"></label><button type="submit" class="primary">新增到清單</button>
-          </form>
-        </details><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
+      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後先寫一個商品賣點，再選生活場景、對應的痛點，以及解決後的好處與額外價值。</p><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
           <summary>Google 試算表同步</summary>
           <form id="prep-sheet-form" hidden>
             <label>主播同步碼<input type="password" name="access" autocomplete="off" maxlength="64"></label>
@@ -143,6 +143,23 @@
       <section><h2>營運助理與待交接</h2><div id="assistant-logs"></div></section>
     </div>
   </main>
+  <dialog id="prep-options-dialog" class="prep-options-dialog" aria-labelledby="prep-options-title">
+    <h2 id="prep-options-title"></h2>
+    <form id="prep-options-form">
+      <label>編輯選項<select name="entry"></select></label>
+      <label><span id="prep-option-label"></span><input name="label" maxlength="200" required></label>
+      <div id="prep-option-values" hidden>
+        <label>直接好處<input name="benefit" maxlength="160"></label>
+        <label>額外價值<input name="extra" maxlength="160"></label>
+      </div>
+      <p id="prep-option-feedback" class="muted" role="status"></p>
+      <div class="actions">
+        <button class="primary" type="submit">新增</button>
+        <button id="prep-option-delete" type="button" hidden>刪除</button>
+        <button id="prep-option-close" type="button">關閉</button>
+      </div>
+    </form>
+  </dialog>
   <script>
     if (window.MuroOptions) {
       window.workLogUsesTeam = true;
@@ -249,7 +266,7 @@
 
     const hostFields = [
       ['solution','1. 商品賣點','寫下實際試穿或體驗確認的一個特點，例如：寬版褲頭，坐下再起身時仍貼平。'],
-      ['pain','2. 生活場景＋問題點'],
+      ['pain','2. 場景痛點'],
       ['value','3. 解決後的好處＋額外價值']
     ];
     const liveChecks = [
@@ -457,14 +474,13 @@
     ].map(([topic,scene,pain,...benefits],index) => ({
       id:'base-' + (index + 1),topic,scene,pain,benefits,category:lifeScenes[index]
     }));
-    const sceneForm = $('#scene-form');
 
     function prepScenes(data = read()) {
       const saved = data.prepScenes || [];
       return [
         ...defaultScenes.map(base => ({...base,...saved.find(item => item.id === base.id)})),
         ...saved.filter(item => !defaultScenes.some(base => base.id === item.id))
-      ];
+      ].filter(item => !(data.prepRemovedScenes || []).includes(item.id));
     }
 
     function sceneLabel(item) {
@@ -477,18 +493,6 @@
 
     function sceneComparison(value) {
       return value.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
-    }
-
-    function renderSceneEditor(entries,preferred = sceneForm.elements.entry.value) {
-      const picker = sceneForm.elements.entry;
-      options(picker,[['','＋ 新增組合'],...entries.map(item => [item.id,lifeScene(item) + '｜' + item.pain])],preferred);
-      $('#prep-life-scenes').replaceChildren(...[...new Set(entries.map(lifeScene))].map(name => new Option(name)));
-      const item = entries.find(entry => entry.id === picker.value);
-      sceneForm.elements.scene.value = item ? lifeScene(item) : '';
-      sceneForm.elements.pain.value = item?.pain || '';
-      sceneForm.elements.benefit.value = item?.benefits?.[0]?.[0] || '';
-      sceneForm.elements.extra.value = item?.benefits?.[0]?.[1] || '';
-      $('button[type=submit]',sceneForm).textContent = item ? '儲存編輯' : '新增到清單';
     }
 
     function prepSelect(fieldset,[name,label]) {
@@ -505,92 +509,200 @@
       return item.category || item.scene;
     }
 
-    function addSceneChoices(fieldset,group) {
-      const title = document.createElement('label');
-      title.textContent = '2. 生活場景';
-      const tags = document.createElement('div');
-      tags.className = 'scene-tags';
-      tags.setAttribute('role','group');
-      tags.setAttribute('aria-label','生活場景');
-      fieldset.append(title,tags);
-      const problemPicker = prepSelect(fieldset,['pain','問題點']);
-      const valuePicker = prepSelect(fieldset,hostFields[2]);
-      let entries = prepScenes();
-      let activeScene = '';
+    function sceneNames(data = read(),entries = prepScenes(data)) {
+      return [...new Set([...(data.prepSceneNames || []),...entries.map(lifeScene)])];
+    }
 
-      function renderValues(preferred = '') {
-        const item = entries.find(entry => sceneLabel(entry) === problemPicker.value);
+    const optionDialog = $('#prep-options-dialog');
+    const optionForm = $('#prep-options-form');
+    const optionFeedback = $('#prep-option-feedback');
+    const removeOption = $('#prep-option-delete');
+    let editor = null;
+
+    function openOptionsEditor(kind,category,selected) {
+      editor = {kind,category};
+      const editingPain = kind === 'pain';
+      const label = editingPain ? '痛點' : '生活場景';
+      $('#prep-options-title').textContent = '編輯' + label + (editingPain ? '｜' + category : '');
+      $('#prep-option-label').textContent = label;
+      $('#prep-option-values').hidden = !editingPain;
+      optionForm.elements.label.maxLength = editingPain ? 200 : 60;
+      optionForm.elements.benefit.required = editingPain;
+      optionForm.elements.extra.required = editingPain;
+      const choices = editingPain
+        ? prepScenes().filter(item => lifeScene(item) === category).map(item => [item.id,item.pain])
+        : sceneNames().map(name => [name,name]);
+      options(optionForm.elements.entry,[['','＋ 新增' + label],...choices],selected || '');
+      fillOptionEditor();
+      optionDialog.showModal();
+    }
+
+    function fillOptionEditor() {
+      const entry = optionForm.elements.entry.value;
+      const item = editor.kind === 'pain' ? prepScenes().find(record => record.id === entry) : null;
+      optionForm.elements.label.value = item?.pain || entry;
+      optionForm.elements.benefit.value = item?.benefits?.[0]?.[0] || '';
+      optionForm.elements.extra.value = item?.benefits?.[0]?.[1] || '';
+      $('button[type=submit]',optionForm).textContent = entry ? '儲存修改' : '新增';
+      removeOption.hidden = !entry;
+      optionFeedback.textContent = '';
+    }
+
+    function updateOptions(remove) {
+      const {kind,category} = editor;
+      const entry = optionForm.elements.entry.value;
+      const label = optionForm.elements.label.value.trim();
+      const benefit = optionForm.elements.benefit.value.trim();
+      const extra = optionForm.elements.extra.value.trim();
+      const editingPain = kind === 'pain';
+      if (!remove && (!sceneComparison(label) || (editingPain && (!sceneComparison(benefit) || !sceneComparison(extra))))) {
+        optionFeedback.textContent = editingPain ? '請填寫痛點、直接好處與額外價值。' : '請填寫生活場景。';
+        return;
+      }
+      if (remove && !entry) return;
+      if (remove && !editingPain && !confirm('刪除「' + entry + '」及底下的痛點選項？已儲存的備播內容仍可查看。')) return;
+      const result = change(data => {
+        const entries = prepScenes(data);
+        const names = sceneNames(data,entries);
+        if (editingPain) {
+          const existing = entries.find(item => item.id === entry);
+          if (remove) {
+            data.prepRemovedScenes = [...(data.prepRemovedScenes || []),entry];
+          } else {
+            if (entries.some(item => item.id !== entry && lifeScene(item) === category && sceneComparison(item.pain) === sceneComparison(label))) {
+              optionFeedback.textContent = '這個生活場景已有相同的痛點。';
+              return false;
+            }
+            const updated = {...existing,id:entry || crypto.randomUUID(),scene:existing?.scene || category,
+              category,pain:label,benefits:[[benefit,extra],...(existing?.benefits || []).slice(1)]};
+            data.prepScenes = [...(data.prepScenes || []).filter(item => item.id !== entry),updated];
+          }
+        } else {
+          const linked = entries.filter(item => lifeScene(item) === entry);
+          if (remove) {
+            data.prepSceneNames = names.filter(name => name !== entry);
+            data.prepRemovedScenes = [...(data.prepRemovedScenes || []),...linked.map(item => item.id)];
+          } else {
+            if (names.some(name => name !== entry && sceneComparison(name) === sceneComparison(label))) {
+              optionFeedback.textContent = '已有相同名稱的生活場景。';
+              return false;
+            }
+            data.prepSceneNames = entry ? names.map(name => name === entry ? label : name) : [...names,label];
+            const changed = new Set(linked.map(item => item.id));
+            data.prepScenes = [...(data.prepScenes || []).filter(item => !changed.has(item.id)),
+              ...linked.map(item => ({...item,category:label}))];
+          }
+        }
+      },remove ? '已刪除選項。' : '已儲存選項。');
+      if (!result) {
+        optionFeedback.textContent ||= $('#message').textContent;
+        return;
+      }
+      document.querySelectorAll('.topic-group').forEach(group => group.dispatchEvent(new CustomEvent('prep-scenes-changed',{
+        detail:{oldScene:editingPain ? '' : entry,newScene:editingPain || remove ? '' : label}
+      })));
+      optionDialog.close();
+    }
+
+    optionForm.elements.entry.onchange = fillOptionEditor;
+    optionForm.onsubmit = event => { event.preventDefault(); updateOptions(false); };
+    removeOption.onclick = () => updateOptions(true);
+    $('#prep-option-close').onclick = () => optionDialog.close();
+
+    function addSceneChoices(fieldset,group) {
+      const heading = document.createElement('h3');
+      heading.className = 'prep-scene-heading';
+      heading.textContent = hostFields[1][1];
+      fieldset.append(heading);
+
+      function tagRow(label,edit) {
+        const heading = document.createElement('div');
+        heading.className = 'prep-option-heading';
+        heading.textContent = label;
+        const editButton = button(heading,'編輯' + label,edit);
+        const tags = document.createElement('div');
+        tags.className = 'scene-tags';
+        tags.setAttribute('role','group');
+        tags.setAttribute('aria-label',label);
+        fieldset.append(heading,tags);
+        return [tags,editButton];
+      }
+
+      const [sceneTags] = tagRow('生活場景',() => openOptionsEditor('scene','',names.includes(activeScene) ? activeScene : ''));
+      const [painTags,painEdit] = tagRow('痛點',() => {
+        const item = entries.find(entry => sceneLabel(entry) === painValue.value);
+        openOptionsEditor('pain',activeScene,item?.id);
+      });
+      const painHint = document.createElement('p');
+      painHint.className = 'muted prep-option-hint';
+      const painValue = document.createElement('input');
+      painValue.type = 'hidden';
+      painValue.name = 'pain';
+      fieldset.append(painHint,painValue);
+      const valuePicker = prepSelect(fieldset,hostFields[2]);
+      let entries;
+      let names;
+      let activeScene = '';
+      const savedScene = '舊紀錄';
+
+      function setPain(pain,preferred = '') {
+        painValue.value = pain;
+        for (const tag of painTags.children) tag.setAttribute('aria-pressed',String(tag.dataset.pain === pain));
+        const item = entries.find(entry => sceneLabel(entry) === pain);
         const pairs = (item?.benefits || []).map(pair => [valueLabel(pair),valueLabel(pair)]);
         if (preferred && !pairs.some(([value]) => value === preferred)) pairs.push([preferred,'舊紀錄：' + preferred]);
-        options(valuePicker,[['',problemPicker.value ? '請選對應的好處與額外價值' : '請先選問題點'],...pairs],preferred);
-        valuePicker.disabled = !problemPicker.value;
+        options(valuePicker,[['',pain ? '請選對應的好處與額外價值' : '請先選痛點'],...pairs],preferred);
+        valuePicker.disabled = !pain;
       }
 
       function pickScene(scene,preferred = '',preferredValue = '') {
         activeScene = scene;
-        for (const tag of tags.children) tag.setAttribute('aria-pressed',String(tag.dataset.scene === scene));
+        for (const tag of sceneTags.children) tag.setAttribute('aria-pressed',String(tag.dataset.scene === scene));
         const choices = entries.filter(entry => lifeScene(entry) === scene).map(entry => [sceneLabel(entry),entry.pain]);
-        if (scene === '舊紀錄' && preferred) choices.push([preferred,preferred]);
-        options(problemPicker,[['',scene ? '請選問題點' : '請先選生活場景'],...choices],preferred);
-        problemPicker.disabled = !scene;
-        renderValues(preferredValue);
+        if (scene === savedScene && preferred) choices.push([preferred,preferred]);
+        painTags.replaceChildren();
+        choices.forEach(([value,label]) => {
+          const tag = button(painTags,label,() => { if (painValue.value !== value) setPain(value); });
+          tag.className = 'scene-tag pain-tag';
+          tag.dataset.pain = value;
+        });
+        painEdit.disabled = !names.includes(scene);
+        painHint.hidden = !!choices.length;
+        painHint.textContent = scene ? '此場景尚未有痛點，可用「編輯痛點」新增。' : '請先選生活場景。';
+        setPain(preferred,preferredValue);
       }
 
       function renderScenes(preferred,preferredValue) {
-        entries = prepScenes();
-        const names = [...new Set(entries.map(lifeScene))];
+        const data = read();
+        entries = prepScenes(data);
+        names = sceneNames(data,entries);
         const item = entries.find(entry => sceneLabel(entry) === preferred);
-        const scene = item ? lifeScene(item) : preferred ? '舊紀錄' : names.includes(activeScene) ? activeScene : '';
-        if (scene === '舊紀錄' && !names.includes(scene)) names.push(scene);
-        tags.replaceChildren();
-        names.forEach((name,index) => {
-          const tag = button(tags,name,() => {
-            if (name !== activeScene) pickScene(name,name === '舊紀錄' ? preferred : '',name === '舊紀錄' ? preferredValue : '');
+        const history = !item && preferred === group?.pain ? preferred : '';
+        const selected = item ? lifeScene(item) : history ? savedScene : names.includes(activeScene) ? activeScene : '';
+        const choices = history ? [...names,savedScene] : names;
+        sceneTags.replaceChildren();
+        choices.forEach((name,index) => {
+          const tag = button(sceneTags,name,() => {
+            if (name !== activeScene) pickScene(name,name === savedScene ? history : '',name === savedScene ? group?.value : '');
           });
           tag.className = 'scene-tag';
           tag.dataset.scene = name;
-          const [bg,border,text] = sceneColors[index % sceneColors.length];
+          const hue = (index * 137.508) % 360;
+          const [bg,border,text] = sceneColors[index] || ['hsl(' + hue + ' 57% 92%)','hsl(' + hue + ' 35% 72%)','hsl(' + hue + ' 40% 31%)'];
           tag.style.setProperty('--scene-bg',bg);
           tag.style.setProperty('--scene-border',border);
           tag.style.setProperty('--scene-text',text);
         });
-        pickScene(scene,preferred,preferredValue);
+        pickScene(selected,item || history ? preferred : '',item || history ? preferredValue : '');
       }
 
-      problemPicker.onchange = () => renderValues();
-      fieldset.addEventListener('prep-scenes-changed',() => renderScenes(problemPicker.value,valuePicker.value));
+      fieldset.addEventListener('prep-scenes-changed',event => {
+        if (activeScene === event.detail.oldScene) activeScene = event.detail.newScene;
+        renderScenes(painValue.value,valuePicker.value);
+      });
       renderScenes(group?.pain,group?.value);
     }
 
-    sceneForm.elements.entry.onchange = () => renderSceneEditor(prepScenes());
-    $('#scene-library').addEventListener('toggle',event => {
-      if (event.currentTarget.open) renderSceneEditor(prepScenes());
-    });
-    sceneForm.onsubmit = event => {
-      event.preventDefault();
-      const {entry,scene,pain,benefit,extra} = Object.fromEntries([...new FormData(sceneForm)].map(([name,value]) => [name,value.trim()]));
-      if (![scene,pain,benefit,extra].every(sceneComparison)) {
-        $('#message').textContent = '請填寫生活場景、問題點，以及對應的好處和額外價值。';
-        return;
-      }
-      const id = entry || crypto.randomUUID();
-      if (change(data => {
-        const entries = prepScenes(data);
-        const category = entries.map(lifeScene).find(name => sceneComparison(name) === sceneComparison(scene)) || scene;
-        const duplicate = entries.some(item => item.id !== id &&
-          lifeScene(item) === category && sceneComparison(item.pain) === sceneComparison(pain));
-        if (duplicate) {
-          $('#message').textContent = '這個生活場景已有相同的問題點，可以直接選用。';
-          return false;
-        }
-        const previous = entries.find(item => item.id === id);
-        const updated = {id,scene:previous?.scene || category,category,pain,benefits:[[benefit,extra],...(previous?.benefits || []).slice(1)]};
-        data.prepScenes = [...(data.prepScenes || []).filter(item => item.id !== id),updated];
-      },entry ? '生活場景＋問題點已更新。' : '已新增生活場景＋問題點。')) {
-        renderSceneEditor(prepScenes(),id);
-        document.querySelectorAll('.topic-group').forEach(group => group.dispatchEvent(new Event('prep-scenes-changed')));
-      }
-    };
 
     const prepSyncEndpoint = '';
     const prepSheetSettings = $('#prep-sheet-settings');
@@ -1642,7 +1754,6 @@
     }
 
     try {
-      renderSceneEditor(prepScenes());
       setPeople(people);
       if (read().kpiGoogleClient) googleIdentity().catch(() => {});
       if (isTeam) $('#back').hidden = false;
