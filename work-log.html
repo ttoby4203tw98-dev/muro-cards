@@ -4,7 +4,7 @@
   <script src="gate.js"></script>
   <script src="muro-options.js?v=2"></script>
   <script src="card-goods.js"></script>
-  <script src="prep-catalog.js"></script>
+  <script src="prep-catalog.js?v=photos"></script>
   <script src="muro-today-work.js?v=auto-complete"></script>
 
   <meta charset="utf-8">
@@ -25,6 +25,9 @@
     .phase-title{margin:16px 0 8px;font-size:1.12rem} .topic-group{padding:12px;margin-top:12px} .topic-group legend{color:var(--plum)} .topic-group>.actions{justify-content:flex-end} #person-bar label>select{margin-bottom:0} #single-person{margin:0} 
     @media(max-width:430px){main{padding-inline:12px} section,article{padding:12px}} @media(max-width:340px){.fields{grid-template-columns:1fr;gap:0}}
     .kpi-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.kpi-table th,.kpi-table td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:right;font-size:.86rem}.kpi-table th:first-child{text-align:left}.kpi-table thead th{color:var(--muted)} .kpi-table tbody th{font-weight:650}
+    .prep-photo-chooser{margin:10px 0}.prep-photo-chooser summary{cursor:pointer;font-weight:650}.prep-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:8px}
+    .prep-photo-tile{padding:6px;display:grid;gap:4px;align-content:start;text-align:left;min-width:0}.prep-photo-tile b,.prep-photo-tile span{overflow-wrap:anywhere}.prep-photo-tile span{font-size:.8rem;font-weight:400;color:var(--muted)}.prep-photo-tile[aria-pressed=true]{border-color:var(--plum);background:var(--soft,#f8eff3)}
+    .prep-thumb{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:var(--soft,#f5edf0)}.prep-thumb-empty{display:grid;place-items:center;color:var(--muted);font-size:.76rem}.prep-current-image{width:96px;max-width:100%;margin:0 0 10px}
   </style>
 </head>
 <body>
@@ -49,7 +52,7 @@
       <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
       <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
+      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後，每組把同一個場景痛點、商品賣點和買家得到的價值接起來。</p><div id="my-tasks"></div></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section>
         <h2 id="log-title"></h2>
@@ -276,7 +279,7 @@
       return groups.slice(0,3).filter(group => hostFields.every(([name]) => group[name]?.trim())).length;
     }
 
-    const prepCodes = window.MuroPrepCatalog || {classifications:{},goods:{},aliases:{}};
+    const prepCodes = window.MuroPrepCatalog || {classifications:{},goods:{},aliases:{},photos:{}};
 
     function prepSku(sku) {
       const normalized = String(sku || '').trim().toUpperCase();
@@ -291,6 +294,49 @@
     function catalogPrepItems() {
       const live = Object.entries(window.CARD_GOODS?.goods || {}).filter(([sku]) => /^[A-E][TUFX]\d{4}$/.test(sku) && Object.hasOwn(prepCodes.classifications,sku.slice(0,3)));
       return {...prepCodes.goods,...Object.fromEntries(live.map(([sku,item]) => [sku,[sku.slice(0,3),item.style || '']]))};
+    }
+
+    function prepThumbnail(sku) {
+      const source = prepCodes.photos?.[sku] || window.CARD_GOODS?.goods?.[sku]?.img;
+      const fallback = document.createElement('span');
+      fallback.className = 'prep-thumb prep-thumb-empty';
+      fallback.textContent = '暫無圖片';
+      if (!source) return fallback;
+      const image = document.createElement('img');
+      image.className = 'prep-thumb';
+      image.alt = '';
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.onerror = () => image.replaceWith(fallback);
+      image.src = source;
+      return image;
+    }
+
+    function renderPrepPhotoPicker(select,choices,catalog,categories) {
+      const chooser = $('#prep-photo-chooser');
+      const grid = $('#prep-photo-grid');
+      if (chooser.hidden && choices.length) chooser.open = true;
+      chooser.hidden = !choices.length;
+      grid.replaceChildren();
+      for (const sku of choices) {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'prep-photo-tile';
+        tile.dataset.sku = sku;
+        tile.setAttribute('aria-pressed',String(select.value === sku));
+        const name = document.createElement('b');
+        name.textContent = sku;
+        const [code,style] = catalog[sku] || [];
+        const description = document.createElement('span');
+        description.textContent = [categories[code]?.[3],style].filter(Boolean).join('・');
+        tile.append(prepThumbnail(sku),name,description);
+        tile.onclick = () => {
+          select.value = sku;
+          renderStaffLists();
+          [...grid.children].find(button => button.dataset.sku === sku)?.focus();
+        };
+        grid.append(tile);
+      }
     }
 
     function fillPrepProducts(select,data,person) {
@@ -319,7 +365,10 @@
       const items = selectedPart ? [...saved,...Object.keys(catalog).filter(visible)] : saved;
       const choices = [...new Set(items)].sort(sortCodes);
       select.replaceChildren(new Option('請選商品貨號',''));
-      if (!choices.length) return;
+      if (!choices.length) {
+        renderPrepPhotoPicker(select,choices,catalog,categories);
+        return;
+      }
       const group = document.createElement('optgroup');
       group.label = selectedPart || '已備播的商品';
       for (const sku of choices) {
@@ -329,6 +378,7 @@
       }
       select.append(group);
       if (choices.includes(previous)) select.value = previous;
+      renderPrepPhotoPicker(select,choices,catalog,categories);
     }
 
     function showPrepCode(sku) {
@@ -366,6 +416,9 @@
       const count = completeGroups(groups);
       const status = managerView ? productProgress[count] + '%' : count === 3 ? '3/3 · 已完成' : count + '/3';
       const article = card(parent,item.product,status);
+      const thumbnail = prepThumbnail(item.product);
+      thumbnail.classList.add('prep-current-image');
+      article.append(thumbnail);
       if (managerView) {
         const detail = document.createElement('details');
         const summary = document.createElement('summary');
