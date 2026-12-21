@@ -3,6 +3,7 @@
 <head>
   <script src="gate.js"></script>
   <script src="muro-options.js?v=2"></script>
+  <script src="card-goods.js"></script>
   <script src="muro-today-work.js?v=auto-complete"></script>
 
   <meta charset="utf-8">
@@ -284,7 +285,29 @@
     }
 
     function productList(data) {
-      return [...new Set([...(data.products || []),...Object.values(data.assignments).map(item => item.product)])];
+      return [...new Set([...(data.products || []),...Object.values(data.assignments).filter(item => !item.catalogOnly).map(item => item.product)])];
+    }
+
+    function fillPrepProducts(select,data,person) {
+      const previous = select.value;
+      const assigned = productList(data);
+      const catalog = window.CARD_GOODS?.goods || {};
+      const own = Object.values(data.assignments).filter(item => item.person === person).map(item => item.product);
+      const available = [...new Set([...Object.keys(catalog),...own])].filter(sku => !assigned.includes(sku))
+        .sort((a,b) => a.localeCompare(b,'zh-TW',{numeric:true}));
+      select.replaceChildren(new Option('請選商品貨號',''));
+      for (const [label,items] of [['管理總覽指定',assigned],['商品庫',available]]) {
+        if (!items.length) continue;
+        const group = document.createElement('optgroup');
+        group.label = label;
+        for (const sku of items) {
+          const title = [catalog[sku]?.main,catalog[sku]?.style].filter(Boolean).join('・');
+          group.append(new Option(title ? sku + '｜' + title : sku,sku));
+        }
+        select.append(group);
+      }
+      if (assigned.includes(previous) || available.includes(previous)) select.value = previous;
+      return assigned;
     }
 
     const productProgress = [0,33,66,100];
@@ -362,7 +385,7 @@
         const finished = completeGroups(values);
         if (change(data => {
           const id = item.id || JSON.stringify([item.product,item.person]);
-          data.assignments[id] = {...data.assignments[id],id,person:item.person,product:item.product,groups:[...values,...groups.slice(3)],tried:check.checked};
+          data.assignments[id] = {...data.assignments[id],id,person:item.person,product:item.product,catalogOnly:!!item.catalogOnly,groups:[...values,...groups.slice(3)],tried:check.checked};
         },finished === 3 ? '已儲存，備播完成 3/3。' : '已儲存，備播完成 ' + finished + '/3。')) {
           progress.textContent = finished === 3 ? '3/3 · 已完成' : finished + '/3';
           if (finished < 3) showGroup(values.findIndex(group => completeGroups([group]) === 0));
@@ -1010,11 +1033,11 @@
       if (role === 'control') showAgreements($('#control-agreement-content'),false);
       if (role === 'host' && refreshTasks) {
         const productChoice = $('#product-choice');
-        options(productChoice,[['','請選商品貨號'],...productList(data).map(product => [product,product])]);
+        const assigned = fillPrepProducts(productChoice,data,person);
         const product = productChoice.value;
         const records = Object.values(data.assignments);
         const item = records.find(item => item.person === person && item.product === product);
-        list($('#my-tasks'),product && person ? [item || {person,product}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : '管理總覽尚未新增貨號。',taskCard);
+        list($('#my-tasks'),product && person ? [item || {person,product,catalogOnly:!assigned.includes(product)}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : '商品庫暫時無法載入，也可從管理總覽新增貨號。',taskCard);
       }
       list($('#my-logs'),newest(data.logs).filter(item => item.person === person && item.role === role),'目前沒有紀錄。',logCard);
     }
