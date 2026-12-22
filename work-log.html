@@ -847,9 +847,17 @@
       const sceneHeading = document.createElement('div');
       sceneHeading.className = 'prep-option-heading';
       sceneHeading.append(sceneLabelField);
-      const sceneEdit = button(sceneHeading,'編輯場景',() => openOptionsEditor('scene','',names.includes(activeScene) ? activeScene : ''));
-      fieldset.append(sceneHeading,sceneInput);
-      sceneEdit.hidden = true;
+      button(sceneHeading,'＋ 新增場景',() => {
+        if (activeScene || painValue.value || benefitInput.value.trim()) {
+          switchSceneSlot(sceneSlots.length);
+        }
+        sceneInput.focus();
+      });
+      const sceneTabs = document.createElement('div');
+      sceneTabs.className = 'scene-tags';
+      sceneTabs.setAttribute('role','group');
+      sceneTabs.setAttribute('aria-label','這個設計點的生活場景');
+      fieldset.append(sceneHeading,sceneTabs,sceneInput);
       const [painTags] = tagRow('痛點',() => {
         const item = entries.find(entry => sceneLabel(entry) === painValue.value);
         openOptionsEditor('pain',activeScene === savedScene ? '' : activeScene,item?.id,{
@@ -864,18 +872,70 @@
       const sceneValue = document.createElement('input');
       sceneValue.type = 'hidden';
       sceneValue.name = 'scenes';
-      fieldset.append(painHint,painValue,sceneValue);
+      const sceneDetails = document.createElement('input');
+      sceneDetails.type = 'hidden';
+      sceneDetails.name = 'sceneDetails';
+      fieldset.append(painHint,painValue,sceneValue,sceneDetails);
       const benefit = document.createElement('div');
       benefit.className = 'prep-pain-benefit';
       addField(benefit,hostFields[2],group?.value);
       fieldset.append(benefit,savedPairs);
       const benefitInput = $('[name=value]',benefit);
-      const benefitDrafts = new Map();
-      if (group?.value) benefitDrafts.set(group.pain || '',group.value);
-      let entries;
-      let names;
-      let activeScene = group?.scenes?.[0] || '';
       const savedScene = '舊紀錄';
+      let entries = prepScenes();
+      let names = sceneNames(read(),entries);
+      const linkedScene = entries.find(entry => sceneLabel(entry) === group.pain);
+      const previousScenes = group.scenes?.length ? group.scenes : [linkedScene ? lifeScene(linkedScene) : ''];
+      const sceneSlots = group.sceneDetails?.length ? group.sceneDetails.map(detail => ({...detail})) :
+        previousScenes.map((scene,index) => ({scene,pain:index ? '' : group.pain || '',value:index ? '' : group.value || ''}));
+      let activeSlot = 0;
+      let activeScene = sceneSlots[0].scene;
+      const benefitDrafts = new Map();
+
+      function storeScenes() {
+        sceneSlots[activeSlot] = {
+          scene:activeScene === savedScene ? sceneInput.value.trim() : activeScene,
+          pain:painValue.value,value:benefitInput.value.trim()
+        };
+        const details = sceneSlots.filter(({scene,pain,value}) => scene || pain || value);
+        sceneDetails.value = JSON.stringify(details);
+        sceneValue.value = JSON.stringify([...new Set(details.map(detail => detail.scene).filter(Boolean))]);
+      }
+
+      function renderSceneTabs() {
+        sceneTabs.replaceChildren();
+        sceneTabs.hidden = sceneSlots.length < 2;
+        sceneSlots.forEach((detail,index) => {
+          const tag = button(sceneTabs,detail.scene || '場景' + (index + 1),() => switchSceneSlot(index));
+          tag.className = 'scene-tag';
+          colorSceneTag(tag,sceneColor(detail.scene));
+          tag.setAttribute('aria-pressed',String(index === activeSlot));
+        });
+      }
+
+      function switchSceneSlot(index) {
+        storeScenes();
+        if (index === activeSlot) return;
+        activeSlot = index;
+        const detail = sceneSlots[index] ||= {scene:'',pain:'',value:''};
+        activeScene = detail.scene;
+        restoreScene(detail);
+      }
+
+      function restoreScene(detail) {
+        benefitDrafts.clear();
+        painValue.value = detail.pain;
+        benefitInput.value = detail.value;
+        sceneInput.value = detail.scene;
+        renderScenes(detail.pain);
+      }
+
+      function selectSavedPair(scene,pain) {
+        const matchingSlot = sceneSlots.findIndex(detail => detail.scene === scene);
+        if (matchingSlot >= 0) switchSceneSlot(matchingSlot);
+        else if (activeScene || painValue.value) switchSceneSlot(sceneSlots.length);
+        selectScene(scene,pain);
+      }
 
       function setPain(pain) {
         if (painValue.value || benefitInput.value) benefitDrafts.set(painValue.value,benefitInput.value);
@@ -886,6 +946,8 @@
         if (pain && unlinked) benefitDrafts.delete('');
         benefit.hidden = !pain && !benefitInput.value;
         colorSceneTag(benefit,sceneColor(activeScene));
+        storeScenes();
+        renderSceneTabs();
         for (const tag of [...painTags.children,...pairTags.children]) {
           tag.setAttribute('aria-pressed',String(tag.dataset.pain === pain));
         }
@@ -899,10 +961,9 @@
 
       function selectScene(scene,preferred = '',updateInput = true) {
         activeScene = scene;
-        if (updateInput) sceneInput.value = scene === savedScene ? group.scenes?.[0] || '' : scene;
+        if (updateInput && scene !== savedScene) sceneInput.value = scene;
         const choices = entries.filter(entry => lifeScene(entry) === scene).map(entry => [sceneLabel(entry),entry.pain]);
-        if (scene === savedScene && group?.pain) choices.push([group.pain,group.pain]);
-        sceneValue.value = JSON.stringify(scene === savedScene ? group.scenes || [] : scene ? [scene] : []);
+        if (scene === savedScene && preferred) choices.push([preferred,preferred]);
         painTags.replaceChildren();
         for (const [value,label] of choices) {
           const tag = button(painTags,label,() => setPain(value));
@@ -920,16 +981,14 @@
         entries = prepScenes(data);
         names = sceneNames(data,entries);
         const item = entries.find(entry => sceneLabel(entry) === preferred);
-        const history = group?.pain && !entries.some(entry => sceneLabel(entry) === group.pain);
-        const selected = item ? lifeScene(item) : history && preferred === group.pain ? savedScene : activeScene;
-        sceneEdit.hidden = !names.length;
+        const selected = item ? lifeScene(item) : preferred ? savedScene : activeScene;
 
         pairTags.replaceChildren();
         savedPairs.hidden = !entries.length;
         for (const entry of entries) {
           const scene = lifeScene(entry);
           const value = sceneLabel(entry);
-          const tag = button(pairTags,scene + '｜' + entry.pain,() => selectScene(scene,value));
+          const tag = button(pairTags,scene + '｜' + entry.pain,() => selectSavedPair(scene,value));
           tag.className = 'scene-tag prep-saved-pair';
           tag.dataset.pain = value;
           const summary = document.createElement('span');
@@ -946,9 +1005,17 @@
         if (scene !== activeScene) selectScene(scene,'',false);
       };
 
+      benefitInput.oninput = storeScenes;
       fieldset.addEventListener('prep-scenes-changed',event => {
         const {oldScene,newScene,oldPain,newPain,benefit:editedBenefit,editorFieldset} = event.detail;
-        if (activeScene === oldScene && oldScene) activeScene = newScene;
+        for (const detail of sceneSlots) {
+          if (oldScene && newScene && detail.scene === oldScene) detail.scene = newScene;
+          if (oldPain && newPain && detail.pain === oldPain) {
+            detail.pain = newPain;
+            detail.value = editedBenefit;
+          }
+        }
+        if (activeScene === oldScene && newScene) activeScene = newScene;
         const currentPain = painValue.value;
         if (newPain && editorFieldset === fieldset) {
           if (currentPain && currentPain !== newPain) benefitDrafts.set(currentPain,benefitInput.value);
@@ -956,11 +1023,10 @@
           benefitInput.value = editedBenefit;
           renderScenes(newPain);
         } else if (newPain && oldPain === currentPain) {
-          painValue.value = newPain;
-          renderScenes(newPain);
+          restoreScene(sceneSlots[activeSlot]);
         } else renderScenes(currentPain);
       });
-      renderScenes(group?.pain);
+      restoreScene(sceneSlots[0]);
     }
 
 
@@ -978,14 +1044,18 @@
       const before = previous ? groupsFor(previous) : [];
       record.groups.forEach((group,index) => {
         if (!completeGroups([group])) return;
-        if (previous?.tried === record.tried && hostFields.every(([key]) => before[index]?.[key] === group[key])) return;
+        const sceneDetails = group.sceneDetails?.filter(detail => detail.pain && detail.value) || [];
+        if (previous?.tried === record.tried && hostFields.every(([key]) => before[index]?.[key] === group[key]) &&
+            JSON.stringify(before[index]?.sceneDetails || []) === JSON.stringify(group.sceneDetails || [])) return;
         const item = entries.find(entry => sceneLabel(entry) === group.pain);
         const pair = item?.benefits?.find(values => valueLabel(values) === group.value);
         (data.prepSyncQueue ||= []).push({
           id:crypto.randomUUID(),person:record.person,host,sku:record.product,
           group:index + 1,date:record.prepDate,solution:group.solution,topic:item?.topic || '',
-          scene:item ? lifeScene(item) : group.pain,pain:item?.pain || '',benefit:pair?.[0] || '',
-          extra:pair?.[1] || group.value,tried:record.tried
+          scene:sceneDetails.length ? sceneDetails.map(detail => detail.scene).join('\n') : item ? lifeScene(item) : group.pain,
+          pain:sceneDetails.length ? sceneDetails.map(detail => entries.find(entry => sceneLabel(entry) === detail.pain)?.pain || detail.pain).join('\n') : item?.pain || '',
+          benefit:sceneDetails.length ? sceneDetails.map(detail => detail.value).join('\n') : pair?.[0] || '',
+          extra:sceneDetails.length ? '' : pair?.[1] || group.value,tried:record.tried
         });
       });
     }
@@ -1071,12 +1141,20 @@
         summary.textContent = '查看備播內容';
         detail.append(summary);
         groups.forEach((group,index) => {
-          if (!hostFields.some(([name]) => group[name])) return;
+          if (!hostFields.some(([name]) => group[name]) && !group.sceneDetails?.length) return;
           line(detail,'設計點' + (index + 1),'muted');
           hostFields.forEach(([name,label]) => {
             if (name === 'solution' && group[name]) {
               line(detail,label + '\n' + group[name]);
               if (group.problems?.length) line(detail,'要解決的問題：' + group.problems.map(item => item.label).join('、'));
+              return;
+            }
+            if (group.sceneDetails?.length && name !== 'solution') {
+              if (name === 'pain') {
+                for (const {scene,pain,value} of group.sceneDetails) {
+                  line(detail,[scene && '生活場景：' + scene,pain && '痛點：' + pain,value && '獲得的好處：' + value].filter(Boolean).join('\n'));
+                }
+              }
               return;
             }
             if (name === 'pain' && group.scenes?.length) line(detail,'生活場景：' + group.scenes.join('、'));
@@ -1121,11 +1199,16 @@
         $('[name=solution]',fieldset).focus();
       });
       function groupValues() {
-        return sections.map(group => ({
-          ...Object.fromEntries(hostFields.map(([name]) => [name,group.querySelector('[name="'+name+'"]').value.trim()])),
-          scenes:JSON.parse(group.querySelector('[name=scenes]').value),
-          ...JSON.parse(group.querySelector('[name=problems]').value)
-        }));
+        return sections.map(group => {
+          const sceneDetails = JSON.parse(group.querySelector('[name=sceneDetails]').value);
+          const primary = sceneDetails.find(detail => detail.pain && detail.value) || sceneDetails[0];
+          return {
+            solution:group.querySelector('[name=solution]').value.trim(),
+            pain:primary?.pain || '',value:primary?.value || '',
+            scenes:JSON.parse(group.querySelector('[name=scenes]').value),sceneDetails,
+            ...JSON.parse(group.querySelector('[name=problems]').value)
+          };
+        });
       }
       function showGroup(index) {
         sections.forEach((group,i) => {
