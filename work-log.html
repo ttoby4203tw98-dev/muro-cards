@@ -40,6 +40,14 @@
     .prep-options-dialog{width:min(480px,calc(100% - 28px));max-height:calc(100% - 32px);border:1px solid var(--line);border-radius:14px;padding:20px;color:inherit}
     .prep-options-dialog::backdrop{background:#38263872}
     .prep-options-dialog h2{margin-top:0}
+    .lookup-controls{display:flex;align-items:end;gap:8px}
+    .lookup-controls label{flex:1;min-width:0}
+    .lookup-controls input{width:100%;min-width:0}
+    .lookup-result{display:flex;gap:14px;align-items:flex-start;margin-top:12px}
+    .lookup-result .prep-thumb{width:78px;height:78px;flex:0 0 78px}
+    .lookup-result h3{margin-bottom:4px}
+    .lookup-result p{white-space:pre-wrap}
+    .lookup-result a{color:var(--plum);text-underline-offset:3px}
   </style>
 </head>
 <body>
@@ -63,6 +71,14 @@
       </section>
       <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
       <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
+      <section id="product-lookup">
+        <h2>調閱商品資訊</h2>
+        <form id="product-lookup-form" class="lookup-controls">
+          <label>輸入貨號<input name="lookupSku" maxlength="24" placeholder="例如 AU1001 或 8001" autocomplete="off" autocapitalize="characters" required></label>
+          <button type="submit" class="primary">查詢</button>
+        </form>
+        <div id="product-lookup-result" aria-live="polite"></div>
+      </section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
       <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後先寫一個商品賣點，再選生活場景、對應的痛點，以及解決後的好處與額外價值。</p><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
           <summary>Google 試算表同步</summary>
@@ -350,6 +366,67 @@
       return image;
     }
 
+    const lookupForm = $('#product-lookup-form');
+    const lookupResult = $('#product-lookup-result');
+
+    function lookupMatches(query) {
+      const cards = window.CARD_GOODS?.goods || {};
+      const items = {...prepCodes.goods,...cards};
+      if (Object.hasOwn(items,query) || Object.hasOwn(prepCodes.aliases,query)) return [query];
+      if (/^\d{4}$/.test(query)) {
+        return [...new Set([...Object.keys(prepCodes.aliases),...Object.keys(cards)])]
+          .filter(code => /^[A-Z]\d{4}$/.test(code) && code.slice(1) === query);
+      }
+      return [];
+    }
+
+    function showLookup(query) {
+      const cards = window.CARD_GOODS?.goods || {};
+      const sku = prepSku(query);
+      const cardCode = [query,sku,...Object.keys(prepCodes.aliases).filter(code => prepCodes.aliases[code] === sku)]
+        .find(code => Object.hasOwn(cards,code));
+      const product = cards[cardCode] || {};
+      const [category,style] = prepCodes.goods[sku] || [];
+      const result = document.createElement('div');
+      result.className = 'lookup-result';
+      const photo = prepThumbnail(Object.hasOwn(prepCodes.photos || {},sku) ? sku : cardCode || sku);
+      const copy = document.createElement('div');
+      const title = document.createElement('h3');
+      const productName = [product.main || prepCodes.classifications[category]?.[3] || product.tab,product.style || style].filter(Boolean).join('・');
+      title.textContent = [sku,productName].filter(Boolean).join('｜');
+      copy.append(title);
+      if (cardCode && cardCode !== sku) line(copy,'舊貨號 ' + cardCode,'muted');
+      const info = [product.series,product.season,product.pres && '壓力 ' + product.pres,product.list && '賣場 NT$' + product.list,product.live && '直播 NT$' + product.live].filter(Boolean);
+      if (info.length) line(copy,info.join('　'),'muted');
+      if (product.note) line(copy,product.note);
+      if (cardCode) {
+        const link = document.createElement('a');
+        link.href = 'card.html?' + encodeURIComponent(cardCode);
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = '查看完整商品卡';
+        copy.append(link);
+      }
+      result.append(photo,copy);
+      lookupResult.replaceChildren(result);
+    }
+
+    lookupForm.onsubmit = event => {
+      event.preventDefault();
+      const query = lookupForm.elements.lookupSku.value.trim().normalize('NFKC').toUpperCase();
+      const matches = lookupMatches(query);
+      lookupResult.replaceChildren();
+      if (matches.length === 1) showLookup(matches[0]);
+      else if (matches.length > 1) {
+        line(lookupResult,'這個數字對應多個貨號，請選擇商品。','muted');
+        const choices = document.createElement('div');
+        choices.className = 'actions';
+        matches.forEach(code => button(choices,code,() => showLookup(code)));
+        lookupResult.append(choices);
+      } else line(lookupResult,query ? '找不到這個貨號。請檢查貨號後再試。' : '請輸入商品貨號。','muted');
+    };
+
+
     function renderPrepPhotoPicker(select,choices,catalog,categories) {
       const chooser = $('#prep-photo-chooser');
       const grid = $('#prep-photo-grid');
@@ -609,7 +686,7 @@
         const heading = document.createElement('div');
         heading.className = 'prep-option-heading';
         heading.textContent = label;
-        const editButton = button(heading,'編輯' + label,edit);
+        const editButton = button(heading,'編輯' + label.replace('（可複選）',''),edit);
         const tags = document.createElement('div');
         tags.className = 'scene-tags';
         tags.setAttribute('role','group');
@@ -618,10 +695,11 @@
         return [tags,editButton];
       }
 
-      const [sceneTags] = tagRow('生活場景',() => openOptionsEditor('scene','',names.includes(activeScene) ? activeScene : ''));
+      const [sceneTags] = tagRow('生活場景（可複選）',() => openOptionsEditor('scene','',lastScene() || ''));
+      sceneTags.setAttribute('aria-label','生活場景（可複選）');
       const [painTags,painEdit] = tagRow('痛點',() => {
         const item = entries.find(entry => sceneLabel(entry) === painValue.value);
-        openOptionsEditor('pain',activeScene,item?.id);
+        openOptionsEditor('pain',item ? lifeScene(item) : lastScene(),item?.id);
       });
       const painHint = document.createElement('p');
       painHint.className = 'muted prep-option-hint';
@@ -644,8 +722,13 @@
       fieldset.append(valueHeading,valueTags,valueHint,valueInput);
       let entries;
       let names;
-      let activeScene = '';
+      const selectedScenes = new Set(group?.scenes || []);
+      const sceneValue = document.createElement('input');
+      sceneValue.type = 'hidden';
+      sceneValue.name = 'scenes';
+      fieldset.append(sceneValue);
       const savedScene = '舊紀錄';
+      const lastScene = () => [...selectedScenes].reverse().find(name => names.includes(name));
 
       function chooseValue(value) {
         valueInput.value = value;
@@ -671,21 +754,27 @@
         chooseValue(pain ? preferred : '');
       }
 
-      function pickScene(scene,preferred = '',preferredValue = '') {
-        activeScene = scene;
-        for (const tag of sceneTags.children) tag.setAttribute('aria-pressed',String(tag.dataset.scene === scene));
-        const choices = entries.filter(entry => lifeScene(entry) === scene).map(entry => [sceneLabel(entry),entry.pain]);
-        if (scene === savedScene && preferred) choices.push([preferred,preferred]);
+      function renderPains(preferred = '',preferredValue = '') {
+        for (const tag of sceneTags.children) tag.setAttribute('aria-pressed',String(selectedScenes.has(tag.dataset.scene)));
+        const choices = entries.filter(entry => selectedScenes.has(lifeScene(entry)))
+          .map(entry => [sceneLabel(entry),selectedScenes.size > 1 ? lifeScene(entry) + '｜' + entry.pain : entry.pain]);
+        if (selectedScenes.has(savedScene) && group?.pain && !entries.some(entry => sceneLabel(entry) === group.pain)) {
+          choices.push([group.pain,group.pain]);
+        }
+        sceneValue.value = JSON.stringify([...selectedScenes].filter(name => names.includes(name)));
         painTags.replaceChildren();
         choices.forEach(([value,label]) => {
-          const tag = button(painTags,label,() => { if (painValue.value !== value) setPain(value); });
+          const tag = button(painTags,label,() => {
+            if (painValue.value !== value) setPain(value,value === group?.pain ? group.value : '');
+          });
           tag.className = 'scene-tag prep-neutral-tag';
           tag.dataset.pain = value;
         });
-        painEdit.disabled = !names.includes(scene);
+        painEdit.disabled = !lastScene();
         painHint.hidden = !!choices.length;
-        painHint.textContent = scene ? '此場景尚未有痛點，可用「編輯痛點」新增。' : '請先選生活場景。';
-        setPain(preferred,preferredValue);
+        painHint.textContent = selectedScenes.size ? '所選場景尚無痛點，可用「編輯痛點」新增。' : '請先選生活場景，可選多個。';
+        const keepPain = choices.some(([value]) => value === preferred);
+        setPain(keepPain ? preferred : '',keepPain ? preferredValue : '');
       }
 
       function renderScenes(preferred,preferredValue) {
@@ -693,13 +782,19 @@
         entries = prepScenes(data);
         names = sceneNames(data,entries);
         const item = entries.find(entry => sceneLabel(entry) === preferred);
-        const history = !item && preferred === group?.pain ? preferred : '';
-        const selected = item ? lifeScene(item) : history ? savedScene : names.includes(activeScene) ? activeScene : '';
+        const history = group?.pain && !entries.some(entry => sceneLabel(entry) === group.pain);
         const choices = history ? [...names,savedScene] : names;
+        for (const name of selectedScenes) {
+          if (!choices.includes(name)) selectedScenes.delete(name);
+        }
+        if (item) selectedScenes.add(lifeScene(item));
+        else if (history && preferred === group.pain) selectedScenes.add(savedScene);
         sceneTags.replaceChildren();
         choices.forEach((name,index) => {
           const tag = button(sceneTags,name,() => {
-            if (name !== activeScene) pickScene(name,name === savedScene ? history : '',name === savedScene ? group?.value : '');
+            if (selectedScenes.has(name)) selectedScenes.delete(name);
+            else selectedScenes.add(name);
+            renderPains(painValue.value,valueInput.value);
           });
           tag.className = 'scene-tag';
           tag.dataset.scene = name;
@@ -709,11 +804,12 @@
           tag.style.setProperty('--scene-border',border);
           tag.style.setProperty('--scene-text',text);
         });
-        pickScene(selected,item || history ? preferred : '',item || history ? preferredValue : '');
+        renderPains(preferred,preferredValue);
       }
 
       fieldset.addEventListener('prep-scenes-changed',event => {
-        if (activeScene === event.detail.oldScene) activeScene = event.detail.newScene;
+        const {oldScene,newScene} = event.detail;
+        if (selectedScenes.delete(oldScene) && newScene) selectedScenes.add(newScene);
         renderScenes(painValue.value,valueInput.value);
       });
       renderScenes(group?.pain,group?.value);
@@ -828,7 +924,10 @@
         groups.forEach((group,index) => {
           if (!hostFields.some(([name]) => group[name])) return;
           line(detail,'第 ' + (index + 1) + ' 組','muted');
-          hostFields.forEach(([name,label]) => { if (group[name]) line(detail,label + '\n' + group[name]); });
+          hostFields.forEach(([name,label]) => {
+            if (name === 'pain' && group.scenes?.length) line(detail,'生活場景：' + group.scenes.join('、'));
+            if (group[name]) line(detail,label + '\n' + group[name]);
+          });
         });
         article.append(detail);
         return;
@@ -855,7 +954,10 @@
       }
       const progress = $('.pill',article);
       function groupValues() {
-        return sections.map(group => Object.fromEntries(hostFields.map(([name]) => [name,group.querySelector('[name="'+name+'"]').value.trim()])));
+        return sections.map(group => ({
+          ...Object.fromEntries(hostFields.map(([name]) => [name,group.querySelector('[name="'+name+'"]').value.trim()])),
+          scenes:JSON.parse(group.querySelector('[name=scenes]').value)
+        }));
       }
       function showGroup(index) {
         sections.forEach((group,i) => {
