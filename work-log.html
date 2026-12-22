@@ -48,6 +48,8 @@
     .lookup-result h3{margin-bottom:4px}
     .lookup-result p{white-space:pre-wrap}
     .lookup-result a{color:var(--plum);text-underline-offset:3px}
+    .prep-pain-benefit{margin-top:9px;padding:10px 12px;border:1px solid var(--scene-border,#cdbcc3);border-radius:12px;background:var(--scene-bg,#fff);color:var(--scene-text,#523643)}
+    .prep-pain-benefit textarea{margin-bottom:0}
   </style>
 </head>
 <body>
@@ -80,7 +82,7 @@
         <div id="product-lookup-result" aria-live="polite"></div>
       </section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後，先填寫賣點1和對應的場景痛點、解決後的好處。有其他賣點時可再新增。</p><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
+      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">先寫設計點並選出它要解決的問題，再填寫同一個生活場景下的痛點與好處。</p><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
           <summary>Google 試算表同步</summary>
           <form id="prep-sheet-form" hidden>
             <label>主播同步碼<input type="password" name="access" autocomplete="off" maxlength="64"></label>
@@ -277,9 +279,9 @@
     }
 
     const hostFields = [
-      ['solution','1. 商品賣點','例如：寬版褲頭，試穿時坐下再起身，褲頭仍然平貼。'],
+      ['solution','設計點','例如：腰部加了軟支撐條。'],
       ['pain','2. 場景痛點'],
-      ['value','3. 解決後的好處','例如：上班久坐後起身去開會，少一次停下來拉整褲頭，轉場更俐落。']
+      ['value','解決後的好處','例如：如果試穿確認站起來時褲頭沒捲邊，就能直接去開會，少一次停下來整理。']
     ];
     const liveChecks = [
       ['framework','按備播的三段框架介紹商品'],
@@ -327,7 +329,8 @@
     }
 
     function completeGroups(groups) {
-      return groups.filter(group => hostFields.every(([name]) => group[name]?.trim())).length;
+      return groups.filter(group => (group.problems == null || group.problems.length > 0) &&
+        hostFields.every(([name]) => group[name]?.trim())).length;
     }
 
     const prepCodes = window.MuroPrepCatalog || {classifications:{},goods:{},aliases:{},photos:{}};
@@ -553,6 +556,7 @@
 
     function colorSceneTag(tag,index) {
       if (index < 0) {
+        for (const property of ['--scene-bg','--scene-border','--scene-text']) tag.style.removeProperty(property);
         tag.classList.add('prep-neutral-tag');
         return;
       }
@@ -589,16 +593,93 @@
     const removeOption = $('#prep-option-delete');
     let editor = null;
 
+    function prepProblems(data = read()) {
+      return data.prepProblems || [];
+    }
+
+    function updateProblems(id,label,remove) {
+      if (remove ? !id : !sceneComparison(label)) {
+        optionFeedback.textContent = '請填寫要解決的問題。';
+        return;
+      }
+      const result = change(data => {
+        const entries = prepProblems(data);
+        if (!remove && entries.some(item => item.id !== id && sceneComparison(item.label) === sceneComparison(label))) {
+          optionFeedback.textContent = '已有相同的問題。';
+          return false;
+        }
+        data.prepProblems = id ? entries.flatMap(item => item.id !== id ? [item] : remove ? [] : [{id,label}])
+          : [...entries,{id:crypto.randomUUID(),label}];
+      },remove ? '已刪除問題。' : '已儲存問題。');
+      if (!result) {
+        optionFeedback.textContent ||= $('#message').textContent;
+        return;
+      }
+      document.querySelectorAll('.topic-group').forEach(group => group.dispatchEvent(new Event('prep-problems-changed')));
+      optionDialog.close();
+    }
+
+    function addProblemChoices(fieldset,group) {
+      const heading = document.createElement('div');
+      heading.className = 'prep-option-heading';
+      heading.textContent = '要解決的問題（可複選）';
+      button(heading,'編輯問題',() => openOptionsEditor('problem','',''));
+      const tags = document.createElement('div');
+      tags.className = 'scene-tags';
+      tags.setAttribute('role','group');
+      tags.setAttribute('aria-label','要解決的問題（可複選）');
+      const hint = document.createElement('p');
+      hint.className = 'muted prep-option-hint';
+      hint.textContent = '用「編輯問題」新增這個設計想解決的問題。';
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'problems';
+      fieldset.append(heading,tags,hint,input);
+      const selected = new Map((group.problems || []).map(item => [item.id,item]));
+      const legacy = group.problems == null && !!group.solution && !!group.pain && !!group.value;
+      let touched = false;
+
+      function render() {
+        const choices = new Map(prepProblems().map(item => [item.id,item]));
+        for (const [id,item] of selected) {
+          if (choices.has(id)) selected.set(id,choices.get(id));
+          else choices.set(id,item);
+        }
+        tags.replaceChildren();
+        hint.hidden = choices.size > 0;
+        [...choices.values()].forEach((item,index) => {
+          const tag = button(tags,item.label,() => {
+            touched = true;
+            if (!selected.delete(item.id)) selected.set(item.id,item);
+            tag.setAttribute('aria-pressed',String(selected.has(item.id)));
+            storeProblems();
+          });
+          tag.className = 'scene-tag';
+          colorSceneTag(tag,index);
+          tag.setAttribute('aria-pressed',String(selected.has(item.id)));
+        });
+        storeProblems();
+      }
+
+      function storeProblems() {
+        input.value = JSON.stringify(legacy && !touched ? {} : {problems:[...selected.values()]});
+      }
+
+      fieldset.addEventListener('prep-problems-changed',render);
+      render();
+    }
+
+
     function openOptionsEditor(kind,category,selected) {
       editor = {kind,category};
       const editingPain = kind === 'pain';
-      const label = editingPain ? '痛點' : '生活場景';
+      const label = editingPain ? '痛點' : kind === 'problem' ? '要解決的問題' : '生活場景';
       $('#prep-options-title').textContent = '編輯' + label + (editingPain ? '｜' + category : '');
       $('#prep-option-label').textContent = label;
-      optionForm.elements.label.maxLength = editingPain ? 200 : 60;
+      optionForm.elements.label.maxLength = kind === 'scene' ? 60 : 200;
       const choices = editingPain
         ? prepScenes().filter(item => lifeScene(item) === category).map(item => [item.id,item.pain])
-        : sceneNames().map(name => [name,name]);
+        : kind === 'problem' ? prepProblems().map(item => [item.id,item.label]) : sceneNames().map(name => [name,name]);
       options(optionForm.elements.entry,[['','＋ 新增' + label],...choices],selected || '');
       fillOptionEditor();
       optionDialog.showModal();
@@ -607,7 +688,7 @@
     function fillOptionEditor() {
       const entry = optionForm.elements.entry.value;
       const item = editor.kind === 'pain' ? prepScenes().find(record => record.id === entry) : null;
-      optionForm.elements.label.value = item?.pain || entry;
+      optionForm.elements.label.value = editor.kind === 'problem' ? prepProblems().find(record => record.id === entry)?.label || '' : item?.pain || entry;
       $('button[type=submit]',optionForm).textContent = entry ? '儲存修改' : '新增';
       removeOption.hidden = !entry;
       optionFeedback.textContent = '';
@@ -618,6 +699,10 @@
       const entry = optionForm.elements.entry.value;
       const label = optionForm.elements.label.value.trim();
       const editingPain = kind === 'pain';
+      if (kind === 'problem') {
+        updateProblems(entry,label,remove);
+        return;
+      }
       if (!remove && !sceneComparison(label)) {
         optionFeedback.textContent = editingPain ? '請填寫痛點。' : '請填寫生活場景。';
         return;
@@ -716,13 +801,26 @@
       sceneValue.type = 'hidden';
       sceneValue.name = 'scenes';
       fieldset.append(painHint,painValue,sceneValue);
+      const benefit = document.createElement('div');
+      benefit.className = 'prep-pain-benefit';
+      addField(benefit,hostFields[2],group?.value);
+      fieldset.append(benefit);
+      const benefitInput = $('[name=value]',benefit);
+      const benefitDrafts = new Map();
+      if (group?.value) benefitDrafts.set(group.pain || '',group.value);
       let entries;
       let names;
       let activeScene = group?.scenes?.[0] || '';
       const savedScene = '舊紀錄';
 
       function setPain(pain) {
+        if (painValue.value || benefitInput.value) benefitDrafts.set(painValue.value,benefitInput.value);
         painValue.value = pain;
+        const unlinked = benefitDrafts.get('') || '';
+        benefitInput.value = benefitDrafts.get(pain) ?? unlinked;
+        if (pain && unlinked) benefitDrafts.delete('');
+        benefit.hidden = !pain && !benefitInput.value;
+        colorSceneTag(benefit,names.indexOf(activeScene));
         for (const tag of [...painTags.children,...pairTags.children]) {
           tag.setAttribute('aria-pressed',String(tag.dataset.pain === pain));
         }
@@ -896,8 +994,13 @@
         detail.append(summary);
         groups.forEach((group,index) => {
           if (!hostFields.some(([name]) => group[name])) return;
-          line(detail,'賣點' + (index + 1),'muted');
+          line(detail,'設計點' + (index + 1),'muted');
           hostFields.forEach(([name,label]) => {
+            if (name === 'solution' && group[name]) {
+              line(detail,label + '\n' + group[name]);
+              if (group.problems?.length) line(detail,'要解決的問題：' + group.problems.map(item => item.label).join('、'));
+              return;
+            }
             if (name === 'pain' && group.scenes?.length) line(detail,'生活場景：' + group.scenes.join('、'));
             if (group[name]) line(detail,label + '\n' + group[name]);
           });
@@ -910,7 +1013,7 @@
       const check = addCheck(form,'tried','已實際試穿或體驗商品',item.tried);
       const tabs = document.createElement('div');
       tabs.className = 'actions';
-      tabs.setAttribute('aria-label','備播賣點');
+      tabs.setAttribute('aria-label','備播設計點');
       form.append(tabs);
       const sections = [];
       const groupTabs = [];
@@ -920,18 +1023,18 @@
         const fieldset = document.createElement('fieldset');
         fieldset.className = 'topic-group';
         const legend = document.createElement('legend');
-        legend.textContent = '賣點' + (index + 1);
+        legend.textContent = '設計點' + (index + 1);
         fieldset.append(legend);
         addField(fieldset,hostFields[0],group.solution);
+        addProblemChoices(fieldset,group);
         addSceneChoices(fieldset,group);
-        addField(fieldset,hostFields[2],group.value);
         sections.push(fieldset);
         const tab = button(tabs,legend.textContent,() => showGroup(index));
         groupTabs.push(tab);
         return fieldset;
       }
       groups.forEach(group => form.append(addGroup(group)));
-      const addGroupButton = button(tabs,'＋ 新增賣點',() => {
+      const addGroupButton = button(tabs,'＋ 新增設計點',() => {
         const fieldset = addGroup();
         tabs.append(addGroupButton);
         form.insertBefore(fieldset,saveButton);
@@ -942,7 +1045,8 @@
       function groupValues() {
         return sections.map(group => ({
           ...Object.fromEntries(hostFields.map(([name]) => [name,group.querySelector('[name="'+name+'"]').value.trim()])),
-          scenes:JSON.parse(group.querySelector('[name=scenes]').value)
+          scenes:JSON.parse(group.querySelector('[name=scenes]').value),
+          ...JSON.parse(group.querySelector('[name=problems]').value)
         }));
       }
       function showGroup(index) {
