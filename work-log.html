@@ -25,6 +25,8 @@
     .phase-title{margin:16px 0 8px;font-size:1.12rem} .topic-group{padding:12px;margin-top:12px} .topic-group legend{color:var(--plum)} .topic-group>.actions{justify-content:flex-end} #person-bar label>select{margin-bottom:0} #single-person{margin:0} 
     @media(max-width:430px){main{padding-inline:12px} section,article{padding:12px}} @media(max-width:340px){.fields{grid-template-columns:1fr;gap:0}}
     .kpi-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.kpi-table th,.kpi-table td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:right;font-size:.86rem}.kpi-table th:first-child{text-align:left}.kpi-table thead th{color:var(--muted)} .kpi-table tbody th{font-weight:650}
+    .routine-status{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:.91rem;font-weight:500}.routine-status input{flex:none;margin-top:3px}.routine-note{margin:6px 0;font-size:.85rem;color:var(--muted)}
+    .improvement-card{background:#f8eff3;border:1px solid #e5ceda;border-radius:12px;padding:12px;overflow-wrap:anywhere}.improvement-card .checks{margin:9px 0}.improvement-card h3{font-size:1rem}.improvement-card .actions{justify-content:flex-end}
     .prep-photo-chooser{margin:10px 0}.prep-photo-chooser summary{cursor:pointer;font-weight:650}.prep-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:8px}
     .prep-photo-tile{padding:6px;display:grid;gap:4px;align-content:start;text-align:left;min-width:0}.prep-photo-tile b,.prep-photo-tile span{overflow-wrap:anywhere}.prep-photo-tile span{font-size:.8rem;font-weight:400;color:var(--muted)}.prep-photo-tile[aria-pressed=true]{border-color:var(--plum);background:var(--soft,#f8eff3)}
     .prep-thumb{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:var(--soft,#f5edf0)}.prep-thumb-empty{display:grid;place-items:center;color:var(--muted);font-size:.76rem}.prep-current-image{width:96px;max-width:100%;margin:0 0 10px}
@@ -78,7 +80,7 @@
         <label id="choose-person">填寫人員<select id="person"></select></label>
         <p id="single-person" hidden></p>
       </section>
-      <section id="livestream-kpi" hidden><h2>我的指標</h2><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
+      <section id="livestream-kpi" hidden><h2>核心目標</h2><p id="core-goal"></p><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
       <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
       <section id="product-lookup">
         <h2>調閱商品資訊</h2>
@@ -110,6 +112,7 @@
           <div class="actions"><button type="submit" class="primary">儲存紀錄</button><button type="button" id="new-log" hidden>填下一筆</button></div>
         </form>
       </section>
+      <section id="ai-improvement" hidden><h2>AI 建議改善任務</h2><div id="ai-improvement-content"></div></section>
       <section><h2>我的紀錄</h2><div id="my-logs"></div></section>
     </div>
     <div id="manager" hidden>
@@ -1245,6 +1248,7 @@
           progress.textContent = groupStatus(finished,values.length);
           if (finished < values.length) showGroup(values.findIndex(group => completeGroups([group]) === 0));
           renderTodayWork();
+          refreshHostRoutine();
           refreshPrepSync();
           syncPrepRows(item.person);
         }
@@ -1422,6 +1426,50 @@
       MuroTodayWork.updateCompletion(updates);
     }
 
+    // 備播進度與原有勾選分開；不改動 dailyWork 的完成判定。
+    function selectedLogDate() {
+      return log.elements.date.value || today(log.elements.shift.value);
+    }
+
+    function renderHostRoutine(fields,item) {
+      const group = document.createElement('fieldset');
+      group.className = 'phase-title checks';
+      const title = document.createElement('legend');
+      title.textContent = '直播前｜準備與確認';
+      group.append(title);
+      const status = document.createElement('div');
+      status.id = 'host-prep-routine-status';
+      group.append(status);
+      addCheck(group,'hostCoordinated','與中控確認排品、新品及優惠活動、贈品',item?.hostCoordinated);
+      fields.append(group);
+    }
+
+    function routineIndicator(parent,title,done) {
+      const label = document.createElement('div');
+      label.className = 'routine-status';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = !!done;
+      box.disabled = true;
+      box.setAttribute('aria-label',title);
+      label.append(box,title);
+      parent.append(label);
+    }
+
+    function refreshHostRoutine(data = read()) {
+      const parent = $('#host-prep-routine-status');
+      if (!parent || role !== 'host') return;
+      const person = $('#person').value;
+      const date = selectedLogDate();
+      const products = preparedProducts(Object.values(data.assignments).filter(item => item.prepDate === date),person);
+      const ready = products.filter(item => productProgress(groupsFor(item)) === 100).length;
+      const three = products.filter(item => completeGroups(groupsFor(item)) >= 3).length;
+      parent.replaceChildren();
+      routineIndicator(parent,'完成下場直播商品內容準備',products.length > 0 && ready === products.length);
+      routineIndicator(parent,'每款商品已完成至少 3 組賣點與場景對應',products.length > 0 && three === products.length);
+      line(parent,products.length ? '依所選日期已儲存的備播內容：' + ready + '/' + products.length + ' 款已填內容完成，' + three + '/' + products.length + ' 款達 3 組。' : '所選日期尚無備播紀錄。請在上方商品內容填寫並儲存。','muted routine-note');
+    }
+
     function renderTodayWork(data = read()) {
       if (!window.MuroTodayWork) return;
       const state = MuroTodayWork.read();
@@ -1507,7 +1555,7 @@
       const recent = matching.filter(item => item.date >= firstDay);
       const values = kpiRoles[workRole].map(([id]) => {
         const valid = recent.map(item => item.metrics[id]).filter(Number.isFinite);
-        return {latest:latest?.metrics[id] ?? null,average:valid.length ? valid.reduce((total,value) => total+value,0)/valid.length : null};
+        return {latest:latest?.metrics[id] ?? null,average:valid.length ? valid.reduce((total,value) => total+value,0)/valid.length : null,count:valid.length};
       });
       return {latest,values};
     }
@@ -1526,7 +1574,8 @@
       if (section.hidden) return;
       const name = personName(person);
       const parent = $('#livestream-kpi-table');
-      const result = summarizeKpis(data.kpiSessions,role,name,today(''));
+      $('#core-goal').textContent = role === 'host' ? '提升買家的下單轉化率' : '提升商品點擊與加購轉化率';
+      const result = summarizeKpis(data.kpiSessions,role,name,selectedLogDate());
       const targets = data.kpiTargets?.[role]?.[person] || {};
       parent.innerHTML = '<table class="kpi-table"><thead><tr><th scope="col">負責指標</th><th scope="col">上場直播</th><th scope="col">近 30 天平均</th><th scope="col">目標</th></tr></thead><tbody></tbody></table>';
       const body = $('tbody',parent);
@@ -1544,7 +1593,7 @@
         });
         body.append(row);
       });
-      line(parent,result.latest ? '上場：' + result.latest.date + ' ' + result.latest.time : '此瀏覽器尚無此人場次。可從管理總覽連接試算表或匯入。','muted');
+      line(parent,result.latest ? '截至 ' + selectedLogDate() + ' 最近已匯入場次：' + result.latest.date + ' ' + result.latest.time : '此日期以前尚無此人場次。可從管理總覽連接試算表或匯入。','muted');
     }
 
     function renderKpiTargets(refreshPeople = false) {
@@ -1686,13 +1735,174 @@
       const panel = $('#livestream-kpi');
       const parent = $('#livestream-kpi-table');
       panel.hidden = false;
+      $('#kpi-refresh').hidden = true;
+      $('#core-goal').textContent = '降低退貨率與不成立率';
       parent.replaceChildren();
-      const entries = newest(data.logs).filter(item => item.person === $('#person').value && item.role === 'assistant');
-      assistantRates.forEach(([id,label]) => {
-        const recent = entries.find(item => Number.isFinite(item.assistantRates?.[id]));
-        line(parent,label + '｜' + (recent ? kpiText(recent.assistantRates[id],'%') + '（' + recent.date + '）' : '尚未填報'));
+      assistantRateStats(data,$('#person').value,selectedLogDate()).forEach(entry => {
+        line(parent,entry.label + '｜最近：' + (entry.latest !== null ? kpiText(entry.latest,'%') + '（' + entry.date + '）' : '尚未填報') + ' · 近 30 天平均：' + kpiText(entry.average,'%') + ' · 目標尚無設定');
       });
       line(parent,'不成立率由運營助理追原因，交給對應人員改善。','muted');
+    }
+
+    // 本地規則：實際資料只用來找出要驗證的差距，不把相關性當作原因。
+    function assistantRateStats(data,person,asOf) {
+      const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);
+      const entries = newest(data.logs).filter(item => item.person === person && item.role === 'assistant' && item.date <= asOf);
+      return assistantRates.map(([id,label]) => {
+        const valid = entries.filter(item => Number.isFinite(item.assistantRates?.[id]));
+        const recent = valid.filter(item => item.date >= firstDay);
+        return {id,label,unit:'%',latest:valid[0]?.assistantRates[id] ?? null,date:valid[0]?.date || '',
+          average:recent.length ? recent.reduce((sum,item) => sum + item.assistantRates[id],0)/recent.length : null,
+          count:recent.length,target:null};
+      });
+    }
+
+    const improvementPlaybook = {
+      host:{
+        orders:{title:'優化商品成交與尺碼解答',hypothesis:'買家可能在尺碼、商品理解或優惠條件上仍有疑問，需用本場記錄驗證。',
+          tasks:['整理 3 個常見尺碼或下單前疑問','準備更清楚的尺碼及優惠推薦話術','本場試用並記錄提問與下單轉化，播後比較']},
+        basket:{title:'優化商品搭配與客單價',hypothesis:'買家可能還沒有理解適合的商品組合，不能直接認定是價格問題。',
+          tasks:['從商品庫挑出 1 組互補搭配，確認尺碼與活動條件','準備單件與組合的選擇理由，不誇大商品效果','本場測試搭配話術並記錄客單價與觀眾反饋']},
+        fallback:{title:'補齊直播證據與成交疑問',hypothesis:'目前資料不足，先收集真實場次和買家反饋再判斷改善方向。',
+          tasks:['確認最近直播數據是否已匯入，核對商品點擊與下單轉化','整理本場 3 個真實買家疑問並標記出現情境','選擇 1 個疑問改進話術，播後記錄成效']},
+        stable:{title:'整理可複製的直播成交做法',hypothesis:'目前未發現可核對的低於基準差距；以小幅測試驗證做法是否能延續。',
+          tasks:['回看近期場次，找出 1 個有效商品介紹環節','把已驗證的話術寫進備播內容並在本場使用','播後比較下單轉化及客單價，記錄結果']}
+      },
+      control:{
+        clicks:{title:'優化商品曝光與點擊',hypothesis:'商品開場、掛品時機或展示方式可能有調整空間，需查看實際直播過程。',
+          tasks:['整理最近 1 場商品掛品與講解時機','選擇 1 款商品，與主播對齊展示及掛品順序','本場記錄該段商品點擊率與觀眾反饋']},
+        cart:{title:'優化商品加購前的直播節奏',hypothesis:'買家可能尚未理解商品搭配或優惠條件，需以直播記錄驗證。',
+          tasks:['查看最近直播的加購與商品點擊數據','與主播確認 1 款商品的講解節奏和活動條件','本場測試調整並記錄加購轉化，播後比較']},
+        fallback:{title:'補齊直播流程與轉化證據',hypothesis:'目前資料不足，先核對直播場次、商品曝光與加購資訊。',
+          tasks:['確認最近直播數據是否已匯入，核對點擊及加購欄位','記錄本場 1 個掛品或節奏卡點','與主播試做 1 項調整並保存結果']},
+        stable:{title:'整理穩定的商品曝光與加購流程',hypothesis:'目前未發現可核對的低於基準差距，以一個小幅流程測試維持成果。',
+          tasks:['回看近期直播的掛品及節奏記錄','與主播確認 1 個可複製的互動或商品銜接流程','本場使用並比較商品點擊與加購表現']}
+      },
+      assistant:{
+        returns:{title:'整理退貨原因與商品資訊缺口',hypothesis:'退貨原因可能涉及尺碼、商品資訊或售後，尚須依實際訂單核對。',
+          tasks:['整理近期實際退貨原因並分類','找出 1 個重複出現的尺碼或商品資訊問題','更新對應資料或交接負責人，記錄後續退貨變化']},
+        unfulfilled:{title:'優化不成立訂單的追蹤與交接',hypothesis:'訂單不成立可能涉及付款、庫存或配送，需依實際後台原因確認。',
+          tasks:['整理近期不成立訂單的後台原因','選出 1 個重複原因並確認對應處理人員','提出 1 項流程改善，記錄後續不成立率']},
+        fallback:{title:'補齊售後及訂單異常資料',hypothesis:'目前缺乏可比較的退貨或不成立率資料，先建立可核對的原因紀錄。',
+          tasks:['從後台填報當時退貨率及不成立率','整理本班實際退貨或不成立的原因，沒有案件就註記','將需要改善的 1 項原因交接並記錄結果']},
+        stable:{title:'維持售後與訂單異常處理品質',hypothesis:'最近數據未出現可核對的高於平均差距，仍需檢查重複異常。',
+          tasks:['回看近期退貨及不成立原因','更新 1 項常見問題的處理方式或交接說明','下一次填報時比較數據並記錄改進效果']}
+      }
+    };
+
+    function improvementMetrics(data,person,workRole,asOf) {
+      if (workRole === 'assistant') return assistantRateStats(data,person,asOf);
+      const stats = summarizeKpis(data.kpiSessions,workRole,personName(person),asOf);
+      const targets = data.kpiTargets?.[workRole]?.[person] || {};
+      return kpiRoles[workRole].map(([id,label,unit],index) => ({
+        id,label,unit,target:Number.isFinite(targets[id]) ? targets[id] : null,date:stats.latest?.date || '',
+        ...stats.values[index]
+      }));
+    }
+
+    function buildImprovement(data,person,workRole,asOf) {
+      const metrics = improvementMetrics(data,person,workRole,asOf);
+      const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);
+      const eligible = metrics.filter(item => item.date >= firstDay && Number.isFinite(item.latest));
+      const direction = workRole === 'assistant' ? -1 : 1;
+      const gaps = eligible.flatMap(item => {
+        if (Number.isFinite(item.target) && (item.target - item.latest) * direction > 0) {
+          return [{item,benchmark:item.target,label:'已設定目標',priority:2,gap:Math.abs(item.target-item.latest)/Math.max(Math.abs(item.target),1e-9)}];
+        }
+        if (item.count >= 2 && Number.isFinite(item.average) && (item.average - item.latest) * direction > 0) {
+          return [{item,benchmark:item.average,label:'近 30 天平均（'+item.count+' 筆有效數據）',priority:1,gap:Math.abs(item.average-item.latest)/Math.max(Math.abs(item.average),1e-9)}];
+        }
+        return [];
+      }).sort((a,b) => b.priority-a.priority || b.gap-a.gap);
+      const gap = gaps[0];
+      let mode = 'fallback';
+      let evidence;
+      if (gap) {
+        mode = gap.item.id;
+        evidence = gap.item.date + ' 最近已記錄' + gap.item.label + ' ' + kpiText(gap.item.latest,gap.item.unit) +
+          '；' + gap.label + ' ' + kpiText(gap.benchmark,gap.item.unit) + '。差距不是原因，需實際驗證。';
+      } else {
+        const comparable = eligible.filter(item => Number.isFinite(item.target) || item.count >= 2);
+        if (comparable.length) {
+          mode = 'stable';
+          evidence = comparable.map(item => item.label + ' 最近 ' + kpiText(item.latest,item.unit) +
+            (Number.isFinite(item.target) ? '／目標 ' + kpiText(item.target,item.unit) : '／近 30 天平均 ' + kpiText(item.average,item.unit))).join('；') + '。未發現已具比較依據的負向差距。';
+        } else {
+          evidence = eligible.length ? '已有近期數據：' + eligible.map(item => item.label + ' ' + kpiText(item.latest,item.unit)).join('、') + '；但缺少目標或至少 2 筆有效數據，尚不能判定差距。' : '所選日期前 30 天缺少可用的近期指標；請確認匯入資料或填報後台數據。';
+        }
+      }
+      const plan = improvementPlaybook[workRole][mode];
+      return {mode,title:plan.title,evidence,hypothesis:plan.hypothesis,tasks:plan.tasks.slice()};
+    }
+
+    function improvementContext() {
+      const person = $('#person').value;
+      const date = log.elements.date.value;
+      const shift = log.elements.shift.value;
+      if (!person || !date || !shift || !roles[role]) return null;
+      return {person,date,shift,role,key:JSON.stringify([person,date,shift,role])};
+    }
+
+    let improvementView = null;
+    function renderImprovement(data = read(),refresh = false) {
+      const section = $('#ai-improvement');
+      const parent = $('#ai-improvement-content');
+      const context = improvementContext();
+      section.hidden = !context;
+      if (!context) { improvementView = null;parent.replaceChildren();return; }
+      if (improvementView?.key === context.key && (!refresh || improvementView.dirty)) return;
+      const saved = data.aiImprovementRecords?.[context.key];
+      const hasSaved = saved && Array.isArray(saved.plan?.tasks) && saved.plan.tasks.length === 3;
+      const plan = hasSaved ? saved.plan : buildImprovement(data,context.person,context.role,context.date);
+      const view = {key:context.key,dirty:false};
+      improvementView = view;
+      parent.replaceChildren();
+      line(parent,personName(context.person) + ' · ' + context.date + ' · ' + shifts[context.shift],'muted');
+      line(parent,'本地規則建議，待驗證｜不是即時 AI 生成結果，不影響今日例行工作完成判定。','muted');
+      const card = document.createElement('div');
+      card.className = 'improvement-card';
+      const heading = document.createElement('h3');
+      heading.textContent = plan.title;
+      card.append(heading);
+      line(card,'數據依據：' + plan.evidence);
+      line(card,'改善假設：' + plan.hypothesis);
+      if (hasSaved) line(card,'已儲存的建議快照（依當時資料）；不會因更新指標而覆蓋已勾選的任務。','muted');
+      const checklist = document.createElement('div');
+      checklist.className = 'checks';
+      const inputs = plan.tasks.map((title,index) => addCheck(checklist,'improvementTask'+index,title,hasSaved && saved.checked?.includes(index)));
+      card.append(checklist);
+      const status = line(card,'','muted');
+      status.setAttribute('role','status');
+      const checked = () => inputs.flatMap((input,index) => input.checked ? [index] : []);
+      function updateStatus() {
+        status.textContent = '進度 ' + checked().length + '/3 · ' + (view.dirty ? '尚未儲存，切換前請儲存' : hasSaved || view.saved ? '已儲存' : '尚未儲存');
+      }
+      inputs.forEach(input => input.onchange = () => { view.dirty = true;updateStatus(); });
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const save = button(actions,'儲存改善任務',() => {
+        if (improvementContext()?.key !== context.key) return;
+        if (change(next => {
+          next.aiImprovementRecords ||= {};
+          next.aiImprovementRecords[context.key] = {person:context.person,date:context.date,shift:context.shift,role:context.role,
+            plan,checked:checked(),updated:new Date().toISOString()};
+        },'改善任務已儲存。')) {
+          view.dirty = false;
+          view.saved = true;
+          updateStatus();
+        }
+      });
+      save.classList.add('primary');
+      card.append(actions);
+      parent.append(card);
+      updateStatus();
+    }
+
+    function refreshRoleContext(data = read()) {
+      if (role === 'assistant') renderAssistantRates(data);
+      else renderKpis(data);
+      refreshHostRoutine(data);
+      renderImprovement(data);
     }
 
     const offerTypes = {coupon:'常駐優惠券',gift:'贈品',traffic:'引流款'};
@@ -1853,7 +2063,7 @@
         if (change(data => {
           data.kpiSessions ||= {};
           rows.forEach(row => { data.kpiSessions[row.id] = row; });
-        },'已更新 ' + rows.length + ' 筆場次。')) renderKpis(read());
+        },'已更新 ' + rows.length + ' 筆場次。')) { renderKpis(read()); renderImprovement(read(),true); }
       } catch (error) {
         $('#message').textContent = error.message;
       } finally {
@@ -1881,6 +2091,8 @@
       renderTodayWork(data);
       if (role === 'assistant') renderAssistantRates(data);
       else renderKpis(data);
+      refreshHostRoutine(data);
+      renderImprovement(data,true);
       renderMuroOffers(data.muroOffers);
       $('#host-panel').hidden = role !== 'host';
       standaloneLookup.hidden = role === 'host';
@@ -1941,20 +2153,22 @@
       if (role === 'host' && !item) item = data.logs[JSON.stringify([person,role,date,shift,''])];
       editingLog = item?.id || null;
       $('#new-log').hidden = !editingLog || role === 'host';
-      $('#log-title').textContent = {host:'本場直播',control:'直播回報',assistant:'當班工作'}[role];
+      $('#log-title').textContent = '今日例行工作';
       options(log.elements.shift,Object.entries(shifts),shift);
       log.elements.date.value = date;
       log.elements.date.oninput = () => { log.elements.date.dataset.changed = 'yes'; };
       log.elements.date.onchange = () => {
         if (role === 'host' && log.elements.date.value) renderLogForm(null,{date:log.elements.date.value,shift:log.elements.shift.value});
+        else refreshRoleContext();
       };
       if (slot?.date) log.elements.date.dataset.changed = 'yes';
       else delete log.elements.date.dataset.changed;
       const fields = $('#log-fields');
       if (role === 'host') {
         fields.replaceChildren();
+        renderHostRoutine(fields,item);
         checklist(fields,'直播中｜流程確認','live',liveChecks,item?.live);
-        const review = checklist(fields,'直播後｜和中控複盤','review',reviewChecks,item?.review);
+        const review = checklist(fields,'完成直播後覆盤｜和中控確認下一場','review',reviewChecks,item?.review);
         const agreements = document.createElement('details');
         const summary = document.createElement('summary');
         summary.textContent = '查看或編輯暗號與觀眾互動約定';
@@ -1985,6 +2199,7 @@
       for (const name of ['session','issue','improvement','handoff']) {
         if (log.elements[name]) log.elements[name].value = item?.[name] || '';
       }
+      refreshRoleContext(data);
     }
 
     log.elements.shift.onchange = () => {
@@ -1994,6 +2209,7 @@
         return;
       }
       if (!editingLog && !log.elements.date.dataset.changed) log.elements.date.value = today(log.elements.shift.value);
+      refreshRoleContext();
     };
 
     log.onsubmit = event => {
@@ -2016,9 +2232,10 @@
         agreementFields.forEach(([name]) => { delete values[name]; });
         values.live = form.getAll('live');
         values.review = form.getAll('review');
+        values.hostCoordinated = form.has('hostCoordinated');
         values.session = editingLog ? read().logs[editingLog]?.session || '' : '';
-        if (!editingLog && !values.live.length && !values.review.length) {
-          $('#message').textContent = '請勾選已完成的直播或複盤項目。';
+        if (!editingLog && !values.hostCoordinated && !values.live.length && !values.review.length) {
+          $('#message').textContent = '請勾選已完成的今日例行工作。';
           return;
         }
       }
@@ -2156,4 +2373,5 @@
   </script>
 </body>
 </html>
+
 
