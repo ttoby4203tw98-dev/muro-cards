@@ -168,8 +168,7 @@
   <dialog id="prep-options-dialog" class="prep-options-dialog" aria-labelledby="prep-options-title">
     <h2 id="prep-options-title"></h2>
     <form id="prep-options-form">
-      <label id="prep-option-scene" hidden>生活場景<input name="scene" list="prep-option-scenes" maxlength="60" placeholder="例如：上班久坐"></label>
-      <datalist id="prep-option-scenes"></datalist>
+      <label id="prep-option-scene" hidden>生活場景<input name="scene" readonly></label>
       <label>編輯選項<select name="entry"></select></label>
       <label><span id="prep-option-label"></span><input name="label" maxlength="200" required></label>
       <label id="prep-option-benefit" hidden>獲得的好處<textarea name="benefit" maxlength="1000" rows="3"></textarea></label>
@@ -681,12 +680,8 @@
       editor = {kind,category,context};
       const editingPain = kind === 'pain';
       const label = editingPain ? '痛點' : kind === 'problem' ? '要解決的問題' : '生活場景';
-      const needsScene = editingPain && !category;
-      const sceneField = optionForm.elements.scene;
-      $('#prep-option-scene').hidden = !needsScene;
-      sceneField.required = needsScene;
-      sceneField.value = '';
-      if (needsScene) options($('#prep-option-scenes'),sceneNames().map(name => [name,name]),'');
+      $('#prep-option-scene').hidden = !editingPain;
+      optionForm.elements.scene.value = editingPain ? category : '';
       $('#prep-options-title').textContent = editingPain
         ? '編輯痛點與獲得的好處' + (category ? '｜' + category : '')
         : '編輯' + (kind === 'scene' ? '場景' : label);
@@ -694,15 +689,11 @@
       $('#prep-option-benefit').hidden = !editingPain;
       optionForm.elements.label.maxLength = kind === 'scene' ? 60 : 200;
       const choices = editingPain
-        ? painOptions(category)
+        ? prepScenes().filter(item => lifeScene(item) === category).map(item => [item.id,item.pain])
         : kind === 'problem' ? prepProblems().map(item => [item.id,item.label]) : sceneNames().map(name => [name,name]);
       options(optionForm.elements.entry,[['','＋ 新增' + label],...choices],selected || '');
       fillOptionEditor();
       optionDialog.showModal();
-    }
-
-    function painOptions(category) {
-      return prepScenes().filter(item => lifeScene(item) === category).map(item => [item.id,item.pain]);
     }
 
     function resolveScene(value,names) {
@@ -716,14 +707,16 @@
       optionForm.elements.label.value = editor.kind === 'problem' ? prepProblems().find(record => record.id === entry)?.label || '' : item?.pain || entry;
       const own = entry && entry === editor.context?.painId ? editor.context.benefit : undefined;
       optionForm.elements.benefit.value = own ?? item?.benefit ?? '';
-      $('button[type=submit]',optionForm).textContent = entry ? '儲存修改' : '新增';
+      const needsScene = editor.kind === 'pain' && !editor.category;
+      const submit = $('button[type=submit]',optionForm);
+      submit.textContent = entry ? '儲存修改' : '新增';
+      submit.disabled = needsScene;
       removeOption.hidden = !entry;
-      optionFeedback.textContent = '';
+      optionFeedback.textContent = needsScene ? '請先回到上方填寫生活場景。' : '';
     }
 
     function updateOptions(remove) {
-      const {kind,context} = editor;
-      const category = editor.category;
+      const {kind,category,context} = editor;
       const entry = optionForm.elements.entry.value;
       const label = optionForm.elements.label.value.trim();
       const editingPain = kind === 'pain';
@@ -731,11 +724,7 @@
         updateProblems(entry,label,remove);
         return;
       }
-      if (editingPain && !category) {
-        optionFeedback.textContent = '請填寫生活場景。';
-        optionForm.elements.scene.focus();
-        return;
-      }
+      if (editingPain && !category) return;
       if (!remove && !sceneComparison(label)) {
         optionFeedback.textContent = editingPain ? '請填寫痛點。' : '請填寫生活場景。';
         return;
@@ -793,14 +782,6 @@
       optionDialog.close();
     }
 
-    optionForm.elements.scene.oninput = () => {
-      const category = resolveScene(optionForm.elements.scene.value,sceneNames());
-      if (category === editor.category) return;
-      editor.category = category;
-      const hadSelection = !!optionForm.elements.entry.value;
-      options(optionForm.elements.entry,[['','＋ 新增痛點'],...painOptions(category)],'');
-      if (hadSelection) fillOptionEditor();
-    };
     optionForm.elements.entry.onchange = fillOptionEditor;
     optionForm.onsubmit = event => { event.preventDefault(); updateOptions(false); };
     removeOption.onclick = () => updateOptions(true);
@@ -860,7 +841,7 @@
       fieldset.append(sceneHeading,sceneTabs,sceneInput);
       const [painTags] = tagRow('痛點',() => {
         const item = entries.find(entry => sceneLabel(entry) === painValue.value);
-        openOptionsEditor('pain',activeScene === savedScene ? '' : activeScene,item?.id,{
+        openOptionsEditor('pain',resolveScene(sceneInput.value,names),item?.id,{
           fieldset,painId:item?.id,benefit:benefitInput.value
         });
       });
@@ -972,7 +953,7 @@
           colorSceneTag(tag,sceneColor(scene));
         }
         painHint.hidden = !!choices.length;
-        painHint.textContent = scene ? '這個場景還沒有痛點，可用「編輯痛點」新增。' : '可在「編輯痛點」視窗一起填寫生活場景。';
+        painHint.textContent = scene ? '這個場景還沒有痛點，可用「編輯痛點」新增。' : '請先填寫上方的生活場景。';
         setPain(choices.some(([value]) => value === preferred) ? preferred : '');
       }
 
