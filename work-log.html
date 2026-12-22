@@ -34,6 +34,7 @@
     .scene-tag[aria-pressed=true]::before{content:"✓";margin-right:.4em}
     .prep-scene-heading{margin:10px 0 3px;font-size:.96rem}
     .prep-option-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;font-size:.9rem;font-weight:650}
+    .prep-option-heading label{margin:0}
     .prep-option-heading button{font-size:.82rem;min-height:36px;padding:5px 11px}
     .prep-neutral-tag{--scene-bg:#fff;--scene-border:#cdbcc3;--scene-text:#523643;text-align:left}
     .prep-option-hint{margin:7px 0 13px}
@@ -169,7 +170,7 @@
     <form id="prep-options-form">
       <label>編輯選項<select name="entry"></select></label>
       <label><span id="prep-option-label"></span><input name="label" maxlength="200" required></label>
-      <label id="prep-option-benefit" hidden>解決後的好處<textarea name="benefit" maxlength="1000" rows="3"></textarea></label>
+      <label id="prep-option-benefit" hidden>獲得的好處<textarea name="benefit" maxlength="1000" rows="3"></textarea></label>
       <p id="prep-option-feedback" class="muted" role="status"></p>
       <div class="actions">
         <button class="primary" type="submit">新增</button>
@@ -678,7 +679,9 @@
       editor = {kind,category,context};
       const editingPain = kind === 'pain';
       const label = editingPain ? '痛點' : kind === 'problem' ? '要解決的問題' : '生活場景';
-      $('#prep-options-title').textContent = '編輯' + label + (editingPain ? '｜' + category : '');
+      $('#prep-options-title').textContent = editingPain
+        ? '編輯痛點與獲得的好處｜' + category
+        : '編輯' + (kind === 'scene' ? '場景' : label);
       $('#prep-option-label').textContent = label;
       $('#prep-option-benefit').hidden = !editingPain;
       optionForm.elements.label.maxLength = kind === 'scene' ? 60 : 200;
@@ -694,8 +697,8 @@
       const entry = optionForm.elements.entry.value;
       const item = editor.kind === 'pain' ? prepScenes().find(record => record.id === entry) : null;
       optionForm.elements.label.value = editor.kind === 'problem' ? prepProblems().find(record => record.id === entry)?.label || '' : item?.pain || entry;
-      const own = entry && entry === editor.context?.painId ? editor.context.benefit : '';
-      optionForm.elements.benefit.value = own || item?.benefit || '';
+      const own = entry && entry === editor.context?.painId ? editor.context.benefit : undefined;
+      optionForm.elements.benefit.value = own ?? item?.benefit ?? '';
       $('button[type=submit]',optionForm).textContent = entry ? '儲存修改' : '新增';
       removeOption.hidden = !entry;
       optionFeedback.textContent = '';
@@ -794,11 +797,11 @@
       const savedPairs = document.createElement('div');
       const savedHeading = document.createElement('div');
       savedHeading.className = 'prep-option-heading';
-      savedHeading.textContent = '已儲存的場景＋痛點';
+      savedHeading.textContent = '已儲存的場景＋痛點＋獲得的好處';
       const pairTags = document.createElement('div');
       pairTags.className = 'prep-saved-pairs';
       pairTags.setAttribute('role','group');
-      pairTags.setAttribute('aria-label','已儲存的場景＋痛點');
+      pairTags.setAttribute('aria-label',savedHeading.textContent);
       savedPairs.append(savedHeading,pairTags);
 
       const sceneLabelField = document.createElement('label');
@@ -806,9 +809,14 @@
       sceneInput.type = 'text';
       sceneInput.maxLength = 60;
       sceneInput.placeholder = '例如：上班久坐後起身去開會';
-      sceneLabelField.append('生活場景',sceneInput);
-      fieldset.append(sceneLabelField);
-      const sceneEdit = button(fieldset,'編輯已儲存的生活場景',() => openOptionsEditor('scene','',names.includes(activeScene) ? activeScene : ''));
+      sceneInput.id = 'prep-scene-' + crypto.randomUUID();
+      sceneLabelField.htmlFor = sceneInput.id;
+      sceneLabelField.textContent = '生活場景';
+      const sceneHeading = document.createElement('div');
+      sceneHeading.className = 'prep-option-heading';
+      sceneHeading.append(sceneLabelField);
+      const sceneEdit = button(sceneHeading,'編輯場景',() => openOptionsEditor('scene','',names.includes(activeScene) ? activeScene : ''));
+      fieldset.append(sceneHeading,sceneInput);
       sceneEdit.hidden = true;
       const [painTags,painEdit] = tagRow('痛點',() => {
         const item = entries.find(entry => sceneLabel(entry) === painValue.value);
@@ -894,8 +902,8 @@
           tag.className = 'scene-tag prep-saved-pair';
           tag.dataset.pain = value;
           const summary = document.createElement('span');
-          const savedBenefit = entry.benefit || (value === group?.pain ? group.value : '');
-          summary.textContent = savedBenefit ? '解決後的好處：' + savedBenefit : '尚未填寫解決後的好處';
+          const savedBenefit = entry.benefit ?? (value === group?.pain ? group.value : '');
+          summary.textContent = savedBenefit ? '獲得的好處：' + savedBenefit : '尚未填寫獲得的好處';
           tag.append(summary);
           colorSceneTag(tag,sceneColor(scene));
         }
