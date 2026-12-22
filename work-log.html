@@ -166,6 +166,7 @@
     <form id="prep-options-form">
       <label>編輯選項<select name="entry"></select></label>
       <label><span id="prep-option-label"></span><input name="label" maxlength="200" required></label>
+      <label id="prep-option-benefit" hidden>解決後的好處<textarea name="benefit" maxlength="1000" rows="3"></textarea></label>
       <p id="prep-option-feedback" class="muted" role="status"></p>
       <div class="actions">
         <button class="primary" type="submit">新增</button>
@@ -670,12 +671,13 @@
     }
 
 
-    function openOptionsEditor(kind,category,selected) {
-      editor = {kind,category};
+    function openOptionsEditor(kind,category,selected,context) {
+      editor = {kind,category,context};
       const editingPain = kind === 'pain';
       const label = editingPain ? '痛點' : kind === 'problem' ? '要解決的問題' : '生活場景';
       $('#prep-options-title').textContent = '編輯' + label + (editingPain ? '｜' + category : '');
       $('#prep-option-label').textContent = label;
+      $('#prep-option-benefit').hidden = !editingPain;
       optionForm.elements.label.maxLength = kind === 'scene' ? 60 : 200;
       const choices = editingPain
         ? prepScenes().filter(item => lifeScene(item) === category).map(item => [item.id,item.pain])
@@ -689,13 +691,15 @@
       const entry = optionForm.elements.entry.value;
       const item = editor.kind === 'pain' ? prepScenes().find(record => record.id === entry) : null;
       optionForm.elements.label.value = editor.kind === 'problem' ? prepProblems().find(record => record.id === entry)?.label || '' : item?.pain || entry;
+      const own = entry && entry === editor.context?.painId ? editor.context.benefit : '';
+      optionForm.elements.benefit.value = own || item?.benefit || '';
       $('button[type=submit]',optionForm).textContent = entry ? '儲存修改' : '新增';
       removeOption.hidden = !entry;
       optionFeedback.textContent = '';
     }
 
     function updateOptions(remove) {
-      const {kind,category} = editor;
+      const {kind,category,context} = editor;
       const entry = optionForm.elements.entry.value;
       const label = optionForm.elements.label.value.trim();
       const editingPain = kind === 'pain';
@@ -709,11 +713,15 @@
       }
       if (remove && !entry) return;
       if (remove && !editingPain && !confirm('刪除「' + entry + '」及底下的痛點選項？已儲存的備播內容仍可查看。')) return;
+      const benefit = optionForm.elements.benefit.value.trim();
+      let oldPain;
+      let newPain;
       const result = change(data => {
         const entries = prepScenes(data);
         const names = sceneNames(data,entries);
         if (editingPain) {
           const existing = entries.find(item => item.id === entry);
+          oldPain = existing && sceneLabel(existing);
           if (remove) {
             data.prepRemovedScenes = [...(data.prepRemovedScenes || []),entry];
           } else {
@@ -722,7 +730,8 @@
               return false;
             }
             const updated = {...existing,id:entry || crypto.randomUUID(),scene:existing?.scene || category,
-              category,pain:label};
+              category,pain:label,benefit};
+            newPain = sceneLabel(updated);
             data.prepScenes = [...(data.prepScenes || []).filter(item => item.id !== entry),updated];
           }
         } else {
@@ -747,7 +756,10 @@
         return;
       }
       document.querySelectorAll('.topic-group').forEach(group => group.dispatchEvent(new CustomEvent('prep-scenes-changed',{
-        detail:{oldScene:editingPain ? '' : entry,newScene:editingPain || remove ? '' : label}
+        detail:{
+          oldScene:editingPain ? '' : entry,newScene:editingPain || remove ? '' : label,
+          oldPain,newPain,benefit,editorFieldset:context?.fieldset
+        }
       })));
       optionDialog.close();
     }
@@ -785,12 +797,13 @@
       pairTags.setAttribute('role','group');
       pairTags.setAttribute('aria-label','已儲存的場景＋痛點');
       savedPairs.append(savedHeading,pairTags);
-      fieldset.append(savedPairs);
 
       const [sceneTags] = tagRow('生活場景',() => openOptionsEditor('scene','',names.includes(activeScene) ? activeScene : ''));
       const [painTags,painEdit] = tagRow('痛點',() => {
         const item = entries.find(entry => sceneLabel(entry) === painValue.value);
-        openOptionsEditor('pain',activeScene,item?.id);
+        openOptionsEditor('pain',activeScene,item?.id,{
+          fieldset,painId:item?.id,benefit:benefitInput.value
+        });
       });
       const painHint = document.createElement('p');
       painHint.className = 'muted prep-option-hint';
@@ -804,7 +817,7 @@
       const benefit = document.createElement('div');
       benefit.className = 'prep-pain-benefit';
       addField(benefit,hostFields[2],group?.value);
-      fieldset.append(benefit);
+      fieldset.append(benefit,savedPairs);
       const benefitInput = $('[name=value]',benefit);
       const benefitDrafts = new Map();
       if (group?.value) benefitDrafts.set(group.pain || '',group.value);
@@ -817,7 +830,8 @@
         if (painValue.value || benefitInput.value) benefitDrafts.set(painValue.value,benefitInput.value);
         painValue.value = pain;
         const unlinked = benefitDrafts.get('') || '';
-        benefitInput.value = benefitDrafts.get(pain) ?? unlinked;
+        const savedBenefit = entries.find(entry => sceneLabel(entry) === pain)?.benefit;
+        benefitInput.value = benefitDrafts.get(pain) ?? (unlinked || savedBenefit || '');
         if (pain && unlinked) benefitDrafts.delete('');
         benefit.hidden = !pain && !benefitInput.value;
         colorSceneTag(benefit,names.indexOf(activeScene));
@@ -878,9 +892,18 @@
       }
 
       fieldset.addEventListener('prep-scenes-changed',event => {
-        const {oldScene,newScene} = event.detail;
+        const {oldScene,newScene,oldPain,newPain,benefit:editedBenefit,editorFieldset} = event.detail;
         if (activeScene === oldScene && oldScene) activeScene = newScene;
-        renderScenes(painValue.value);
+        const currentPain = painValue.value;
+        if (newPain && editorFieldset === fieldset) {
+          if (currentPain && currentPain !== newPain) benefitDrafts.set(currentPain,benefitInput.value);
+          painValue.value = newPain;
+          benefitInput.value = editedBenefit;
+          renderScenes(newPain);
+        } else if (newPain && oldPain === currentPain) {
+          painValue.value = newPain;
+          renderScenes(newPain);
+        } else renderScenes(currentPain);
       });
       renderScenes(group?.pain);
     }
