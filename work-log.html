@@ -80,7 +80,7 @@
         <div id="product-lookup-result" aria-live="polite"></div>
       </section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後，依商品賣點新增備播組別，再填寫對應的場景痛點和解決後的好處。</p><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
+      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後，先填寫賣點1和對應的場景痛點、解決後的好處。有其他賣點時可再新增。</p><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
           <summary>Google 試算表同步</summary>
           <form id="prep-sheet-form" hidden>
             <label>主播同步碼<input type="password" name="access" autocomplete="off" maxlength="64"></label>
@@ -881,7 +881,8 @@
 
 
     function taskCard(parent, item, managerView) {
-      const groups = groupsFor(item);
+      const savedGroups = groupsFor(item);
+      const groups = !managerView && !savedGroups.length ? [{}] : savedGroups;
       const count = completeGroups(groups);
       const status = managerView ? productProgress(groups) + '%' : groupStatus(count,groups.length);
       const article = card(parent,item.product,status);
@@ -895,7 +896,7 @@
         detail.append(summary);
         groups.forEach((group,index) => {
           if (!hostFields.some(([name]) => group[name])) return;
-          line(detail,'第 ' + (index + 1) + ' 組','muted');
+          line(detail,'賣點' + (index + 1),'muted');
           hostFields.forEach(([name,label]) => {
             if (name === 'pain' && group.scenes?.length) line(detail,'生活場景：' + group.scenes.join('、'));
             if (group[name]) line(detail,label + '\n' + group[name]);
@@ -909,7 +910,7 @@
       const check = addCheck(form,'tried','已實際試穿或體驗商品',item.tried);
       const tabs = document.createElement('div');
       tabs.className = 'actions';
-      tabs.setAttribute('aria-label','備播組別');
+      tabs.setAttribute('aria-label','備播賣點');
       form.append(tabs);
       const sections = [];
       const groupTabs = [];
@@ -919,7 +920,7 @@
         const fieldset = document.createElement('fieldset');
         fieldset.className = 'topic-group';
         const legend = document.createElement('legend');
-        legend.textContent = '第 ' + (index + 1) + ' 組';
+        legend.textContent = '賣點' + (index + 1);
         fieldset.append(legend);
         addField(fieldset,hostFields[0],group.solution);
         addSceneChoices(fieldset,group);
@@ -930,7 +931,7 @@
         return fieldset;
       }
       groups.forEach(group => form.append(addGroup(group)));
-      const addGroupButton = button(tabs,'＋ 新增一組',() => {
+      const addGroupButton = button(tabs,'＋ 新增賣點',() => {
         const fieldset = addGroup();
         tabs.append(addGroupButton);
         form.insertBefore(fieldset,saveButton);
@@ -952,8 +953,7 @@
           tab.classList.toggle('primary',i === index);
         });
       }
-      const nextGroup = groups.findIndex(group => completeGroups([group]) === 0);
-      if (groups.length) showGroup(nextGroup >= 0 ? nextGroup : groups.length - 1);
+      showGroup(0);
       const saveButton = button(form,'儲存備播內容',() => {
         const values = groupValues();
         const finished = completeGroups(values);
