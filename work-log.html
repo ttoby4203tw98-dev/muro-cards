@@ -50,6 +50,9 @@
     .lookup-result a{color:var(--plum);text-underline-offset:3px}
     .prep-pain-benefit{margin-top:9px;padding:10px 12px;border:1px solid var(--scene-border,#cdbcc3);border-radius:12px;background:var(--scene-bg,#fff);color:var(--scene-text,#523643)}
     .prep-pain-benefit textarea{margin-bottom:0}
+    .prep-saved-pairs{display:grid;gap:8px;margin:7px 0 12px}
+    .prep-saved-pair{border-radius:10px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+    .prep-saved-pair span{display:block;margin-top:3px;font-size:.86rem;font-weight:450}
   </style>
 </head>
 <body>
@@ -793,12 +796,20 @@
       savedHeading.className = 'prep-option-heading';
       savedHeading.textContent = '已儲存的場景＋痛點';
       const pairTags = document.createElement('div');
-      pairTags.className = 'scene-tags';
+      pairTags.className = 'prep-saved-pairs';
       pairTags.setAttribute('role','group');
       pairTags.setAttribute('aria-label','已儲存的場景＋痛點');
       savedPairs.append(savedHeading,pairTags);
 
-      const [sceneTags] = tagRow('生活場景',() => openOptionsEditor('scene','',names.includes(activeScene) ? activeScene : ''));
+      const sceneLabelField = document.createElement('label');
+      const sceneInput = document.createElement('input');
+      sceneInput.type = 'text';
+      sceneInput.maxLength = 60;
+      sceneInput.placeholder = '例如：上班久坐後起身去開會';
+      sceneLabelField.append('生活場景',sceneInput);
+      fieldset.append(sceneLabelField);
+      const sceneEdit = button(fieldset,'編輯已儲存的生活場景',() => openOptionsEditor('scene','',names.includes(activeScene) ? activeScene : ''));
+      sceneEdit.hidden = true;
       const [painTags,painEdit] = tagRow('痛點',() => {
         const item = entries.find(entry => sceneLabel(entry) === painValue.value);
         openOptionsEditor('pain',activeScene,item?.id,{
@@ -834,28 +845,34 @@
         benefitInput.value = benefitDrafts.get(pain) ?? (unlinked || savedBenefit || '');
         if (pain && unlinked) benefitDrafts.delete('');
         benefit.hidden = !pain && !benefitInput.value;
-        colorSceneTag(benefit,names.indexOf(activeScene));
+        colorSceneTag(benefit,sceneColor(activeScene));
         for (const tag of [...painTags.children,...pairTags.children]) {
           tag.setAttribute('aria-pressed',String(tag.dataset.pain === pain));
         }
       }
 
-      function selectScene(scene,preferred = '') {
+      function sceneColor(scene) {
+        if (!scene || scene === savedScene) return -1;
+        const index = names.indexOf(scene);
+        return index < 0 ? names.length : index;
+      }
+
+      function selectScene(scene,preferred = '',updateInput = true) {
         activeScene = scene;
-        for (const tag of sceneTags.children) tag.setAttribute('aria-pressed',String(scene === tag.dataset.scene));
+        if (updateInput) sceneInput.value = scene === savedScene ? group.scenes?.[0] || '' : scene;
         const choices = entries.filter(entry => lifeScene(entry) === scene).map(entry => [sceneLabel(entry),entry.pain]);
         if (scene === savedScene && group?.pain) choices.push([group.pain,group.pain]);
-        sceneValue.value = JSON.stringify(names.includes(scene) ? [scene] : []);
+        sceneValue.value = JSON.stringify(scene === savedScene ? group.scenes || [] : scene ? [scene] : []);
         painTags.replaceChildren();
         for (const [value,label] of choices) {
           const tag = button(painTags,label,() => setPain(value));
           tag.className = 'scene-tag';
           tag.dataset.pain = value;
-          colorSceneTag(tag,names.indexOf(scene));
+          colorSceneTag(tag,sceneColor(scene));
         }
-        painEdit.disabled = !names.includes(scene);
+        painEdit.disabled = !scene || scene === savedScene;
         painHint.hidden = !!choices.length;
-        painHint.textContent = scene ? '所選場景尚無痛點，可用「編輯痛點」新增。' : names.length ? '請先選生活場景。' : '用「編輯生活場景」新增場景。';
+        painHint.textContent = scene ? '這個場景還沒有痛點，可用「編輯痛點」新增。' : '先填寫生活場景。';
         setPain(choices.some(([value]) => value === preferred) ? preferred : '');
       }
 
@@ -865,8 +882,8 @@
         names = sceneNames(data,entries);
         const item = entries.find(entry => sceneLabel(entry) === preferred);
         const history = group?.pain && !entries.some(entry => sceneLabel(entry) === group.pain);
-        const choices = history ? [...names,savedScene] : names;
-        const selected = item ? lifeScene(item) : history && preferred === group.pain ? savedScene : choices.includes(activeScene) ? activeScene : '';
+        const selected = item ? lifeScene(item) : history && preferred === group.pain ? savedScene : activeScene;
+        sceneEdit.hidden = !names.length;
 
         pairTags.replaceChildren();
         savedPairs.hidden = !entries.length;
@@ -874,22 +891,23 @@
           const scene = lifeScene(entry);
           const value = sceneLabel(entry);
           const tag = button(pairTags,scene + '｜' + entry.pain,() => selectScene(scene,value));
-          tag.className = 'scene-tag';
+          tag.className = 'scene-tag prep-saved-pair';
           tag.dataset.pain = value;
-          colorSceneTag(tag,names.indexOf(scene));
+          const summary = document.createElement('span');
+          const savedBenefit = entry.benefit || (value === group?.pain ? group.value : '');
+          summary.textContent = savedBenefit ? '解決後的好處：' + savedBenefit : '尚未填寫解決後的好處';
+          tag.append(summary);
+          colorSceneTag(tag,sceneColor(scene));
         }
-
-        sceneTags.replaceChildren();
-        choices.forEach((name,index) => {
-          const tag = button(sceneTags,name,() => {
-            if (name !== activeScene) selectScene(name,name === savedScene ? group.pain : '');
-          });
-          tag.className = 'scene-tag';
-          tag.dataset.scene = name;
-          colorSceneTag(tag,index);
-        });
         selectScene(selected,preferred);
       }
+
+      sceneInput.oninput = () => {
+        const typed = sceneInput.value.trim();
+        const normalized = sceneComparison(typed);
+        const scene = normalized ? names.find(name => sceneComparison(name) === normalized) || typed : '';
+        if (scene !== activeScene) selectScene(scene,'',false);
+      };
 
       fieldset.addEventListener('prep-scenes-changed',event => {
         const {oldScene,newScene,oldPain,newPain,benefit:editedBenefit,editorFieldset} = event.detail;
