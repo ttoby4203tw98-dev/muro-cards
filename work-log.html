@@ -80,7 +80,7 @@
         <div id="product-lookup-result" aria-live="polite"></div>
       </section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後先寫一個商品賣點，再選生活場景、對應的痛點，以及解決後的好處與額外價值。</p><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
+      <section id="host-panel" hidden><h2>直播前｜準備下場商品</h2><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">實際體驗後，依商品賣點新增備播組別，再填寫對應的場景痛點和解決後的好處。</p><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
           <summary>Google 試算表同步</summary>
           <form id="prep-sheet-form" hidden>
             <label>主播同步碼<input type="password" name="access" autocomplete="off" maxlength="64"></label>
@@ -164,10 +164,6 @@
     <form id="prep-options-form">
       <label>編輯選項<select name="entry"></select></label>
       <label><span id="prep-option-label"></span><input name="label" maxlength="200" required></label>
-      <div id="prep-option-values" hidden>
-        <label>直接好處<input name="benefit" maxlength="160"></label>
-        <label>額外價值<input name="extra" maxlength="160"></label>
-      </div>
       <p id="prep-option-feedback" class="muted" role="status"></p>
       <div class="actions">
         <button class="primary" type="submit">新增</button>
@@ -281,9 +277,9 @@
     }
 
     const hostFields = [
-      ['solution','1. 商品賣點','寫下實際試穿或體驗確認的一個特點，例如：寬版褲頭，坐下再起身時仍貼平。'],
+      ['solution','1. 商品賣點'],
       ['pain','2. 場景痛點'],
-      ['value','3. 解決後的好處＋額外價值']
+      ['value','3. 解決後的好處']
     ];
     const liveChecks = [
       ['framework','按備播的三段框架介紹商品'],
@@ -320,17 +316,18 @@
       field.name = name;
       field.maxLength = 1000;
       field.value = value || '';
-      field.placeholder = hint;
+      if (hint) field.placeholder = hint;
       label.append(title,field);
       parent.append(label);
     }
 
     function groupsFor(item) {
-      return item.groups?.length ? item.groups : [{pain:item.pain,solution:item.solution,value:item.value}];
+      if (Array.isArray(item.groups)) return item.groups;
+      return item.pain || item.solution || item.value ? [{pain:item.pain,solution:item.solution,value:item.value}] : [];
     }
 
     function completeGroups(groups) {
-      return groups.slice(0,3).filter(group => hostFields.every(([name]) => group[name]?.trim())).length;
+      return groups.filter(group => hostFields.every(([name]) => group[name]?.trim())).length;
     }
 
     const prepCodes = window.MuroPrepCatalog || {classifications:{},goods:{},aliases:{},photos:{}};
@@ -506,14 +503,20 @@
         : '貨號：' + sku;
     }
 
-    const productProgress = [0,33,66,100];
+    function productProgress(groups) {
+      return groups.length ? Math.floor(completeGroups(groups) / groups.length * 100) : 0;
+    }
+
+    function groupStatus(count,total) {
+      return count + '/' + total + (total && count === total ? ' · 已完成' : '');
+    }
 
     function preparedProducts(records,person) {
       const products = new Map();
       for (const item of records) {
         const sku = prepSku(item.product);
         if (item.person !== person || products.has(sku)) continue;
-        if (groupsFor(item).some(group => hostFields.some(([name]) => group[name]?.trim()))) {
+        if (groupsFor(item).length) {
           products.set(sku,{...item,product:sku});
         }
       }
@@ -522,11 +525,10 @@
 
     function averageProductProgress(products) {
       if (!products.length) return 0;
-      const total = products.reduce((sum,item) => sum + productProgress[completeGroups(groupsFor(item))],0);
+      const total = products.reduce((sum,item) => sum + productProgress(groupsFor(item)),0);
       return Math.round(total / products.length * 10) / 10;
     }
 
-    const lifeScenes = ['辦公','門市工作','散步','做家務','買菜','辦公','睡覺','通勤','洗衣','聚餐','出門穿搭','在家休息'];
     const sceneColors = [
       ['#f9e3ec','#d8aabd','#8a365e'],['#ffe8da','#dfb194','#884726'],
       ['#e4f3e7','#a8cbb1','#346647'],['#e8ecfb','#b3bde5','#4a5b9b'],
@@ -535,29 +537,20 @@
       ['#e2effb','#a9c6df','#375f89'],['#f1efdc','#c7c599','#60602f'],
       ['#f6e7df','#cfb3a4','#815647']
     ];
-    const defaultScenes = [
-      ["久坐後反覆整理衣著", "上班久坐、起身開會", "褲頭翻捲或往下滑，每次起身都要拉回來。", ["起身時少一次拉整褲頭", "開會或工作轉場更俐落"], ["坐下再站起時衣著比較穩定", "更專心在眼前的工作"]],
-      ["久站與走動時衣著移位", "門市輪班、久站走動", "走動時褲管往上跑，要找空檔拉整。", ["少停下來整理褲管", "接待客人時不用分心顧衣著"], ["走動時衣著比較服貼", "下班接著辦事也不用頻繁調整"]],
-      ["日常活動時間不足", "下班散步、做簡單伸展", "衣物卡住動作，出門前得先換一套。", ["散步前少一次換裝", "把省下的時間留給走路"], ["伸展時衣物比較不牽扯", "比較容易把活動排進日常"]],
-      ["家務時彎腰衣著跑位", "收拾家裡、蹲下拿東西", "彎腰或蹲下時後腰跑位，站起來要重新整理。", ["彎腰站起時少拉整一次", "接著做下一件家務更順手"], ["做家務時衣物比較跟得上動作", "早點收完，把剩下的時間留給自己"]],
-      ["照顧家人時來回奔波", "陪長輩看診、順路買菜", "一趟要跑好幾個地方，衣物移位時很難停下整理。", ["移動時少分心整理衣物", "能把注意力留給家人和行程"], ["換場景時少一次整理穿搭", "回家後多留一點休息時間"]],
-      ["長時間工作後想少一層負擔", "連續開會或值班到下班", "一整天穿著，肩帶壓著或往下滑，得反覆調整。", ["肩帶少滑動、少拉整", "做事時能少分心一次"], ["肩部少一個衣物受力點", "回家或外出前少一次換裝"]],
-      ["睡前環境干擾", "夜間休息、室外燈或晨光照進房間", "躺下後還得起身處理房間裡的光線。", ["躺著就能減少光線干擾", "少一次起身，讓睡前流程更省事"], ["旅行時能自己調整眼前亮度", "在陌生環境也容易維持原本的睡前習慣"]],
-      ["悶熱出汗時穿著黏身", "夏天通勤、室內外切換", "走一段路就流汗，衣料黏住皮膚。", ["衣料和皮膚少一些黏貼感", "到了公司或聚會可直接接續行程"], ["流汗後穿著比較不悶", "外出時少分心整理衣物"]],
-      ["衣物換洗後來不及備用", "下班洗衣、隔天又要穿", "常穿的內搭還沒乾，早上得臨時另找一件。", ["依洗標清洗後更容易安排輪替", "早上少一件臨時找衣服的事"], ["能安排好下一次穿著", "把備衣時間留給早餐或休息"]],
-      ["吃飯時腰口勒住", "午餐或家庭聚餐後坐著聊天", "吃完飯坐下時，腰口緊得需要一直挪位置。", ["飯後坐下時腰口少一點束縛感", "聚餐時能多專心聊天"], ["坐姿變換時衣物有活動空間", "用餐後可以接著原本的行程"]],
-      ["出門前沒有時間反覆搭配", "上班後接聚餐或家庭行程", "同一天要跑不同場合，出門前反覆換內搭。", ["少試穿一次就能搭好外衣", "省下時間吃早餐或準時出門"], ["同一套內搭能銜接兩個場合", "外出少帶一套備用衣物"]],
-      ["休息時室內冷暖落差", "冷氣房午休、追劇或睡前", "冷氣開著時腿腳冷，關掉又覺得悶，得反覆調冷氣。", ["需要時可以只替腿腳多蓋一層", "少起身調整冷氣，多留一點休息時間"], ["加減覆蓋比較方便", "和家人一起休息時，各自調到舒服的程度"]]
-    ].map(([topic,scene,pain,...benefits],index) => ({
-      id:'base-' + (index + 1),topic,scene,pain,benefits,category:lifeScenes[index]
-    }));
-
     function prepScenes(data = read()) {
-      const saved = data.prepScenes || [];
-      return [
-        ...defaultScenes.map(base => ({...base,...saved.find(item => item.id === base.id)})),
-        ...saved.filter(item => !defaultScenes.some(base => base.id === item.id))
-      ].filter(item => !(data.prepRemovedScenes || []).includes(item.id));
+      return (data.prepScenes || []).filter(item => !(data.prepRemovedScenes || []).includes(item.id));
+    }
+
+    function colorSceneTag(tag,index) {
+      if (index < 0) {
+        tag.classList.add('prep-neutral-tag');
+        return;
+      }
+      const hue = (index * 137.508) % 360;
+      const [bg,border,text] = sceneColors[index] || ['hsl(' + hue + ' 57% 92%)','hsl(' + hue + ' 35% 72%)','hsl(' + hue + ' 40% 31%)'];
+      tag.style.setProperty('--scene-bg',bg);
+      tag.style.setProperty('--scene-border',border);
+      tag.style.setProperty('--scene-text',text);
     }
 
     function sceneLabel(item) {
@@ -592,10 +585,7 @@
       const label = editingPain ? '痛點' : '生活場景';
       $('#prep-options-title').textContent = '編輯' + label + (editingPain ? '｜' + category : '');
       $('#prep-option-label').textContent = label;
-      $('#prep-option-values').hidden = !editingPain;
       optionForm.elements.label.maxLength = editingPain ? 200 : 60;
-      optionForm.elements.benefit.required = editingPain;
-      optionForm.elements.extra.required = editingPain;
       const choices = editingPain
         ? prepScenes().filter(item => lifeScene(item) === category).map(item => [item.id,item.pain])
         : sceneNames().map(name => [name,name]);
@@ -608,8 +598,6 @@
       const entry = optionForm.elements.entry.value;
       const item = editor.kind === 'pain' ? prepScenes().find(record => record.id === entry) : null;
       optionForm.elements.label.value = item?.pain || entry;
-      optionForm.elements.benefit.value = item?.benefits?.[0]?.[0] || '';
-      optionForm.elements.extra.value = item?.benefits?.[0]?.[1] || '';
       $('button[type=submit]',optionForm).textContent = entry ? '儲存修改' : '新增';
       removeOption.hidden = !entry;
       optionFeedback.textContent = '';
@@ -619,11 +607,9 @@
       const {kind,category} = editor;
       const entry = optionForm.elements.entry.value;
       const label = optionForm.elements.label.value.trim();
-      const benefit = optionForm.elements.benefit.value.trim();
-      const extra = optionForm.elements.extra.value.trim();
       const editingPain = kind === 'pain';
-      if (!remove && (!sceneComparison(label) || (editingPain && (!sceneComparison(benefit) || !sceneComparison(extra))))) {
-        optionFeedback.textContent = editingPain ? '請填寫痛點、直接好處與額外價值。' : '請填寫生活場景。';
+      if (!remove && !sceneComparison(label)) {
+        optionFeedback.textContent = editingPain ? '請填寫痛點。' : '請填寫生活場景。';
         return;
       }
       if (remove && !entry) return;
@@ -641,7 +627,7 @@
               return false;
             }
             const updated = {...existing,id:entry || crypto.randomUUID(),scene:existing?.scene || category,
-              category,pain:label,benefits:[[benefit,extra],...(existing?.benefits || []).slice(1)]};
+              category,pain:label};
             data.prepScenes = [...(data.prepScenes || []).filter(item => item.id !== entry),updated];
           }
         } else {
@@ -707,19 +693,6 @@
       painValue.type = 'hidden';
       painValue.name = 'pain';
       fieldset.append(painHint,painValue);
-      const valueHeading = document.createElement('h3');
-      valueHeading.className = 'prep-scene-heading';
-      valueHeading.textContent = hostFields[2][1];
-      const valueTags = document.createElement('div');
-      valueTags.className = 'scene-tags';
-      valueTags.setAttribute('role','group');
-      valueTags.setAttribute('aria-label','解決後的好處＋額外價值');
-      const valueHint = document.createElement('p');
-      valueHint.className = 'muted prep-option-hint';
-      const valueInput = document.createElement('input');
-      valueInput.type = 'hidden';
-      valueInput.name = 'value';
-      fieldset.append(valueHeading,valueTags,valueHint,valueInput);
       let entries;
       let names;
       const selectedScenes = new Set(group?.scenes || []);
@@ -730,54 +703,33 @@
       const savedScene = '舊紀錄';
       const lastScene = () => [...selectedScenes].reverse().find(name => names.includes(name));
 
-      function chooseValue(value) {
-        valueInput.value = value;
-        for (const tag of valueTags.children) tag.setAttribute('aria-pressed',String(tag.dataset.value === value));
-      }
-
-      function setPain(pain,preferred = '') {
+      function setPain(pain) {
         painValue.value = pain;
         for (const tag of painTags.children) tag.setAttribute('aria-pressed',String(tag.dataset.pain === pain));
-        const item = entries.find(entry => sceneLabel(entry) === pain);
-        const pairs = (item?.benefits || []).map(pair => [valueLabel(pair),valueLabel(pair)]);
-        if (preferred && !pairs.some(([value]) => value === preferred)) pairs.push([preferred,'舊紀錄：' + preferred]);
-        valueTags.replaceChildren();
-        if (pain) {
-          pairs.forEach(([value,label]) => {
-            const tag = button(valueTags,label,() => chooseValue(value));
-            tag.className = 'scene-tag prep-neutral-tag';
-            tag.dataset.value = value;
-          });
-        }
-        valueHint.hidden = valueTags.childElementCount > 0;
-        valueHint.textContent = pain ? '此痛點尚未有好處與額外價值，可用「編輯痛點」新增。' : '請先選痛點。';
-        chooseValue(pain ? preferred : '');
       }
 
-      function renderPains(preferred = '',preferredValue = '') {
+      function renderPains(preferred = '') {
         for (const tag of sceneTags.children) tag.setAttribute('aria-pressed',String(selectedScenes.has(tag.dataset.scene)));
         const choices = entries.filter(entry => selectedScenes.has(lifeScene(entry)))
-          .map(entry => [sceneLabel(entry),selectedScenes.size > 1 ? lifeScene(entry) + '｜' + entry.pain : entry.pain]);
+          .map(entry => [sceneLabel(entry),selectedScenes.size > 1 ? lifeScene(entry) + '｜' + entry.pain : entry.pain,lifeScene(entry)]);
         if (selectedScenes.has(savedScene) && group?.pain && !entries.some(entry => sceneLabel(entry) === group.pain)) {
           choices.push([group.pain,group.pain]);
         }
         sceneValue.value = JSON.stringify([...selectedScenes].filter(name => names.includes(name)));
         painTags.replaceChildren();
-        choices.forEach(([value,label]) => {
-          const tag = button(painTags,label,() => {
-            if (painValue.value !== value) setPain(value,value === group?.pain ? group.value : '');
-          });
-          tag.className = 'scene-tag prep-neutral-tag';
+        choices.forEach(([value,label,scene]) => {
+          const tag = button(painTags,label,() => setPain(value));
+          tag.className = 'scene-tag';
           tag.dataset.pain = value;
+          colorSceneTag(tag,names.indexOf(scene));
         });
         painEdit.disabled = !lastScene();
         painHint.hidden = !!choices.length;
-        painHint.textContent = selectedScenes.size ? '所選場景尚無痛點，可用「編輯痛點」新增。' : '請先選生活場景，可選多個。';
-        const keepPain = choices.some(([value]) => value === preferred);
-        setPain(keepPain ? preferred : '',keepPain ? preferredValue : '');
+        painHint.textContent = selectedScenes.size ? '所選場景尚無痛點，可用「編輯痛點」新增。' : names.length ? '請先選生活場景，可選多個。' : '用「編輯生活場景」新增場景。';
+        setPain(choices.some(([value]) => value === preferred) ? preferred : '');
       }
 
-      function renderScenes(preferred,preferredValue) {
+      function renderScenes(preferred) {
         const data = read();
         entries = prepScenes(data);
         names = sceneNames(data,entries);
@@ -794,25 +746,21 @@
           const tag = button(sceneTags,name,() => {
             if (selectedScenes.has(name)) selectedScenes.delete(name);
             else selectedScenes.add(name);
-            renderPains(painValue.value,valueInput.value);
+            renderPains(painValue.value);
           });
           tag.className = 'scene-tag';
           tag.dataset.scene = name;
-          const hue = (index * 137.508) % 360;
-          const [bg,border,text] = sceneColors[index] || ['hsl(' + hue + ' 57% 92%)','hsl(' + hue + ' 35% 72%)','hsl(' + hue + ' 40% 31%)'];
-          tag.style.setProperty('--scene-bg',bg);
-          tag.style.setProperty('--scene-border',border);
-          tag.style.setProperty('--scene-text',text);
+          colorSceneTag(tag,index);
         });
-        renderPains(preferred,preferredValue);
+        renderPains(preferred);
       }
 
       fieldset.addEventListener('prep-scenes-changed',event => {
         const {oldScene,newScene} = event.detail;
         if (selectedScenes.delete(oldScene) && newScene) selectedScenes.add(newScene);
-        renderScenes(painValue.value,valueInput.value);
+        renderScenes(painValue.value);
       });
-      renderScenes(group?.pain,group?.value);
+      renderScenes(group?.pain);
     }
 
 
@@ -828,7 +776,7 @@
       if (!host) return;
       const entries = prepScenes(data);
       const before = previous ? groupsFor(previous) : [];
-      record.groups.slice(0,3).forEach((group,index) => {
+      record.groups.forEach((group,index) => {
         if (!completeGroups([group])) return;
         if (previous?.tried === record.tried && hostFields.every(([key]) => before[index]?.[key] === group[key])) return;
         const item = entries.find(entry => sceneLabel(entry) === group.pain);
@@ -836,8 +784,8 @@
         (data.prepSyncQueue ||= []).push({
           id:crypto.randomUUID(),person:record.person,host,sku:record.product,
           group:index + 1,date:record.prepDate,solution:group.solution,topic:item?.topic || '',
-          scene:item ? lifeScene(item) : group.pain,pain:item?.pain || '',benefit:pair?.[0] || group.value,
-          extra:pair?.[1] || '',tried:record.tried
+          scene:item ? lifeScene(item) : group.pain,pain:item?.pain || '',benefit:pair?.[0] || '',
+          extra:pair?.[1] || group.value,tried:record.tried
         });
       });
     }
@@ -911,7 +859,7 @@
     function taskCard(parent, item, managerView) {
       const groups = groupsFor(item);
       const count = completeGroups(groups);
-      const status = managerView ? productProgress[count] + '%' : count === 3 ? '3/3 · 已完成' : count + '/3';
+      const status = managerView ? productProgress(groups) + '%' : groupStatus(count,groups.length);
       const article = card(parent,item.product,status);
       const thumbnail = prepThumbnail(item.product);
       thumbnail.classList.add('prep-current-image');
@@ -940,19 +888,32 @@
       tabs.setAttribute('aria-label','備播組別');
       form.append(tabs);
       const sections = [];
-      for (let index = 0; index < 3; index++) {
+      const groupTabs = [];
+      const progress = $('.pill',article);
+      function addGroup(group = {}) {
+        const index = sections.length;
         const fieldset = document.createElement('fieldset');
         fieldset.className = 'topic-group';
         const legend = document.createElement('legend');
         legend.textContent = '第 ' + (index + 1) + ' 組';
         fieldset.append(legend);
-        addField(fieldset,hostFields[0],groups[index]?.solution);
-        addSceneChoices(fieldset,groups[index]);
+        addField(fieldset,hostFields[0],group.solution);
+        addSceneChoices(fieldset,group);
+        addField(fieldset,hostFields[2],group.value);
         sections.push(fieldset);
-        button(tabs,legend.textContent,() => showGroup(index));
-        form.append(fieldset);
+        const tab = button(tabs,legend.textContent,() => showGroup(index));
+        groupTabs.push(tab);
+        return fieldset;
       }
-      const progress = $('.pill',article);
+      groups.forEach(group => form.append(addGroup(group)));
+      const addGroupButton = button(tabs,'＋ 新增一組',() => {
+        const fieldset = addGroup();
+        tabs.append(addGroupButton);
+        form.insertBefore(fieldset,saveButton);
+        showGroup(sections.length - 1);
+        progress.textContent = groupStatus(completeGroups(groupValues()),sections.length);
+        $('[name=solution]',fieldset).focus();
+      });
       function groupValues() {
         return sections.map(group => ({
           ...Object.fromEntries(hostFields.map(([name]) => [name,group.querySelector('[name="'+name+'"]').value.trim()])),
@@ -962,25 +923,25 @@
       function showGroup(index) {
         sections.forEach((group,i) => {
           group.hidden = i !== index;
-          const tab = tabs.children[i];
+          const tab = groupTabs[i];
           tab.setAttribute('aria-pressed',String(i === index));
           tab.classList.toggle('primary',i === index);
         });
       }
-      const nextGroup = groups.slice(0,3).findIndex(group => completeGroups([group]) === 0);
-      showGroup(nextGroup >= 0 ? nextGroup : Math.min(count,2));
-      button(form,'儲存備播內容',() => {
+      const nextGroup = groups.findIndex(group => completeGroups([group]) === 0);
+      if (groups.length) showGroup(nextGroup >= 0 ? nextGroup : groups.length - 1);
+      const saveButton = button(form,'儲存備播內容',() => {
         const values = groupValues();
         const finished = completeGroups(values);
         if (change(data => {
           const id = item.id || JSON.stringify([item.product,item.person]);
           const previous = data.assignments[id];
-          const record = {...previous,id,person:item.person,product:item.product,prepDate:today(log.elements.shift.value),groups:[...values,...groups.slice(3)],tried:check.checked};
+          const record = {...previous,id,person:item.person,product:item.product,prepDate:today(log.elements.shift.value),groups:values,tried:check.checked};
           data.assignments[id] = record;
           queuePrepSync(data,record,previous);
-        },finished === 3 ? '已儲存，備播完成 3/3。' : '已儲存，備播完成 ' + finished + '/3。')) {
-          progress.textContent = finished === 3 ? '3/3 · 已完成' : finished + '/3';
-          if (finished < 3) showGroup(values.findIndex(group => completeGroups([group]) === 0));
+        },'已儲存，備播完成 ' + finished + '/' + values.length + ' 組。')) {
+          progress.textContent = groupStatus(finished,values.length);
+          if (finished < values.length) showGroup(values.findIndex(group => completeGroups([group]) === 0));
           renderTodayWork();
           refreshPrepSync();
           syncPrepRows(item.person);
@@ -1100,7 +1061,7 @@
       const entries = Object.values(data.logs).filter(item => item.person === person && item.date === date && item.role === workRole);
       if (workRole === 'host') {
         const products = preparedProducts(Object.values(data.assignments).filter(item => item.prepDate === date),person);
-        const outstanding = products.filter(item => completeGroups(groupsFor(item)) < 3).length;
+        const outstanding = products.filter(item => productProgress(groupsFor(item)) < 100).length;
         const liveDone = entries.length > 0 && entries.every(item => allChecked(liveChecks,item.live));
         const reviewed = entries.length > 0 && entries.every(item => allChecked(reviewChecks,item.review));
         return {
