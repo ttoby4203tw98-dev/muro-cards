@@ -67,16 +67,25 @@
   <header><div class="inner">
     <a id="back" href="team.html" hidden>‹ 返回暮若團隊</a>
     <h1>工作日誌</h1>
-    <p>試用版 · 貨號、暗號和日誌保存在這個瀏覽器</p>
+    <p>團隊共用 · 商品備播與工作日誌</p>
   </div></header>
   <main>
     <nav aria-label="工作日誌功能">
       <button type="button" id="host-tab" data-page="host" aria-pressed="true">主播</button>
       <button type="button" id="control-tab" data-page="control" aria-pressed="false">中控</button>
       <button type="button" id="assistant-tab" data-page="assistant" aria-pressed="false">營運助理</button>
-      <button type="button" id="manager-tab" data-page="manager" aria-pressed="false">管理總覽</button>
+      <button type="button" id="manager-tab" data-page="manager" aria-pressed="false">團隊總覽</button>
     </nav>
     <p id="message" class="status" role="status" aria-live="polite"></p>
+    <section id="team-panel" hidden>
+      <div class="actions"><span id="team-state" role="status"></span><button type="button" id="team-retry">立即同步</button></div>
+      <form id="team-login" hidden>
+        <label>工作日誌共用碼<input name="password" type="password" autocomplete="off" maxlength="128" required></label>
+        <small>連線後，本機已儲存的備播與日誌將同步到 Google，團隊成員可互相查看。</small>
+        <button type="submit" class="primary">連線並同步</button>
+      </form>
+      <div id="team-conflicts"></div>
+    </section>
     <div id="staff">
       <section id="person-bar" aria-label="填寫人員">
         <label id="choose-person">填寫人員<select id="person"></select></label>
@@ -93,15 +102,7 @@
         <div id="product-lookup-result" aria-live="polite"></div>
       </section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">每組請先填寫賣點（設計點）並選出它要解決的問題，再填寫同一個生活場景下的痛點與好處。</p><div id="my-tasks"></div><details id="prep-sheet-settings" hidden>
-          <summary>Google 試算表同步</summary>
-          <form id="prep-sheet-form" hidden>
-            <label>主播同步碼<input type="password" name="access" autocomplete="off" maxlength="64"></label>
-            <button type="submit">儲存同步碼並同步</button>
-          </form>
-          <p id="prep-sheet-state" class="muted" role="status"></p>
-          <button type="button" id="prep-sheet-retry" hidden>重試同步</button>
-        </details></section>
+      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">每組請先填寫賣點（設計點）並選出它要解決的問題，再填寫同一個生活場景下的痛點與好處。</p><div id="my-tasks"></div><div id="team-peers"></div></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section>
         <h2 id="log-title"></h2>
@@ -160,7 +161,7 @@
           </form>
         </details>
       </section>
-      <section><h2>今日工作進度</h2><p class="muted">僅顯示這個瀏覽器的紀錄。跨裝置狀態尚未同步。</p><div id="today-work-overview"></div></section>
+      <section><h2>今日工作進度</h2><p class="muted">備播與日誌依同步紀錄統計，打卡、偏好與 KPI 設定仍保存在本機。</p><div id="today-work-overview"></div></section>
       <section>
         <div class="fields">
           <label>查看人員<select id="filter-person"></select></label>
@@ -229,11 +230,186 @@
       return JSON.parse(localStorage.getItem(key) || '{"assignments":{},"logs":{},"preferences":{}}');
     }
 
+    let team, editingSnapshot;
+    // Team records only. Device settings, KPI data and login details never enter the queue.
+    function teamSync(endpoint) {
+      const authKey = key + '-session';
+      const status = $('#team-state'), login = $('#team-login'), conflicts = $('#team-conflicts');
+      let running = false, again = false, timer;
+      const tables = ['assignments','logs'];
+      const encode = JSON.stringify;
+      let prepDirty = false, logDirty = false;
+      $('#my-tasks').addEventListener('input',() => prepDirty = true);
+      $('#my-tasks').addEventListener('click',e => { if (e.target.closest('button')) prepDirty = true; });
+      log.addEventListener('input',() => logDirty = true);
+      function setup(data) {
+        if (!data.teamSync) {
+          data.teamSync = {cursor:0,versions:{},pending:{},conflicts:{}};
+          for (const table of tables) for (const id of Object.keys(data[table])) {
+            data.teamSync.pending[encode([table,id])] = crypto.randomUUID();
+          }
+        }
+        return data.teamSync;
+      }
+      function track(data,old) {
+        const state = setup(data);
+        for (const table of tables) {
+          for (const id of new Set([...Object.keys(data[table]),...Object.keys(old[table])])) {
+            if (encode(old[table][id]) === encode(data[table][id])) continue;
+            const k = encode([table,id]);
+            state.pending[k] = crypto.randomUUID();
+          }
+        }
+      }
+      function schedule() {
+        if (localStorage.getItem(authKey)) status.textContent = '等待 Google 同步…';
+        clearTimeout(timer);
+        timer = setTimeout(() => sync(),400);
+      }
+      function apply(data,k,value) {
+        const [table,id] = JSON.parse(k);
+        if (!tables.includes(table) || typeof id !== 'string' || !id.startsWith('[')) throw Error();
+        if (value === null) delete data[table][id];
+        else data[table][id] = value;
+      }
+      function showConflicts(data) {
+        conflicts.replaceChildren();
+        for (const [k,remote] of Object.entries(data.teamSync.conflicts)) {
+          const [table,id] = JSON.parse(k);
+          const box = document.createElement('details');
+          const title = document.createElement('summary');
+          const item = remote.value || data[table][id];
+          title.textContent = '版本不同，請確認｜' + personName(item.person) + ' · ' + (item.product || item.date);
+          box.append(title);
+          conflicts.append(box);
+          for (const local of [false,true]) {
+            const value = local ? data[table][id] : remote.value;
+            line(box,local ? '這台裝置' : 'Google 共用版');
+            if (!value) line(box,'已移除');
+            else if (table === 'logs') logCard(box,value,true);
+            else taskCard(box,value,true);
+            button(box,local ? '以本機版本更新團隊' : '採用 Google 版本',() => {
+              if (!confirm('確認採用這個版本？另一份將備份在此裝置。')) return;
+              const next = read(), state = setup(next);
+              if (state.conflicts[k]?.rev !== remote.rev || encode(next[table][id]) !== encode(data[table][id])) return sync();
+              (next.teamBackups ||= []).push({k,at:Date.now(),value:local ? remote.value : next[table][id]});
+              state.versions[k] = remote.rev;
+              delete state.conflicts[k];
+              if (!local) { apply(next,k,remote.value); delete state.pending[k]; }
+              localStorage.setItem(key,encode(next));
+              showConflicts(next);
+              refresh(next);
+              schedule();
+            });
+          }
+        }
+      }
+      function refresh(data) {
+        if (role === 'host' && !prepDirty && !optionDialog.open && $('#manager').hidden && $('#product-choice').value) {
+          const sku = $('#product-choice').value, person = $('#person').value;
+          const item = findPrepAssignment(Object.values(data.assignments),person,sku);
+          if (item && person) list($('#my-tasks'),[{...item,person,product:sku}],'',taskCard);
+        }
+        if (!logDirty && role === 'host' && $('#person').value && log.elements.date.value) {
+          renderLogForm(editingLog && data.logs[editingLog],{date:log.elements.date.value,shift:log.elements.shift.value});
+        }
+        showPeers(data);
+        if (!$('#manager').hidden) renderManager();
+        list($('#my-logs'),newest(data.logs).filter(item => item.person === $('#person').value && item.role === role),'目前沒有紀錄。',logCard);
+        renderTodayWork(data);
+      }
+      async function sync(password) {
+        if (running) { again = true; return; }
+        const token = localStorage.getItem(authKey);
+        login.hidden = !!token;
+        if (!token && !password) {
+          status.textContent = '目前僅存本機。首次連線會合併此瀏覽器已儲存的備播與日誌。';
+          return;
+        }
+        running = true;
+        try {
+          status.textContent = '正在與 Google 同步…';
+          const before = read(), base = setup(before);
+          if (!before.teamSyncStarted) {
+            before.teamSyncStarted = true;
+            localStorage.setItem(key,encode(before));
+          }
+          const writes = Object.entries(base.pending).filter(([k]) => !base.conflicts[k]).slice(0,20).map(([k,uid]) => {
+            const [table,id] = JSON.parse(k);
+            return {k,uid,rev:base.versions[k] || 0,value:before[table][id] ?? null};
+          });
+          const response = await fetch(endpoint,{method:'POST',credentials:'omit',
+            headers:{'Content-Type':'text/plain;charset=utf-8'},
+            body:encode({token,password,cursor:base.cursor,writes}),signal:AbortSignal.timeout(45000)});
+          const result = await response.json();
+          if (result.error === 'auth') {
+            localStorage.removeItem(authKey);
+            login.hidden = false;
+            status.textContent = password ? '驗證失敗，請確認密碼。' : '請重新連線，紀錄已保留。';
+            return;
+          }
+          if (result.error === 'size' || result.error === 'format') {
+            status.textContent = result.error === 'size' ? '有一筆紀錄過長，尚未同步。請精簡後重試。' : '有紀錄格式不符，尚未同步。請保留本機資料。';
+            return;
+          }
+          if (!response.ok || !result.ok) throw Error();
+          if (result.token) localStorage.setItem(authKey,result.token);
+          login.hidden = true;
+          login.reset();
+          const data = read(), state = setup(data);
+          if (state.cursor !== base.cursor) { again = true; return; }
+          let changed = false;
+          for (const row of result.rows) {
+            const {k,uid,rev,value} = row;
+            const [table,id] = JSON.parse(k);
+            if (rev <= (state.versions[k] || 0)) continue;
+            const sent = writes.find(w => w.k === k);
+            const own = sent && (sent.uid === uid || encode(sent.value) === encode(value));
+            if (state.pending[k] && !own && encode(data[table][id] ?? null) !== encode(value)) {
+              state.conflicts[k] = row;
+              continue;
+            }
+            delete state.conflicts[k];
+            state.versions[k] = rev;
+            if (own && state.pending[k] && state.pending[k] !== sent.uid) continue;
+            delete state.pending[k];
+            if (encode(data[table][id] ?? null) !== encode(value)) {
+              apply(data,k,value);
+              changed = true;
+            }
+          }
+          state.cursor = result.cursor;
+          localStorage.setItem(key,encode(data));
+          showConflicts(data);
+          if (changed) refresh(data);
+          if (Object.keys(state.pending).some(k => !state.conflicts[k])) again = true;
+          status.textContent = Object.keys(state.conflicts).length ? '有不同版本待確認，其他紀錄已同步。' :
+            again ? '同步中…' : '已同步 Google · ' + Object.keys(data.assignments).length + ' 筆備播、' +
+            Object.keys(data.logs).length + ' 筆日誌 · ' + new Date().toLocaleTimeString('zh-TW');
+        } catch {
+          status.textContent = 'Google 未同步成功，資料保留在本機。請檢查網路並重試。';
+        } finally {
+          running = false;
+          if (again) { again = false; schedule(); }
+        }
+      }
+      login.onsubmit = event => { event.preventDefault(); sync(login.elements.password.value); };
+      $('#team-retry').onclick = () => sync();
+      window.addEventListener('online',schedule);
+      document.addEventListener('visibilitychange',() => { if (!document.hidden) schedule(); });
+      setInterval(() => { if (!document.hidden && localStorage.getItem(authKey)) sync(); },90000);
+      schedule();
+      return {track,schedule,resetPrep:() => prepDirty = false,resetLog:() => logDirty = false};
+    }
+
     function change(update, message) {
       try {
         const next = read();
+        const old = team && structuredClone(next);
         if (update(next) === false) return false;
+        team?.track(next,old);
         localStorage.setItem(key, JSON.stringify(next));
+        team?.schedule();
         syncTodayCompletion(next);
         $('#message').textContent = message;
         return true;
@@ -1088,101 +1264,19 @@
     }
 
 
-    const prepSyncEndpoint = '';
-    const prepSheetSettings = $('#prep-sheet-settings');
-    const prepSheetForm = $('#prep-sheet-form');
-    const prepSheetState = $('#prep-sheet-state');
-    const prepSyncing = new Set();
-
-    function queuePrepSync(data,record,previous) {
-      if (!isTeam) return;
-      const host = peopleFor('host').find(([id]) => id === record.person)?.[1];
-      if (!host) return;
-      const entries = prepScenes(prepLibrary(data,record.product));
-      const before = previous ? groupsFor(previous) : [];
-      record.groups.forEach((group,index) => {
-        if (!completeGroups([group])) return;
-        const sceneDetails = group.sceneDetails?.filter(detail => detail.pain && detail.value) || [];
-        if (previous?.tried === record.tried && hostFields.every(([key]) => before[index]?.[key] === group[key]) &&
-            JSON.stringify(before[index]?.sceneDetails || []) === JSON.stringify(group.sceneDetails || [])) return;
-        const item = entries.find(entry => sceneLabel(entry) === group.pain);
-        const pair = item?.benefits?.find(values => valueLabel(values) === group.value);
-        (data.prepSyncQueue ||= []).push({
-          id:crypto.randomUUID(),person:record.person,host,sku:record.product,
-          group:index + 1,date:record.prepDate,solution:group.solution,topic:item?.topic || '',
-          scene:sceneDetails.length ? sceneDetails.map(detail => detail.scene).join('\n') : item ? lifeScene(item) : group.pain,
-          pain:sceneDetails.length ? sceneDetails.map(detail => entries.find(entry => sceneLabel(entry) === detail.pain)?.pain || detail.pain).join('\n') : item?.pain || '',
-          benefit:sceneDetails.length ? sceneDetails.map(detail => detail.value).join('\n') : pair?.[0] || '',
-          extra:sceneDetails.length ? '' : pair?.[1] || group.value,tried:record.tried
-        });
-      });
-    }
-
-    function refreshPrepSync(message) {
-      const person = $('#person').value;
-      prepSheetSettings.hidden = !isTeam || role !== 'host' || !person;
-      if (prepSheetSettings.hidden) return;
-      prepSheetForm.hidden = !prepSyncEndpoint;
-      $('#prep-sheet-retry').hidden = !prepSyncEndpoint;
-      const data = read();
-      const waiting = (data.prepSyncQueue || []).filter(row => row.person === person).length;
-      prepSheetState.textContent = message || (waiting ? waiting + ' 組待同步。' : '目前無待同步紀錄。');
-      if (!prepSyncEndpoint) prepSheetState.textContent = 'Google 同步尚待管理者啟用。備播內容會先儲存在此瀏覽器。' + (waiting ? ' 已有 ' + waiting + ' 組待同步。' : '');
-    }
-
-    async function syncPrepRows(person) {
-      const data = read();
-      const access = data.prepSyncAccess?.[person];
-      const pending = (data.prepSyncQueue || []).filter(row => row.person === person);
-      if (!access || !pending.length || prepSyncing.has(person)) return;
-      if (!prepSyncEndpoint.startsWith('https://script.google.com/')) {
-        refreshPrepSync('Google 同步尚未啟用，紀錄保留在此瀏覽器。');
-        return;
-      }
-      prepSyncing.add(person);
-      try {
-        for (let index = 0; index < pending.length; index += 20) {
-          const batch = pending.slice(index,index + 20);
-          const response = await fetch(prepSyncEndpoint,{
-            method:'POST',
-            headers:{'Content-Type':'text/plain;charset=UTF-8'},
-            body:JSON.stringify({access,rows:batch.map(({person,...row}) => row)}),
-            signal:AbortSignal.timeout(20000)
-          });
-          if (!response.ok) throw new Error();
-          const result = await response.json();
-          if (!result.ok || result.count !== batch.length) throw new Error();
-          const sent = new Set(batch.map(row => row.id));
-          const current = read();
-          current.prepSyncQueue = (current.prepSyncQueue || []).filter(row => !sent.has(row.id));
-          localStorage.setItem(key,JSON.stringify(current));
-        }
-        if ($('#person').value === person) refreshPrepSync('已寫入 Google 試算表。');
-      } catch {
-        if ($('#person').value === person) refreshPrepSync('暫時無法同步，紀錄已保留在此瀏覽器。請確認同步碼和網路後重試。');
-      } finally {
-        prepSyncing.delete(person);
+    function showPeers(data) {
+      const parent = $('#team-peers');
+      parent.replaceChildren();
+      const code = prepSku($('#product-choice').value);
+      if (!code || role !== 'host') return;
+      const others = Object.values(data.assignments).filter(record =>
+        prepSku(record.product) === code && record.person !== $('#person').value);
+      if (others.length) line(parent,'同款商品 · 其他主播備播');
+      for (const entry of others) {
+        line(parent,personName(entry.person) + ' · ' + (entry.prepDate || ''));
+        taskCard(parent,entry,true);
       }
     }
-
-    prepSheetForm.onsubmit = event => {
-      event.preventDefault();
-      const person = $('#person').value;
-      const access = prepSheetForm.elements.access.value.trim();
-      if (!person || !/^[a-f0-9]{32}$/i.test(access)) {
-        refreshPrepSync('請輸入管理者提供的主播同步碼。');
-        return;
-      }
-      if (change(data => {
-        (data.prepSyncAccess ||= {})[person] = access;
-      },'已儲存主播同步碼。')) {
-        prepSheetForm.reset();
-        refreshPrepSync();
-        syncPrepRows(person);
-      }
-    };
-    $('#prep-sheet-retry').onclick = () => syncPrepRows($('#person').value);
-
 
     const sellingPointLimit = 15;
     function designTitle(index,solution = '') {
@@ -1193,6 +1287,7 @@
     }
 
     function taskCard(parent, item, managerView) {
+      let savedSnapshot = !managerView && JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
       const savedGroups = groupsFor(item);
       const groups = !managerView && !savedGroups.length ? [{}] : savedGroups;
       const count = completeGroups(groups);
@@ -1335,17 +1430,24 @@
         const finished = completeGroups(values);
         if (change(data => {
           const id = item.id || JSON.stringify([item.product,item.person]);
+          const current = findPrepAssignment(Object.values(data.assignments),item.person,prepSku(item.product));
+          if (JSON.stringify(current) !== savedSnapshot) {
+            $('#message').textContent = '此商品已有新版，請先保留草稿再重新選取貨號。';
+            return false;
+          }
           const previous = data.assignments[id];
           const record = {...previous,id,person:item.person,product:item.product,prepDate:today(log.elements.shift.value),groups:values,tried:check.checked};
           data.assignments[id] = record;
-          queuePrepSync(data,record,previous);
+
         },'已儲存，備播完成 ' + finished + '/' + values.length + ' 組。')) {
+          team?.resetPrep();
+          savedSnapshot = JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
           progress.textContent = groupStatus(finished,values.length);
           if (finished < values.length) showGroup(values.findIndex(group => completeGroups([group]) === 0));
           renderTodayWork();
           refreshHostRoutine();
-          refreshPrepSync();
-          syncPrepRows(item.person);
+
+
         }
       });
       article.append(form);
@@ -1583,7 +1685,7 @@
     function renderTodayOverview(data) {
       if (!window.MuroTodayWork) return;
       const rows = dailyRows(data,MuroTodayWork.read());
-      list($('#today-work-overview'),rows,'這個瀏覽器今天尚無打卡或工作紀錄。',(parent,{name,done,duties}) => {
+      list($('#today-work-overview'),rows,'今天尚無打卡或工作紀錄。',(parent,{name,done,duties}) => {
         const article = card(parent,name,done ? '已完成今日工作' : '今日工作待完成');
         duties.forEach(item => line(article,roles[item.role] + '｜' + item.tasks.join('・'),'muted'));
       });
@@ -1688,7 +1790,7 @@
         });
         body.append(row);
       });
-      line(parent,result.latest ? '截至 ' + selectedLogDate() + ' 最近已匯入場次：' + result.latest.date + ' ' + result.latest.time : '此日期以前尚無此人場次。可從管理總覽連接試算表或匯入。','muted');
+      line(parent,result.latest ? '截至 ' + selectedLogDate() + ' 最近已匯入場次：' + result.latest.date + ' ' + result.latest.time : '此日期以前尚無此人場次。可從團隊總覽連接試算表或匯入。','muted');
     }
 
     function renderKpiTargets(refreshPeople = false) {
@@ -2128,7 +2230,7 @@
     async function syncGoogleKpis() {
       const clientId = read().kpiGoogleClient;
       if (!clientId) {
-        $('#message').textContent = '請先在管理總覽設定 Google OAuth 網頁用戶端 ID。';
+        $('#message').textContent = '請先在團隊總覽設定 Google OAuth 網頁用戶端 ID。';
         return;
       }
       if (googleKpiSyncing) return;
@@ -2182,7 +2284,7 @@
     function renderStaffLists(refreshTasks = true,requestedProduct = '') {
       const data = read();
       const person = $('#person').value;
-      refreshPrepSync();
+
       renderTodayWork(data);
       if (role === 'assistant') renderAssistantRates(data);
       else renderKpis(data);
@@ -2196,6 +2298,7 @@
       $('#control-agreements').hidden = role !== 'control';
       if (role === 'control') showAgreements($('#control-agreement-content'),false);
       if (role === 'host' && refreshTasks) {
+        team?.resetPrep();
         const productChoice = $('#product-choice');
         fillPrepProducts(productChoice,data,person,requestedProduct);
         const product = productChoice.value;
@@ -2206,6 +2309,7 @@
         const item = findPrepAssignment(records,person,product);
         list($('#my-tasks'),product && person ? [{...item,person,product}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '可直接輸入完整貨號，也可先選層級和部位＋種類。' : '商品庫暫時無法載入，請重新整理後再試。',taskCard);
       }
+      showPeers(data);
       list($('#my-logs'),newest(data.logs).filter(item => item.person === person && item.role === role),'目前沒有紀錄。',logCard);
     }
 
@@ -2246,7 +2350,9 @@
       const shift = item?.shift || slot?.shift || preference.shift || '早班1';
       const date = item?.date || slot?.date || today(shift);
       if (role === 'host' && !item) item = data.logs[JSON.stringify([person,role,date,shift,''])];
+      team?.resetLog();
       editingLog = item?.id || null;
+      editingSnapshot = JSON.stringify(item);
       $('#new-log').hidden = !editingLog || role === 'host';
       $('#log-title').textContent = '今日例行工作';
       options(log.elements.shift,Object.entries(shifts),shift);
@@ -2287,7 +2393,7 @@
         const after = checklist(fields,'直播後｜復原、複盤與回報','controlAfter',controlAfter,item?.controlAfter);
         addField(after,['improvement','複盤結果／下場調整','和主播確認下一場要改的一件事。'],item?.improvement);
         addField(after,['supervisorReport','有問題才填｜需主管處理的狀況','寫發生什麼、已怎麼處理，以及需要主管協助什麼。'],item?.supervisorReport);
-        line(after,'儲存後會標在管理總覽，急件請直接通知主管。','muted');
+        line(after,'儲存後會標在團隊總覽，急件請直接通知主管。','muted');
       } else {
         renderAssistantFields(fields,item);
       }
@@ -2351,6 +2457,10 @@
           return false;
         }
         const previous = editingLog ? data.logs[editingLog] : null;
+        if (editingLog && JSON.stringify(previous) !== editingSnapshot) {
+          $('#message').textContent = '團隊已更新此筆日誌。請先保留草稿，再從「我的紀錄」重新開啟。';
+          return false;
+        }
         if (editingLog && id !== editingLog) delete data.logs[editingLog];
         data.logs[id] = {...previous,...values,id,person,role,updated:new Date().toISOString()};
         data.preferences[person] = {role,shift:values.shift};
@@ -2460,6 +2570,10 @@
         setPeople(roster.ids('person').map(id => [id,roster.label('person',id)]));
       }
       openTodayLink();
+      if (isTeam) {
+        $('#team-panel').hidden = false;
+        team = teamSync('https://script.google.com/macros/s/AKfycbwQjvOneAmzGMLxYqpIc62z1_09Nx4lN2E7_6-8y5ADUfYN-FnO4OsKoFXQnQesRJaH8g/exec');
+      }
     } catch {
       $('#message').textContent = '此瀏覽器目前無法讀取工作日誌，請確認網站的儲存權限。';
       staff.hidden = true;
