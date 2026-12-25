@@ -73,12 +73,13 @@
     #my-tasks textarea[name=solution]{min-height:3em}
     #my-tasks .prep-tried{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;touch-action:manipulation}
     #my-tasks .prep-tried input{width:22px;height:22px;flex:none;cursor:pointer;accent-color:var(--plum)}
-    #today-work #ai-improvement{margin:12px 0 0;padding:0;border:0;box-shadow:none}
-    #today-work #ai-improvement h2{font-size:1rem}
-    #today-work .checks label{cursor:pointer;min-height:44px;align-items:center}
-    #today-work .checks label:has(input:checked){color:#286447}
-    #today-work .checks h4{margin:12px 0 3px;color:var(--plum)}
-    #today-work .checks input{width:20px;height:20px;flex:none;accent-color:var(--plum)}
+    #host-daily h3{margin:18px 0 8px;font-size:1.08rem;color:var(--plum)}
+    .daily-part{border-left:4px solid #d5b7c5;background:#faf5f7;border-radius:10px;padding:11px 14px;margin-top:10px;overflow-wrap:anywhere}
+    .daily-part[data-mode]{background:#f6f5fa;border-color:#aba6c6}
+    .daily-part[data-mode=low]{background:#fff5ec;border-color:#d68a45}
+    .daily-part[data-mode=high]{background:#edf7f1;border-color:#438362}
+    .daily-part .daily-label{font-weight:700;margin:0}
+    .daily-part textarea.prep-scene-input{margin:8px 0 0;min-height:64px}
     .kpi-table .kpi-current{font-size:1.32rem;line-height:1.25;font-weight:750;letter-spacing:-.025em}
     .kpi-table .kpi-when{display:block;font-size:.69rem;font-weight:400;letter-spacing:0;color:var(--muted);margin-top:3px}
     .kpi-table td{font-size:1rem;font-weight:600;white-space:nowrap}
@@ -202,7 +203,7 @@
         </form>
         <div id="product-lookup-result" aria-live="polite"></div>
       </section>
-      <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
+      <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div><div id="host-daily" hidden></div></section>
       <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">依序填寫賣點、場景痛點和好處，上方會即時預覽。最後按「儲存備播內容」。</p><div id="my-tasks"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section id="routine-form">
@@ -410,7 +411,7 @@
         list($('#my-logs'),newest(data.logs).filter(item => item.person === $('#person').value && item.role === role),'目前沒有紀錄。',logCard);
         syncTodayCompletion(data);
         renderTodayWork(data);
-        if (role === 'host') renderImprovement(data,true);
+        if (role === 'host') renderKpis(data);
       }
       async function sync() {
         if (running) { again = true; return; }
@@ -1840,6 +1841,7 @@
       }
       showGroup(sections[draft?.active] ? draft.active : 0);
       preview();
+      let storedProduct = draft ? baseline : JSON.stringify(groupValues());
       let last = JSON.stringify(captureDraft().groups);
       function edited() {
         const data = captureDraft();
@@ -1891,14 +1893,21 @@
               !confirm('這個貨號已經有新版。確定要用目前的草稿取代新版嗎？取消會保留草稿。')) return false;
           const id = current?.id || item.id || JSON.stringify([item.product,item.person]);
           const previous = data.assignments[id];
-          const record = {...previous,id,person:item.person,product:item.product,prepDate:today(),groups:values,tried:current?.tried ?? check.checked};
+          const date = today();
+          const changed = values.some(g => g.solution || g.pain || g.value) &&
+            JSON.stringify(values) !== storedProduct;
+          if (changed) {
+            const old = data.logs[hostDayId(item.person,date)]?.hostWork?.products || [];
+            writeHostDay(data,item.person,date,{products:[...new Set([...old,item.product])]});
+          }
+          const record = {...previous,id,person:item.person,product:item.product,prepDate:changed ? date : previous?.prepDate,groups:values,tried:current?.tried ?? check.checked};
           check.checked = record.tried;
           data.assignments[id] = record;
 
         },'已儲存，備播完成 ' + finished + '/' + values.length + ' 組。')) {
           team?.resetPrep();
           dirty = false;
-          baseline = JSON.stringify(values);
+          baseline = storedProduct = JSON.stringify(values);
           last = JSON.stringify(captureDraft().groups);
           discard.hidden = restore.hidden = true;
           localStorage.removeItem(draftId);
@@ -1907,8 +1916,7 @@
           progress.textContent = groupStatus(finished,values.length);
           if (finished < values.length) showGroup(values.findIndex(group => completeGroups([group]) === 0));
           renderTodayWork();
-
-
+          list($('#my-logs'),newest(read().logs).filter(entry => entry.person === item.person && entry.role === 'host'),'目前沒有紀錄。',logCard);
         }
       });
       saveButton.dataset.prepSave = '';
@@ -1955,7 +1963,15 @@
         actions.className = 'actions';
         button(actions,'儲存約定',() => {
           const values = Object.fromEntries(agreementFields.map(([name]) => [name,editor.querySelector('[name="'+name+'"]').value.trim()]));
-          if (change(data => { data.agreements = values; },'約定已儲存，主播和中控可隨時複習。')) showAgreements(parent,true);
+          if (change(data => {
+            if (values.nextInteraction && values.nextInteraction !== data.agreements?.nextInteraction && !data.logs[hostDayId($('#person').value,today())]?.hostWork?.interaction?.trim()) {
+              writeHostDay(data,$('#person').value,today(),{interaction:values.nextInteraction});
+            }
+            data.agreements = values;
+          },'約定已儲存，主播和中控可隨時複習。')) {
+            showAgreements(parent,true);
+            renderTodayWork();
+          }
         });
         button(actions,'取消',() => showAgreements(parent,true));
         parent.append(editor,actions);
@@ -1983,7 +1999,20 @@
       }
       if (item.improvement) line(article,item.improvement);
       if (item.role === 'host') {
-        if (item.hostTasks?.plan?.tasks) {
+        if (item.hostWork) {
+          const work = item.hostWork;
+          line(article,'直播前準備','daily-label');
+          for (const [id,title] of hostPreparation) {
+            const text = id === 'product' ? work.products?.join('、') : work[id];
+            line(article,title + '｜' + (text?.trim() || '待完成'));
+          }
+          line(article,'直播後覆盤','daily-label');
+          for (const [id,title] of hostReview) {
+            const basis = work[id+'Basis'];
+            line(article,title + '｜' + (work[id]?.trim() || '待覆盤'));
+            if (work[id]?.trim() && basis) line(article,basis.stamp + ' · ' + basis.evidence,'muted');
+          }
+        } else if (item.hostTasks?.plan?.tasks) {
           const {plan,checked} = item.hostTasks;
           line(article,plan.title);
           plan.tasks.forEach((text,index) => line(article,(checked.includes(index) ? '✓ ' : '○ ') + text));
@@ -2050,22 +2079,174 @@
       return JSON.stringify([person,'host',date,'daily','']);
     }
 
-    function hostTasks(data,person,date) {
-      return data.logs[hostDayId(person,date)]?.hostTasks ||
-        data.aiImprovementRecords?.[JSON.stringify([person,date,'daily','host'])];
+    const hostPreparation = [
+      ['interaction','互動環節','例：試穿前請觀眾留言最常遇到的穿著問題，挑一題現場示範。'],
+      ['product','商品內容'],
+      ['pace','直播節奏','例：開場 3 分鐘投票，接著試穿 5 分鐘，回答尺寸問題後再換款。']
+    ];
+    const hostReview = [
+      ['orders','下單轉化率','%',
+        '回看商品點擊後到下單前的留言。哪個尺寸或價格疑問沒有解開？下一場要在哪個時間點先回答？',
+        '找出下單增加前的片段。哪個試穿、解說或回覆可能幫顧客做決定？下場如何重現？',
+        '對照商品點擊和買家數，找一段觀眾從猶豫到下單的過程。'],
+      ['basket','客單價','元',
+        '對照單件與多件訂單。哪一款缺少搭配理由？下一場要怎麼示範兩件一起買的用途？',
+        '找出高金額訂單。是主推款單價較高，還是搭配示範讓顧客多帶一件？下場保留哪個做法？',
+        '查看訂單明細，分清楚客單價是由單品價格還是購買件數帶動。'],
+      ['cart','加購轉化率','%',
+        '找出點擊多、加購少的款式。回看選色、選碼和加入購物車的操作，哪一步需要示範得更清楚？',
+        '回看加購增加前的片段。哪個對比、試穿或選碼提示讓顧客願意先加入購物車？下場如何重現？',
+        '對照商品點擊與加購時間，找出觀眾開始加購前看到了什麼。']
+    ];
+
+    function writeHostDay(data,person,date,patch) {
+      const id = hostDayId(person,date);
+      const old = data.logs[id];
+      const updated = new Date().toISOString();
+      data.logs[id] = {...old,id,person,date,role:'host',shift:'daily',session:'',updated,
+        hostWork:{...old?.hostWork,...patch}};
+    }
+
+    function hostProgress(data,person,date) {
+      const work = data.logs[hostDayId(person,date)]?.hostWork || {};
+      const products = [...new Set([...(work.products || []),...Object.values(data.assignments)
+        .filter(row => row.person === person && row.prepDate === date &&
+          groupsFor(row).some(g => g.solution?.trim() || g.pain?.trim() || g.value?.trim()))
+        .map(row => row.product)])];
+      const ready = id => id === 'product' ? products.length > 0 : !!work[id]?.trim();
+      const before = hostPreparation.filter(([id]) => ready(id)).length;
+      const after = hostReview.filter(([id]) => ready(id)).length;
+      return {work,products,ready,before,after};
+    }
+
+    function hostReviewRows(data,name,date) {
+      const start = new Date(Date.parse(date)-30*86400000).toISOString().slice(0,10);
+      const rows = Object.values(data.kpiSessions || {}).filter(row =>
+        row.host === kpiName(name) && row.date >= start && row.date <= date)
+        .sort((a,b) => b.id.localeCompare(a.id));
+      const session = rows.find(row => row.date === date);
+      const prior = rows.filter(row => row.date < date);
+      return hostReview.map(([id,title,unit,low,high,check]) => {
+        const values = prior.map(row => row.metrics?.[id]).filter(Number.isFinite);
+        const average = values.length ? values.reduce((a,b) => a+b,0)/values.length : null;
+        const value = session?.metrics?.[id];
+        const gap = kpiDelta(value,average,unit);
+        const mode = !Number.isFinite(value) ? 'missing' : !values.length ? 'first' :
+          gap.delta < 0 ? 'low' : gap.delta > 0 ? 'high' : 'even';
+        const action = {low:'優先調整',high:'找出做對的事',even:'持平，找出可測試的變化',first:'建立基準',missing:'待核對本場資料'}[mode];
+        const question = mode === 'low' ? low : mode === 'high' ? high :
+          check + (mode === 'missing' ? ' 請先核對直播後台，缺資料時記下觀察，先不判斷好壞。' :
+          mode === 'even' ? ' 哪個做法要保留？下場只改哪一件事來驗證？' : ' 過去 30 天沒有可比較的場次，先記錄本場做法。');
+        const stamp = session ? date + ' ' + (session.time || '').slice(0,5) : date + ' 尚未同步場次';
+        const evidence = (Number.isFinite(value) ? '本場 ' + kpiText(value,unit) : '本場缺資料') +
+          ' · 前 30 天平均 ' + kpiText(average,unit) + '（' + values.length + ' 場）' +
+          (gap.text === '—' ? '' : ' · ' + gap.text);
+        return {id,title,mode,action,question,stamp,evidence};
+      });
+    }
+
+    function renderHostWork(data,person,date) {
+      const panel = $('#host-daily');
+      panel.hidden = role !== 'host' || !person;
+      if (panel.hidden) { panel.replaceChildren(); panel.updateDay = null; return; }
+      const key = hostDayId(person,date);
+      if (panel.dayKey === key && panel.updateDay) return panel.updateDay(data);
+      panel.dayKey = key;
+      panel.replaceChildren();
+      const refs = {};
+      function heading(text) {
+        const h = document.createElement('h3');
+        h.textContent = text;
+        panel.append(h);
+        return h;
+      }
+      function makeRow(id,title,placeholder) {
+        const block = document.createElement('div');
+        block.className = 'daily-part';
+        const status = line(block,'','daily-label');
+        panel.append(block);
+        const ref = refs[id] = {title,block,status,last:''};
+        if (id === 'product') {
+          ref.info = line(block,'','muted');
+          button(block,'編輯商品內容',() => $('#host-panel').scrollIntoView({block:'start',behavior:'smooth'}));
+          return;
+        }
+        if (!placeholder) {
+          ref.evidence = line(block,'','muted');
+          ref.question = line(block,'','detail');
+        }
+        const field = ref.field = document.createElement('textarea');
+        field.className = 'prep-scene-input';
+        field.rows = 2;
+        field.maxLength = 1200;
+        field.setAttribute('aria-label',title);
+        field.placeholder = placeholder || '記下具體片段或數據、可能原因，以及下場要保留或調整的做法。';
+        block.append(field);
+        field.oninput = () => {
+          if (date !== today() || role !== 'host' || person !== $('#person').value) {
+            $('#message').textContent = '日期或人員已變更，請保留文字後重新選擇人員。';
+            return;
+          }
+          const patch = {[id]:field.value};
+          if (ref.question) patch[id+'Basis'] = ref.basis;
+          if (!change(next => {
+            const latest = next.logs[key]?.hostWork?.[id] || '';
+            if (latest !== ref.last && latest !== field.value) {
+              $('#message').textContent = title + '已有新版，請先複製這段文字再重新載入。';
+              return false;
+            }
+            writeHostDay(next,person,date,patch);
+          },'今日工作已自動儲存。')) { ref.unsaved = true; return; }
+          ref.unsaved = false;
+          ref.last = field.value;
+          const next = read();
+          renderTodayWork(next);
+          list($('#my-logs'),newest(next.logs).filter(item => item.person === person && item.role === 'host'),'目前沒有紀錄。',logCard);
+        };
+      }
+      const before = heading('直播前準備');
+      line(panel,'互動和節奏會自動儲存。商品內容在備播區修改並儲存後就會計入，不必重填或勾選。','muted');
+      hostPreparation.forEach(row => makeRow(...row));
+      const after = heading('直播後覆盤');
+      const stamp = line(panel,'','muted');
+      hostReview.forEach(([id,title]) => makeRow(id,title));
+      panel.updateDay = next => {
+        const p = hostProgress(next,person,date);
+        before.textContent = '直播前準備 · ' + p.before + '/3';
+        after.textContent = '直播後覆盤 · ' + p.after + '/3';
+        refs.product.info.textContent = p.products.length ? '今天已編輯 ' + p.products.join('、') : '選一款今天要播的商品，更新賣點、場景痛點或好處。';
+        const rows = hostReviewRows(next,personName(person),date);
+        stamp.textContent = rows[0].stamp + ' · 比較本人今天最近一場與今天以前 30 天的有效場次。';
+        for (const [id,ref] of Object.entries(refs)) {
+          ref.status.textContent = (p.ready(id) ? '✓ ' : '○ ') + ref.title;
+          if (!ref.field || ref.unsaved) continue;
+          const value = p.work[id] || '';
+          if (document.activeElement !== ref.field) ref.field.value = ref.last = value;
+          const metric = rows.find(row => row.id === id);
+          if (!metric) continue;
+          const saved = p.work[id+'Basis'];
+          const basis = value.trim() && saved && saved.mode !== 'missing' ? saved : metric;
+          ref.basis = basis;
+          ref.status.textContent += ' · ' + basis.action;
+          ref.evidence.textContent = (basis.stamp !== metric.stamp ? basis.stamp + ' · ' : '') + basis.evidence;
+          ref.question.textContent = basis.question;
+          ref.block.dataset.mode = basis.mode;
+        }
+      };
+      panel.updateDay(data);
     }
 
     function dailyWork(data,person,workRole,date) {
       const entries = Object.values(data.logs).filter(item => item.person === person && item.date === date && item.role === workRole);
       if (workRole === 'host') {
-        const saved = hostTasks(data,person,date);
-        const checked = saved?.checked || [];
-        const before = Number(checked.includes(0)) + Number(checked.includes(1));
-        const after = checked.includes(2);
+        const {before,after,ready} = hostProgress(data,person,date);
+        const summary = (title,fields,count) => {
+          const pending = fields.filter(([id]) => !ready(id)).map(([,name]) => name);
+          return title + ' ' + count + '/3' + (pending.length ? ' · 待完成 ' + pending.join('、') : ' · 已完成');
+        };
         return {
-          recorded:!!saved || entries.length > 0 || Object.values(data.assignments).some(row => row.person === person && row.prepDate === date),
-          done:before === 2 && after,
-          tasks:['直播前準備 ' + before + '/2','直播後覆盤 ' + (after ? '已完成' : '待確認')]
+          recorded:entries.length > 0 || before > 0,done:before === 3 && after === 3,
+          tasks:[summary('直播前準備',hostPreparation,before),summary('直播後覆盤',hostReview,after)]
         };
       }
       if (workRole === 'control') {
@@ -2120,17 +2301,16 @@
     }
 
     function renderTodayWork(data = read()) {
-      if (!window.MuroTodayWork) return;
-      const state = MuroTodayWork.read();
+      const state = window.MuroTodayWork?.read() || {date:today(),people:{}};
       const parent = $('#today-work-content');
       const person = $('#person').value;
       parent.replaceChildren();
+      renderHostWork(data,person,state.date);
       if (!person) return;
       const result = dailyWork(data,person,role,state.date);
       const row = dailyRows(data,state).find(item => item.person === person);
       const done = result.done && (row?.done ?? true);
       line(parent,state.date + ' · ' + (done ? '已完成今日工作' : '今日工作待完成'));
-      if (role === 'host' && !done) line(parent,'完成後直接勾選，系統會自動儲存。','muted');
       if (role !== 'host') result.tasks.forEach(task => line(parent,task,'muted'));
       if (result.done && !done) line(parent,'此職務已完成，其他已填寫職務仍有待完成事項。','muted');
     }
@@ -2145,7 +2325,7 @@
     }
 
     const kpiRoles = {
-      host:[['orders','下單轉化率','%'],['basket','客單價','元']],
+      host:[['orders','下單轉化率','%'],['basket','客單價','元'],['cart','加購轉化率','%']],
       control:[['clicks','商品點擊率','%'],['cart','加購轉化率','%']]
     };
     const kpiImportForm = $('#kpi-import');
@@ -2481,16 +2661,6 @@
     }
 
     const improvementPlaybook = {
-      host:{
-        orders:{title:'優化商品成交與尺碼解答',hypothesis:'買家可能在尺碼、商品理解或優惠條件上仍有疑問，需用本場記錄驗證。',
-          tasks:['整理 3 個常見尺碼或下單前疑問','準備更清楚的尺碼及優惠推薦話術','回顧買家提問，比較話術調整後的下單轉化率']},
-        basket:{title:'優化商品搭配與客單價',hypothesis:'買家可能還沒有理解適合的商品組合，不能直接認定是價格問題。',
-          tasks:['從商品庫挑出 1 組互補搭配，確認尺碼與活動條件','準備單件與組合的選擇理由，不誇大商品效果','回顧搭配話術的觀眾反應與客單價']},
-        fallback:{title:'補齊直播證據與成交疑問',hypothesis:'目前資料不足，先收集真實場次和買家反饋再判斷改善方向。',
-          tasks:['確認最近直播數據是否已匯入，核對商品點擊與下單轉化','回想上場買家最常問的 3 個問題','回顧調整話術後，買家的疑問有沒有減少']},
-        stable:{title:'整理可複製的直播成交做法',hypothesis:'目前未發現可核對的低於基準差距；以小幅測試驗證做法是否能延續。',
-          tasks:['回看近期場次，找出 1 個有效商品介紹環節','選好本場要沿用的商品話術','比較本場與前一場的下單轉化率及客單價']}
-      },
       control:{
         clicks:{title:'優化商品曝光與點擊',hypothesis:'商品開場、掛品時機或展示方式可能有調整空間，需查看實際直播過程。',
           tasks:['整理最近 1 場商品掛品與講解時機','選擇 1 款商品，與主播對齊展示及掛品順序','本場記錄該段商品點擊率與觀眾反饋']},
@@ -2560,8 +2730,9 @@
 
     function improvementContext() {
       const person = $('#person').value;
-      const date = role === 'host' ? today() : log.elements.date.value;
-      const shift = role === 'host' ? 'daily' : log.elements.shift.value;
+      if (role === 'host') return null;
+      const date = log.elements.date.value;
+      const shift = log.elements.shift.value;
       if (!person || !date || !shift || !roles[role]) return null;
       return {person,date,shift,role,key:JSON.stringify([person,date,shift,role])};
     }
@@ -2574,42 +2745,24 @@
       section.hidden = !context;
       if (!context) { improvementView = null;parent.replaceChildren();return; }
       if (improvementView?.key === context.key && (!refresh || improvementView.dirty)) return;
-      const host = context.role === 'host';
-      const saved = host ? hostTasks(data,context.person,context.date) : data.aiImprovementRecords?.[context.key];
+      const saved = data.aiImprovementRecords?.[context.key];
       const hasSaved = saved && Array.isArray(saved.plan?.tasks) && saved.plan.tasks.length === 3;
       const plan = hasSaved ? saved.plan : buildImprovement(data,context.person,context.role,context.date);
       const view = {key:context.key,dirty:false};
       improvementView = view;
       parent.replaceChildren();
-      if (!host) {
-        line(parent,personName(context.person) + ' · ' + context.date,'muted');
-        line(parent,'依本機規則產生建議，不影響例行工作進度。','muted');
-      }
+      line(parent,personName(context.person) + ' · ' + context.date,'muted');
+      line(parent,'依本機規則產生建議，不影響例行工作進度。','muted');
       const card = document.createElement('div');
       card.className = 'improvement-card';
       const heading = document.createElement('h3');
       heading.textContent = plan.title;
       card.append(heading);
-      const info = document.createElement('details');
-      const summary = document.createElement('summary');
-      summary.textContent = '查看建議依據';
-      info.append(summary);
-      line(info,plan.evidence,'muted');
-      line(info,plan.hypothesis,'muted');
-      line(info,'依直播指標與預設規則產生。','muted');
-      if (host) card.append(info);
-      else {
-        line(card,'數據依據：' + plan.evidence);
-        line(card,'改善假設：' + plan.hypothesis);
-      }
+      line(card,'數據依據：' + plan.evidence);
+      line(card,'改善假設：' + plan.hypothesis);
       const checklist = document.createElement('div');
       checklist.className = 'checks';
       const inputs = plan.tasks.map((title,index) => {
-        if (host && index !== 1) {
-          const heading = document.createElement('h4');
-          heading.textContent = index === 0 ? '直播前準備' : '直播後覆盤';
-          checklist.append(heading);
-        }
         return addCheck(checklist,'improvementTask'+index,title,hasSaved && saved.checked?.includes(index));
       });
       card.append(checklist);
@@ -2618,39 +2771,6 @@
       const checked = () => inputs.flatMap((input,index) => input.checked ? [index] : []);
       function updateStatus() {
         status.textContent = '進度 ' + checked().length + '/3 · ' + (view.dirty ? '尚未儲存，切換前請儲存' : hasSaved || view.saved ? '已儲存' : '尚未儲存');
-      }
-      if (host) {
-        let snapshot = JSON.stringify(saved);
-        inputs.forEach(input => input.onchange = () => {
-          if (context.date !== today() || context.key !== improvementContext()?.key) {
-            selectPerson();
-            $('#message').textContent = '已切換到今天，請重新確認任務。';
-            return;
-          }
-          const {person,date} = context;
-          const id = hostDayId(person,date);
-          const updated = new Date().toISOString();
-          const record = {plan,checked:checked(),updated};
-          if (!change(next => {
-            if (JSON.stringify(hostTasks(next,person,date)) !== snapshot) {
-              $('#message').textContent = '進度已更新，請確認最新勾選狀態。';
-              return false;
-            }
-            next.logs[id] = {...next.logs[id],id,person,date,role:'host',shift:'daily',session:'',hostTasks:record,updated};
-          },'改善任務已儲存。')) {
-            renderImprovement(read(),true);
-            return;
-          }
-          snapshot = JSON.stringify(record);
-          view.saved = true;
-          updateStatus();
-          const current = read();
-          renderTodayWork(current);
-          list($('#my-logs'),newest(current.logs).filter(item => item.person === person && item.role === 'host'),'目前沒有紀錄。',logCard);
-        });
-        parent.append(card);
-        updateStatus();
-        return;
       }
       inputs.forEach(input => input.onchange = () => { view.dirty = true;updateStatus(); });
       const actions = document.createElement('div');
@@ -2815,6 +2935,7 @@
         kpiLoading = false;
         $('#kpi-refresh').disabled = $('#kpi-google-sync').disabled = false;
         if (role !== 'assistant') { renderKpis(read()); renderImprovement(read(),true); }
+        if (role === 'host') renderTodayWork();
       }
     }
     $('#kpi-google-sync').onclick = $('#kpi-refresh').onclick = syncGoogleKpis;
@@ -2894,8 +3015,7 @@
       const person = $('#person').value;
       const date = item?.date || today();
       $('#routine-form').hidden = role === 'host';
-      if (role === 'host') $('#today-work').append($('#ai-improvement'));
-      else $('#routine-form').after($('#ai-improvement'));
+      $('#routine-form').after($('#ai-improvement'));
       if (!item && role === 'assistant') {
         item = newest(data.logs).find(row => row.person === person && row.role === role && row.date === date);
       }
