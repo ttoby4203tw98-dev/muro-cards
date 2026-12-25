@@ -73,6 +73,25 @@
     #today-work .checks label:has(input:checked){color:#286447}
     #today-work .checks h4{margin:12px 0 3px;color:var(--plum)}
     #today-work .checks input{width:20px;height:20px;flex:none;accent-color:var(--plum)}
+    .kpi-table .kpi-current{font-size:1.32rem;line-height:1.25;font-weight:750;letter-spacing:-.025em}
+    .kpi-table .kpi-when{display:block;font-size:.69rem;font-weight:400;letter-spacing:0;color:var(--muted);margin-top:3px}
+    .kpi-table td{font-size:1rem;font-weight:600;white-space:nowrap}
+    .kpi-table .kpi-empty{color:var(--muted);font-size:.82rem;font-weight:400}
+    .kpi-table .kpi-delta{font-size:.95rem;font-weight:700}
+    .kpi-up{color:#186445}.kpi-down{color:#a5363f}
+    #kpi-target-fields button{font-size:.82rem;min-height:36px;padding:5px 8px}
+    #kpi-target-fields small{color:var(--muted)}
+    @media(max-width:680px){
+      .kpi-table,.kpi-table tbody{display:block}
+      .kpi-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+      .kpi-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 6px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+      .kpi-table tbody td,.kpi-table tbody th{border:0;padding:0;text-align:right}
+      .kpi-table tbody th:first-child{text-align:left;font-size:1rem}
+      .kpi-table tbody td::before{display:block;content:attr(data-label);font-size:.73rem;font-weight:400;color:var(--muted)}
+      .kpi-table tbody td:nth-child(3){text-align:left}
+      .kpi-table tbody td:nth-child(5){grid-column:1/-1;text-align:left;font-size:.88rem}
+      .kpi-table tbody td:nth-child(5)::before{display:inline;margin-right:8px}
+    }
   </style>
 </head>
 <body>
@@ -98,7 +117,7 @@
         <label id="choose-person">填寫人員<select id="person"></select></label>
         <p id="single-person" hidden></p>
       </section>
-      <section id="livestream-kpi" hidden><h2>核心目標</h2><p id="core-goal"></p><div id="livestream-kpi-table"></div><button type="button" id="kpi-refresh" hidden>更新 Google 試算表資料</button></section>
+      <section id="livestream-kpi" hidden><h2>核心目標</h2><p id="core-goal"></p><div id="livestream-kpi-table"></div><div class="actions"><button type="button" id="kpi-refresh" hidden>更新直播數據</button><button type="button" id="set-person-goal">設定個人目標</button></div></section>
       <section id="muro-offers" hidden><h2>優惠、贈品與引流款</h2><div id="muro-offer-list"></div></section>
       <section id="product-lookup">
         <h2>調閱商品資訊</h2>
@@ -154,6 +173,8 @@
         </details>
         <details><summary>設定個人目標</summary>
           <form id="kpi-target">
+            <p class="muted">先用個人近 30 天平均當基準，穩定達標後再提高 5%。點選建議值可帶入，也可自行輸入。百分比請直接填數字，例如 2.25 代表 2.25%。</p>
+            <p class="muted">目標只儲存在這個瀏覽器。留空並儲存可清除目標。</p>
             <div class="fields"><label>職務<select name="role"><option value="host">主播</option><option value="control">中控</option></select></label><label>人員<select name="person"></select></label></div>
             <div class="fields" id="kpi-target-fields"></div>
             <button type="submit" class="primary">儲存目標</button>
@@ -1770,6 +1791,54 @@
       return unit === '%' ? value.toFixed(2) + '%' : 'NT$' + Math.round(value).toLocaleString('zh-TW');
     }
 
+    function kpiDelta(latest,average,unit) {
+      if (!Number.isFinite(latest) || !Number.isFinite(average)) return {text:'—',delta:0};
+      // Compare the displayed figures so the difference agrees with the two visible columns.
+      const scale = unit === '%' ? 100 : 1;
+      const visible = value => scale === 100 ? Math.round(Number(value.toFixed(2))*100) : Math.round(value);
+      const delta = visible(latest) - visible(average);
+      if (!delta) return {text:'持平',delta};
+      const amount = unit === '%' ? (Math.abs(delta)/100).toFixed(2) + ' 個百分點'
+        : 'NT$' + Math.abs(delta).toLocaleString('zh-TW');
+      return {text:(delta > 0 ? '+' : '−') + amount,delta};
+    }
+
+    function drawKpis(parent,entries,lowerBetter = false) {
+      const labels = ['最近有效場次','近 30 天平均','與平均差距','目標'];
+      parent.innerHTML = '<table class="kpi-table"><thead><tr><th scope="col">指標</th>' +
+        labels.map(label => '<th scope="col">' + label + '</th>').join('') + '</tr></thead><tbody></tbody></table>';
+      const body = $('tbody',parent);
+      for (const entry of entries) {
+        const row = document.createElement('tr');
+        const header = document.createElement('th');
+        header.scope = 'row';
+        header.textContent = entry.label;
+        row.append(header);
+        function cell(text,style) {
+          const el = document.createElement('td');
+          el.dataset.label = labels[row.children.length-1];
+          el.textContent = text;
+          el.className = style || '';
+          row.append(el);
+          return el;
+        }
+        const current = cell(kpiText(entry.latest,entry.unit),'kpi-current');
+        if (entry.date) {
+          const stamp = document.createElement('small');
+          stamp.className = 'kpi-when';
+          stamp.textContent = entry.date.slice(5).replace('-','/') + (entry.time ? ' ' + entry.time.slice(0,5) : '');
+          current.append(stamp);
+        }
+        cell(kpiText(entry.average,entry.unit));
+        const gap = kpiDelta(entry.latest,entry.average,entry.unit);
+        cell(gap.text,'kpi-delta' + (!gap.delta ? '' : (gap.delta > 0) !== lowerBetter ? ' kpi-up' : ' kpi-down'));
+        if (lowerBetter) cell('不適用','kpi-empty');
+        else if (Number.isFinite(entry.target)) cell(kpiText(entry.target,entry.unit));
+        else cell('未設定','kpi-empty');
+        body.append(row);
+      }
+    }
+
     function renderKpis(data) {
       const section = $('#livestream-kpi');
       const metrics = kpiRoles[role];
@@ -1781,30 +1850,9 @@
       const parent = $('#livestream-kpi-table');
       $('#core-goal').textContent = role === 'host' ? '提升買家的下單轉化率' : '提升商品點擊與加購轉化率';
       const result = summarizeKpis(data.kpiSessions,role,name,selectedLogDate());
+      $('#set-person-goal').hidden = false;
       const targets = data.kpiTargets?.[role]?.[person] || {};
-      parent.innerHTML = '<table class="kpi-table"><thead><tr><th scope="col">負責指標</th><th scope="col">最近有效場次</th><th scope="col">近 30 天平均</th><th scope="col">目標</th></tr></thead><tbody></tbody></table>';
-      const body = $('tbody',parent);
-      metrics.forEach(([id,label,unit],index) => {
-        const row = document.createElement('tr');
-        const header = document.createElement('th');
-        header.scope = 'row';
-        header.textContent = label;
-        row.append(header);
-        const entry = result.values[index];
-        [entry.latest,entry.average,targets[id]].forEach(value => {
-          const cell = document.createElement('td');
-          cell.textContent = kpiText(value,unit);
-          if (row.children.length === 1 && entry.date) {
-            const stamp = document.createElement('small');
-            stamp.style.display = 'block';
-            stamp.textContent = entry.date.slice(5).replace('-','/') + ' ' + entry.time.slice(0,5);
-            cell.append(stamp);
-          }
-          if (row.children.length === 3 && !Number.isFinite(value)) cell.textContent = '未設定';
-          row.append(cell);
-        });
-        body.append(row);
-      });
+      drawKpis(parent,metrics.map(([id,label,unit],index) => ({label,unit,target:targets[id],...result.values[index]})));
       if (kpiError) line(parent,kpiError + (result.latest ? ' 目前顯示上次資料。' : ''),'muted');
       if (!result.latest && !kpiError) line(parent,data.kpiLastSync ? name + ' 在所選日期前沒有相符的場次。' : '等待 Google 直播數據…','muted');
       if (result.latest && metrics.some(([id]) => !Number.isFinite(result.latest.metrics[id]))) {
@@ -1816,10 +1864,12 @@
       const chosenRole = kpiTargetForm.elements.role.value;
       const picker = kpiTargetForm.elements.person;
       if (refreshPeople) options(picker,peopleFor(chosenRole));
-      const current = read().kpiTargets?.[chosenRole]?.[picker.value] || {};
+      const data = read();
+      const current = data.kpiTargets?.[chosenRole]?.[picker.value] || {};
+      const stats = summarizeKpis(data.kpiSessions,chosenRole,personName(picker.value),today());
       const fields = $('#kpi-target-fields');
       fields.replaceChildren();
-      kpiRoles[chosenRole].forEach(([id,title,unit]) => {
+      kpiRoles[chosenRole].forEach(([id,title,unit],index) => {
         const label = document.createElement('label');
         const input = document.createElement('input');
         label.textContent = title + '（' + unit + '）';
@@ -1830,10 +1880,36 @@
         input.value = current[id] ?? '';
         input.placeholder = '尚未設定';
         label.append(input);
-        fields.append(label);
+        const group = document.createElement('div');
+        group.append(label);
+        const {average,count} = stats.values[index];
+        if (Number.isFinite(average)) {
+          line(group,'近 30 天共 ' + count + ' 場有效數據','muted');
+          const choices = document.createElement('div');
+          choices.className = 'actions';
+          for (const factor of [1,1.05]) {
+            const value = Number((average*factor).toFixed(unit === '%' ? 2 : 0));
+            button(choices,(factor === 1 ? '平均 ' : '提高 5% 至 ') + kpiText(value,unit),() => {
+              input.value = value;
+              input.focus();
+            });
+          }
+          group.append(choices);
+        } else line(group,'近 30 天沒有有效場次，可手動設定。','muted');
+        fields.append(group);
       });
     }
 
+    $('#set-person-goal').onclick = () => {
+      const person = $('#person').value;
+      $('#manager-tab').click();
+      kpiTargetForm.elements.role.value = role;
+      renderKpiTargets(true);
+      kpiTargetForm.elements.person.value = person;
+      renderKpiTargets();
+      kpiTargetForm.closest('details').open = true;
+      kpiTargetForm.scrollIntoView({block:'center'});
+    };
     kpiTargetForm.elements.role.onchange = () => renderKpiTargets(true);
     kpiTargetForm.elements.person.onchange = () => renderKpiTargets();
     kpiTargetForm.onsubmit = event => {
@@ -1842,11 +1918,14 @@
       const id = kpiTargetForm.elements.person.value;
       if (!id) return;
       const targets = Object.fromEntries(kpiRoles[chosenRole].map(([key]) => [key,kpiNumber(kpiTargetForm.elements[key].value)]));
-      change(data => {
+      if (change(data => {
         data.kpiTargets ||= {};
         data.kpiTargets[chosenRole] ||= {};
         data.kpiTargets[chosenRole][id] = targets;
-      },'個人指標目標已儲存。');
+      },'已在本機儲存 ' + personName(id) + ' 的目標。')) {
+        if (role !== 'assistant') renderKpis(read());
+        renderImprovement(read(),true);
+      }
     };
 
     kpiImportForm.elements.year.value = today().slice(0,4);
@@ -1954,9 +2033,8 @@
       $('#kpi-refresh').hidden = true;
       $('#core-goal').textContent = '降低退貨率與不成立率';
       parent.replaceChildren();
-      assistantRateStats(data,$('#person').value,selectedLogDate()).forEach(entry => {
-        line(parent,entry.label + '｜最近：' + (entry.latest !== null ? kpiText(entry.latest,'%') + '（' + entry.date + '）' : '尚未填報') + ' · 近 30 天平均：' + kpiText(entry.average,'%') + ' · 目標尚無設定');
-      });
+      $('#set-person-goal').hidden = true;
+      drawKpis(parent,assistantRateStats(data,$('#person').value,selectedLogDate()),true);
       line(parent,'不成立率由運營助理追原因，交給對應人員改善。','muted');
     }
 
