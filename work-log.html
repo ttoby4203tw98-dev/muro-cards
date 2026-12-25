@@ -53,6 +53,10 @@
     .point-tabs button[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:white}
     .point-tabs button{border-radius:20px}
     .delete-prep,#prep-option-delete{color:#96334a;border-color:#d8a5af}
+    #my-tasks .design-benefit .prep-scene-heading{height:auto;min-height:48px;padding-block:9px;background:#f2f1fc;margin-inline:-14px;padding-inline:14px;border-radius:12px 12px 0 0;overflow-wrap:anywhere}
+    .design-benefit .prep-scene-heading b{flex:none}
+    .benefit-prompt{color:#56538b;font-size:.92rem;line-height:1.55;margin:8px 0}
+    @media(max-width:560px){#my-tasks .design-benefit .prep-scene-heading{margin-inline:-10px;padding-inline:10px}}
     .design-benefit .actions .complete-benefit{margin-inline-start:auto;order:1}
     .prep-step .step-delete{margin-inline-start:auto;font-size:.8rem;padding:5px 10px;min-height:34px}
     .lookup-controls{display:flex;align-items:end;gap:8px}
@@ -557,7 +561,7 @@
     const hostFields = [
       ['solution','1. 賣點（設計點）','例如：腰部加了軟支撐條。'],
       ['pain','2. 場景痛點'],
-      ['value','3. 獲得的好處','例如：坐著開會時褲頭不易捲邊，起身也不用一直拉整。']
+      ['value','痛點解決後，可以額外獲得什麼好處？','例如：開會起身報告時，不用先拉整褲頭，能直接站起來發言。']
     ];
     const hostNotes = [
       ['broadcastPlan','主推款與開場講法','例：A12 高腰褲先示範坐下不捲腰，再請中控上連結、提醒滿千贈。'],
@@ -1160,7 +1164,7 @@
       const stored = document.createElement('input');
       stored.type = 'hidden';
       stored.name = 'benefits';
-      stepHeading(parent,3,'填寫獲得的好處');
+      stepHeading(parent,3,hostFields[2][1]);
       parent.append(stored);
       const picker = document.createElement('div');
       picker.className = 'pain-editor';
@@ -1175,6 +1179,13 @@
         if (notify) stored.dispatchEvent(new Event('input',{bubbles:true}));
       }
       function pickBenefit() {
+        if (!items.length) {
+          picker.replaceChildren();
+          line(picker,'這個設計點還沒有好處。先在下方寫第一筆，再按「完成好處」。','muted');
+          picker.hidden = false;
+          edit.querySelector('textarea')?.focus();
+          return;
+        }
         const others = items;
         function select(other) {
           current = other;
@@ -1191,7 +1202,12 @@
         picker.hidden = true;
         if (!available.length && !current && items.length) current = items[0];
         if (!available.length && !current) {
-          line(edit,'先選擇場景和痛點。','muted');
+          line(edit,'請先在第 2 段加入一組場景和痛點。','muted');
+          button(edit,'編輯好處',() => {
+            picker.replaceChildren();
+            line(picker,'尚無好處可編輯，加入場景痛點後就能填寫第一筆。','muted');
+            picker.hidden = false;
+          });
           save();
           return;
         }
@@ -1215,9 +1231,18 @@
             },item.rows.includes(row));
           }
         }
+        const prompt = line(edit,'','benefit-prompt');
+        function guideBenefit() {
+          const scenes = [...new Set(item.rows.map(row => row.scene).filter(Boolean))];
+          const when = scenes.length === 1 ? '在「' + scenes[0] + '」時，' : '';
+          prompt.textContent = when + '顧客少了哪個麻煩？她因此可以更自在地做什麼？';
+        }
+        guideBenefit();
         function track() {
+          picker.hidden = true;
+          guideBenefit();
           if (!current) {
-            remove.hidden = modify.hidden = false;
+            remove.hidden = false;
             items.push(item);
             current = item;
           }
@@ -1226,7 +1251,7 @@
         const field = document.createElement('textarea');
         field.className = 'prep-scene-input';
         field.placeholder = hostFields[2][2];
-        field.setAttribute('aria-label','獲得的好處');
+        field.setAttribute('aria-label',hostFields[2][1]);
         field.maxLength = Math.max(1000,item.text.length);
         field.value = item.text;
         field.oninput = () => { item.text = field.value; track(); save(); };
@@ -1242,8 +1267,7 @@
           save(true);
         });
         finish.className = 'primary complete-benefit';
-        const modify = button(actions,'編輯好處',pickBenefit);
-        modify.hidden = !items.length;
+        button(actions,'編輯好處',pickBenefit);
         const remove = button(actions,'刪除好處',() => {
           if (!current || (item.text && !confirm('移除這筆好處？場景痛點會保留。'))) return;
           items.splice(items.indexOf(item),1);
