@@ -22,6 +22,10 @@
     label{display:block;font-size:.91rem;font-weight:650} label>input:not([type=checkbox]),label>select,label>textarea,.prep-scene-input{display:block;margin:6px 0 12px;width:100%;padding:9px 10px;border:1px solid #cdbcc3;border-radius:8px;background:white;color:inherit;min-height:42px;font-size:1rem} textarea{resize:vertical;min-height:72px} small,.muted{color:var(--muted);font-weight:400;font-size:.86rem} label small{display:block;margin-top:4px}
     button{cursor:pointer;padding:9px 13px;min-height:42px;border-radius:9px;color:var(--plum);background:white;border:1px solid #cdbcc3;font-weight:650} button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #86506b;outline-offset:2px} fieldset{margin:0 0 12px;padding:9px 11px;border:1px solid var(--line);border-radius:9px} legend{font-size:.91rem;font-weight:650} .checks label{padding:7px 0;font-weight:500} input[type=checkbox]{accent-color:var(--plum);margin:0 6px 0 0}
     .status{position:sticky;top:8px;z-index:1;border-radius:10px;background:#f1e5eb;padding:8px 12px;margin:0 0 12px;color:var(--plum)} .status:empty{display:none} .pill{font-size:.8rem;border-radius:30px;padding:4px 9px;background:#f3e7ec;color:var(--plum)} .detail{white-space:pre-wrap;overflow-wrap:anywhere} .heading>*{overflow-wrap:anywhere}
+    #log-fields .topic-group{background:#fffafc;border:1px solid #e2d2da;border-radius:12px;min-width:0;margin:12px 0}
+    #log-fields .topic-group legend{font-weight:700;padding:0 6px}
+    #log-fields .topic-group p{margin:0 0 10px}
+    #log-fields .topic-group textarea{min-height:78px;line-height:1.5}
     .phase-title{margin:16px 0 8px;font-size:1.12rem} .topic-group{padding:12px;margin-top:12px} .topic-group legend{color:var(--plum)} .topic-group>.actions{justify-content:flex-end} #person-bar label>select{margin-bottom:0} #single-person{margin:0} 
     @media(max-width:430px){main{padding-inline:12px} section,article{padding:12px}} @media(max-width:340px){.fields{grid-template-columns:1fr;gap:0}}
     .kpi-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.kpi-table th,.kpi-table td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:right;font-size:.86rem}.kpi-table th:first-child{text-align:left}.kpi-table thead th{color:var(--muted)} .kpi-table tbody th{font-weight:650}
@@ -104,10 +108,8 @@
       <section>
         <h2 id="log-title"></h2>
         <form id="log">
-          <div class="fields">
-            <label id="date-label">開班日期<input type="date" name="date" required></label>
-            <label>班別<select name="shift" required></select></label>
-          </div>
+          <input type="hidden" name="date">
+          <input type="hidden" name="shift">
           <div id="log-fields"></div>
           <div class="actions"><button type="submit" class="primary">儲存紀錄</button><button type="button" id="new-log" hidden>填下一筆</button></div>
         </form>
@@ -134,15 +136,9 @@
       </section>
       <section>
         <h2>直播指標管理</h2>
-        <p class="muted">數據與目標保存在這個瀏覽器。近 30 天按各場有效指標取平均。</p>
-        <details><summary>連接 Google 試算表</summary>
-          <form id="kpi-google-form">
-            <label>Google OAuth 網頁用戶端 ID<input name="client" type="text" placeholder="…apps.googleusercontent.com" required></label>
-            <p class="muted">使用試算表已授權的 Google 帳號登入。這裡只需要用戶端 ID。</p>
-            <button type="submit" class="primary">儲存連線設定</button>
-            <button type="button" id="kpi-google-sync">更新 Google 試算表資料</button>
-          </form>
-        </details>
+        <p class="muted">登入後自動載入 2026 年 11、12 月直播數據。近 30 天平均只計入各指標有數值的場次。個人目標由此裝置設定。</p>
+        <button type="button" id="kpi-google-sync">更新直播數據</button>
+        <p id="kpi-feed" class="muted" role="status"></p>
         <details><summary>手動匯入直播數據</summary>
           <form id="kpi-import">
             <label>數據年份<input name="year" type="number" min="2000" max="2099" required></label>
@@ -227,6 +223,7 @@
       return JSON.parse(localStorage.getItem(key) || '{"assignments":{},"logs":{},"preferences":{}}');
     }
 
+    const teamEndpoint = 'https://script.google.com/macros/s/AKfycbwQjvOneAmzGMLxYqpIc62z1_09Nx4lN2E7_6-8y5ADUfYN-FnO4OsKoFXQnQesRJaH8g/exec';
     let team, editingSnapshot;
     // Team records only. Device settings, KPI data and login details never enter the queue.
     function teamSync(endpoint) {
@@ -308,7 +305,7 @@
           if (item && person) list($('#my-tasks'),[{...item,person,product:sku}],'',taskCard);
         }
         if (!logDirty && role === 'host' && $('#person').value && log.elements.date.value) {
-          renderLogForm(editingLog && data.logs[editingLog],{date:log.elements.date.value,shift:log.elements.shift.value});
+          renderLogForm(editingLog && data.logs[editingLog]);
         }
         showPeers(data);
         if (!$('#manager').hidden) renderManager();
@@ -351,6 +348,7 @@
           }
           if (!response.ok || !result.ok) throw Error();
           if (result.token) localStorage.setItem(authKey,result.token);
+          if (!before.kpiLastSync || Date.now() - before.kpiLastSync > 10*60000) syncGoogleKpis();
 
           const data = read(), state = setup(data);
           if (state.cursor !== base.cursor) { again = true; return; }
@@ -421,13 +419,8 @@
       if (entries.some(([value]) => value === preferred)) select.value = preferred;
     }
 
-    function today(shift) {
-      const date = new Date();
-      const taipei = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'});
-      const dateParts = value => Object.fromEntries(taipei.formatToParts(value).map(({type,value}) => [type,value]));
-      let parts = dateParts(date);
-      if (shift.startsWith('晚班') && Number(parts.hour) < 6) parts = dateParts(new Date(date.getTime() - 86400000));
-      return `${parts.year}-${parts.month}-${parts.day}`;
+    function today() {
+      return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date());
     }
 
     function line(parent, text, className = 'detail') {
@@ -469,6 +462,11 @@
       ['solution','1. 賣點（設計點）','例如：腰部加了軟支撐條。'],
       ['pain','2. 場景痛點'],
       ['value','解決後的好處','例如：如果試穿確認站起來時褲頭沒捲邊，就能直接去開會，少一次停下來整理。']
+    ];
+    const hostNotes = [
+      ['broadcastPlan','主推款與開場講法','例：A12 高腰褲先示範坐下不捲腰，再請中控上連結、提醒滿千贈。'],
+      ['broadcastResult','哪一段有效或卡住？','例：講 A12 時有 5 人問尺寸，試穿後多了 2 筆訂單。'],
+      ['broadcastNext','下一場具體改什麼？','例：開場先試穿兩個尺寸，中控置頂尺寸表，再看重複提問有沒有減少。']
     ];
     const liveChecks = [
       ['framework','按備播的三段框架介紹商品'],
@@ -1447,7 +1445,7 @@
             return false;
           }
           const previous = data.assignments[id];
-          const record = {...previous,id,person:item.person,product:item.product,prepDate:today(log.elements.shift.value),groups:values,tried:check.checked};
+          const record = {...previous,id,person:item.person,product:item.product,prepDate:today(),groups:values,tried:check.checked};
           data.assignments[id] = record;
 
         },'已儲存，備播完成 ' + finished + '/' + values.length + ' 組。')) {
@@ -1532,6 +1530,25 @@
       }
       if (item.improvement) line(article,item.improvement);
       if (item.role === 'host') {
+        if (hostNotes.some(([key]) => item[key])) {
+          const stamp = time => time ? new Date(time).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hourCycle:'h23',hour:'2-digit',minute:'2-digit'}) : '待填';
+          const report = ['主播日誌｜' + personName(item.person) + ' · ' + item.date,
+            '準備 ' + stamp(item.planAt) + ' · 覆盤 ' + stamp(item.reviewAt),
+            ...hostNotes.map(([key,title]) => title + '｜' + (item[key] || '待填'))];
+          report.slice(1).forEach(text => line(article,text));
+          const copy = button(article,'複製回報',async () => {
+            try {
+              await navigator.clipboard.writeText(report.join('\n'));
+              copy.textContent = '已複製';
+            } catch {
+              const box = document.createElement('textarea');
+              box.readOnly = true;
+              box.value = report.join('\n');
+              copy.replaceWith(box);
+              box.select();
+            }
+          });
+        }
         for (const [title,entries,selected] of [['直播中',liveChecks,item.live],['直播後複盤',reviewChecks,item.review]]) {
           const checked = entries.filter(([id]) => selected?.includes(id));
           if (checked.length) line(article,`${title} ${checked.length}/${entries.length}｜${checked.map(([,label]) => label).join('、')}`);
@@ -1576,14 +1593,15 @@
       if (workRole === 'host') {
         const products = preparedProducts(Object.values(data.assignments).filter(item => item.prepDate === date),person);
         const outstanding = products.filter(item => productProgress(groupsFor(item)) < 100).length;
-        const liveDone = entries.length > 0 && entries.every(item => allChecked(liveChecks,item.live));
-        const reviewed = entries.length > 0 && entries.every(item => allChecked(reviewChecks,item.review));
+        const prepared = entries.some(item => item.broadcastPlan?.trim());
+        const reviewed = entries.some(item => item.broadcastResult?.trim() && item.broadcastNext?.trim());
+        const complete = entries.some(item => hostNotes.every(([key]) => item[key]?.trim()));
         return {
-          recorded:entries.length > 0 || products.length > 0,done:!outstanding && liveDone && reviewed,
+          recorded:entries.length > 0 || products.length > 0,done:!outstanding && complete,
           tasks:[
-            outstanding ? '今日已填的備播商品有 ' + outstanding + ' 件待完成' : products.length ? '今日已填的備播商品已完成' : '今日尚無備播紀錄',
-            liveDone ? '直播流程已勾完' : '直播流程（直播中填寫）',
-            reviewed ? '播後複盤已勾完' : '直播複盤（下播後填寫）'
+            prepared ? '開播計畫已填' : '待填主推款與開場講法',
+            ...(outstanding ? [outstanding + ' 款商品備播內容待補'] : []),
+            reviewed ? '播後覆盤已填' : '待填本場反應與下一場做法'
           ]
         };
       }
@@ -1634,48 +1652,40 @@
       MuroTodayWork.updateCompletion(updates);
     }
 
-    // 備播進度與原有勾選分開；不改動 dailyWork 的完成判定。
     function selectedLogDate() {
-      return log.elements.date.value || today(log.elements.shift.value);
+      return log.elements.date.value || today();
     }
 
-    function renderHostRoutine(fields,item) {
-      const group = document.createElement('fieldset');
-      group.className = 'phase-title checks';
-      const title = document.createElement('legend');
-      title.textContent = '直播前｜準備與確認';
-      group.append(title);
-      const status = document.createElement('div');
-      status.id = 'host-prep-routine-status';
-      group.append(status);
-      addCheck(group,'hostCoordinated','與中控確認排品、新品及優惠活動、贈品',item?.hostCoordinated);
-      fields.append(group);
-    }
+    function renderHostRoutine(fields,item,data) {
+      line(fields,'開播前先儲存準備內容，下播後再補覆盤。','muted');
+      for (const [index,title] of ['直播前準備','直播後覆盤'].entries()) {
+        const group = document.createElement('fieldset');
+        group.className = 'topic-group';
+        const legend = document.createElement('legend');
+        legend.textContent = title;
+        group.append(legend);
+        if (!index) {
+          const status = document.createElement('div');
+          status.id = 'host-prep-routine-status';
+          group.append(status);
+          const previous = newest(data.logs).find(row => row.role === 'host' && row.person === $('#person').value &&
+            row.date < selectedLogDate() && row.broadcastNext);
+          if (previous) line(group,'上次約定 · ' + previous.date + '｜' + previous.broadcastNext);
 
-    function routineIndicator(parent,title,done) {
-      const label = document.createElement('div');
-      label.className = 'routine-status';
-      const box = document.createElement('input');
-      box.type = 'checkbox';
-      box.checked = !!done;
-      box.disabled = true;
-      box.setAttribute('aria-label',title);
-      label.append(box,title);
-      parent.append(label);
+        }
+        for (const field of index ? hostNotes.slice(1) : hostNotes.slice(0,1)) addField(group,field,item?.[field[0]]);
+        fields.append(group);
+      }
     }
 
     function refreshHostRoutine(data = read()) {
       const parent = $('#host-prep-routine-status');
       if (!parent || role !== 'host') return;
-      const person = $('#person').value;
-      const date = selectedLogDate();
-      const products = preparedProducts(Object.values(data.assignments).filter(item => item.prepDate === date),person);
-      const ready = products.filter(item => productProgress(groupsFor(item)) === 100).length;
-      const three = products.filter(item => completeGroups(groupsFor(item)) >= 3).length;
+      const products = preparedProducts(Object.values(data.assignments).filter(item => item.prepDate === selectedLogDate()),$('#person').value);
+      const pending = products.filter(item => productProgress(groupsFor(item)) < 100);
       parent.replaceChildren();
-      routineIndicator(parent,'完成下場直播商品內容準備',products.length > 0 && ready === products.length);
-      routineIndicator(parent,'每款商品已完成至少 3 組賣點與場景對應',products.length > 0 && three === products.length);
-      line(parent,products.length ? '依所選日期已儲存的備播內容：' + ready + '/' + products.length + ' 款已填內容完成，' + three + '/' + products.length + ' 款達 3 組。' : '所選日期尚無備播紀錄。請在上方商品內容填寫並儲存。','muted routine-note');
+      if (products.length) line(parent,'商品備播已完成 ' + (products.length-pending.length) + '/' + products.length + ' 款' +
+        (pending.length ? '，待補 ' + pending.map(item => item.product).join('、') : ''),'muted');
     }
 
     function renderTodayWork(data = read()) {
@@ -1738,7 +1748,11 @@
       for (const cells of table) {
         const [session,opening,host,control,viewers,buyers,clicks,carts,basket] = indexed.map(index => cells[index]);
         const code = String(session || '').trim();
-        const time = String(opening || '').trim();
+        let time = String(opening || '').trim();
+        if (/^0?\.\d+$/.test(time)) {
+          const minutes = Math.floor(Number(time)*1440 + 0.00001);
+          time = String(Math.floor(minutes/60)).padStart(2,'0') + ':' + String(minutes%60).padStart(2,'0');
+        }
         const match = code.match(/^(\d{2})(\d{2})(\d{2})$/);
         if (!match) continue;
         const date = year + '-' + match[1] + '-' + match[2];
@@ -1750,7 +1764,7 @@
         }
         const [v,b,c,a,k] = [viewers,buyers,clicks,carts,basket].map(kpiNumber);
         const metrics = {orders:kpiRate(b,c),basket:b > 0 ? k : null,clicks:kpiRate(c,v),cart:kpiRate(a,c)};
-        rows.push({id:year + '-' + code,date,time:time.split(':').map(part => part.padStart(2,'0')).join(':'),host:kpiName(host),control:kpiName(control),metrics});
+        rows.push({id:year + '-' + code + '-' + time.split(':').slice(0,2).map(n=>n.padStart(2,'0')).join(':'),date,time:time.split(':').map(part => part.padStart(2,'0')).join(':'),host:kpiName(host),control:kpiName(control),metrics});
       }
       return {rows,skipped};
     }
@@ -1763,7 +1777,8 @@
       const recent = matching.filter(item => item.date >= firstDay);
       const values = kpiRoles[workRole].map(([id]) => {
         const valid = recent.map(item => item.metrics[id]).filter(Number.isFinite);
-        return {latest:latest?.metrics[id] ?? null,average:valid.length ? valid.reduce((total,value) => total+value,0)/valid.length : null,count:valid.length};
+        const source = matching.find(item => Number.isFinite(item.metrics[id]));
+        return {latest:source?.metrics[id] ?? null,date:source?.date || '',time:source?.time || '',average:valid.length ? valid.reduce((total,value) => total+value,0)/valid.length : null,count:valid.length};
       });
       return {latest,values};
     }
@@ -1778,14 +1793,14 @@
       const metrics = kpiRoles[role];
       const person = $('#person').value;
       section.hidden = !metrics || !person;
-      $('#kpi-refresh').hidden = !data.kpiGoogleClient;
+      $('#kpi-refresh').hidden = !isTeam;
       if (section.hidden) return;
       const name = personName(person);
       const parent = $('#livestream-kpi-table');
       $('#core-goal').textContent = role === 'host' ? '提升買家的下單轉化率' : '提升商品點擊與加購轉化率';
       const result = summarizeKpis(data.kpiSessions,role,name,selectedLogDate());
       const targets = data.kpiTargets?.[role]?.[person] || {};
-      parent.innerHTML = '<table class="kpi-table"><thead><tr><th scope="col">負責指標</th><th scope="col">上場直播</th><th scope="col">近 30 天平均</th><th scope="col">目標</th></tr></thead><tbody></tbody></table>';
+      parent.innerHTML = '<table class="kpi-table"><thead><tr><th scope="col">負責指標</th><th scope="col">最近有效場次</th><th scope="col">近 30 天平均</th><th scope="col">目標</th></tr></thead><tbody></tbody></table>';
       const body = $('tbody',parent);
       metrics.forEach(([id,label,unit],index) => {
         const row = document.createElement('tr');
@@ -1797,11 +1812,22 @@
         [entry.latest,entry.average,targets[id]].forEach(value => {
           const cell = document.createElement('td');
           cell.textContent = kpiText(value,unit);
+          if (row.children.length === 1 && entry.date) {
+            const stamp = document.createElement('small');
+            stamp.style.display = 'block';
+            stamp.textContent = entry.date.slice(5).replace('-','/') + ' ' + entry.time.slice(0,5);
+            cell.append(stamp);
+          }
+          if (row.children.length === 3 && !Number.isFinite(value)) cell.textContent = '未設定';
           row.append(cell);
         });
         body.append(row);
       });
-      line(parent,result.latest ? '截至 ' + selectedLogDate() + ' 最近已匯入場次：' + result.latest.date + ' ' + result.latest.time : '此日期以前尚無此人場次。可從團隊總覽連接試算表或匯入。','muted');
+      if (kpiError) line(parent,kpiError + (result.latest ? ' 目前顯示上次資料。' : ''),'muted');
+      if (!result.latest && !kpiError) line(parent,data.kpiLastSync ? name + ' 在所選日期前沒有相符的場次。' : '等待 Google 直播數據…','muted');
+      if (result.latest && metrics.some(([id]) => !Number.isFinite(result.latest.metrics[id]))) {
+        line(parent,'最新場次 ' + result.latest.date + ' 部分指標缺資料，各欄顯示最近可計算的場次。','muted');
+      }
     }
 
     function renderKpiTargets(refreshPeople = false) {
@@ -1841,7 +1867,7 @@
       },'個人指標目標已儲存。');
     };
 
-    kpiImportForm.elements.year.value = today('').slice(0,4);
+    kpiImportForm.elements.year.value = today().slice(0,4);
     kpiImportForm.onsubmit = event => {
       event.preventDefault();
       const {rows,skipped,invalidHeader} = parseKpiSessions(kpiImportForm.elements.rows.value,kpiImportForm.elements.year.value);
@@ -2065,7 +2091,7 @@
       const view = {key:context.key,dirty:false};
       improvementView = view;
       parent.replaceChildren();
-      line(parent,personName(context.person) + ' · ' + context.date + ' · ' + shifts[context.shift],'muted');
+      line(parent,personName(context.person) + ' · ' + context.date,'muted');
       line(parent,'本地規則建議，待驗證｜不是即時 AI 生成結果，不影響今日例行工作完成判定。','muted');
       const card = document.createElement('div');
       card.className = 'improvement-card';
@@ -2179,7 +2205,7 @@
             const current = data.muroOffers?.find(offer => offer.id === item.id);
             if (!current) return false;
             current.active = !item.active;
-            current.updated = today('');
+            current.updated = today();
           },item.active ? '已暫停顯示。' : '已恢復顯示。')) renderManagerOffers(read().muroOffers);
         });
         article.append(actions);
@@ -2204,7 +2230,7 @@
       }
       if (change(data => {
         data.muroOffers ||= [];
-        const values = {type,title,conditions,sku,price,updated:today('')};
+        const values = {type,title,conditions,sku,price,updated:today()};
         if (editingOffer) {
           const item = data.muroOffers.find(offer => offer.id === editingOffer);
           if (!item) return false;
@@ -2216,80 +2242,41 @@
       }
     };
 
-    const googleKpiForm = $('#kpi-google-form');
-    const liveDataSheet = '13-FWJbDjUXmcvTSBRCfk3-OBv3NuUCtlqsX5gqawNu8';
-    const liveDataYear = '2026';
-    let googleIdentityLoading;
-    let googleKpiSyncing = false;
-
-    function googleIdentity() {
-      if (window.google?.accounts?.oauth2) return Promise.resolve(window.google.accounts.oauth2);
-      googleIdentityLoading ||= new Promise((resolve,reject) => {
-        const script = document.createElement('script');
-        script.src = 'https://accounts.google.com/gsi/client';
-        script.onload = () => resolve(window.google.accounts.oauth2);
-        script.onerror = () => {
-          googleIdentityLoading = null;
-          script.remove();
-          reject(new Error('Google 登入暫時無法使用。'));
-        };
-        document.head.append(script);
-      });
-      return googleIdentityLoading;
-    }
-
+    let kpiLoading = false, kpiError = '';
     async function syncGoogleKpis() {
-      const clientId = read().kpiGoogleClient;
-      if (!clientId) {
-        $('#message').textContent = '請先在團隊總覽設定 Google OAuth 網頁用戶端 ID。';
-        return;
-      }
-      if (googleKpiSyncing) return;
-      googleKpiSyncing = true;
+      if (kpiLoading) return;
+      const token = localStorage.getItem(key + '-session-v2');
+      if (!token) { team?.schedule(); return; }
+      kpiLoading = true;
+      kpiError = '';
+      $('#kpi-feed').textContent = '讀取直播數據中…';
+      $('#kpi-refresh').disabled = $('#kpi-google-sync').disabled = true;
       try {
-        const identity = await googleIdentity();
-        const accessToken = await new Promise((resolve,reject) => {
-          const login = identity.initTokenClient({
-            client_id:clientId,
-            scope:'https://www.googleapis.com/auth/spreadsheets.readonly',
-            callback:response => response.access_token ? resolve(response.access_token) : reject(new Error('Google 尚未授權讀取試算表。')),
-            error_callback:() => reject(new Error('Google 登入未完成，請再試一次。'))
-          });
-          login.requestAccessToken();
-        });
-        const params = new URLSearchParams({valueRenderOption:'FORMATTED_VALUE'});
-        for (const month of [11,12]) params.append('ranges',"'" + month + "月份'!A1:W500");
-        const response = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + liveDataSheet + '/values:batchGet?' + params,{
-          headers:{Authorization:'Bearer ' + accessToken}
-        });
-        if (!response.ok) throw new Error('讀取失敗，請確認登入帳號已有這份試算表的讀取權限。');
+        const response = await fetch(teamEndpoint,{method:'POST',credentials:'omit',
+          headers:{'Content-Type':'text/plain;charset=utf-8'},signal:AbortSignal.timeout(45000),
+          body:JSON.stringify({action:'liveKpi',token})});
         const result = await response.json();
-        const parsed = (result.valueRanges || []).map(range => parseKpiTable(range.values || [],liveDataYear));
-        if (parsed.some(item => item.invalidHeader)) throw new Error('試算表有月份分頁缺少必要欄位，請檢查表頭。');
-        const rows = parsed.flatMap(item => item.rows);
-        if (!rows.length) throw new Error('這份試算表目前沒有可讀取的場次。');
-        if (change(data => {
-          data.kpiSessions ||= {};
-          rows.forEach(row => { data.kpiSessions[row.id] = row; });
-        },'已更新 ' + rows.length + ' 筆場次。')) { renderKpis(read()); renderImprovement(read(),true); }
-      } catch (error) {
-        $('#message').textContent = error.message;
+        if (!response.ok || !result.ok || !Array.isArray(result.table)) throw Error();
+        const {rows,skipped} = parseKpiTable(result.table,result.year);
+        if (!rows.length) throw Error();
+        const data = read();
+        data.kpiSessions ||= {};
+        for (const [id,row] of Object.entries(data.kpiSessions)) {
+          if (row.fromLiveSheet || /^2026-(11|12)\d{4}$/.test(id) && rows.some(r => r.id.startsWith(id + '-'))) delete data.kpiSessions[id];
+        }
+        for (const row of rows) data.kpiSessions[row.id] = {...row,fromLiveSheet:true};
+        data.kpiLastSync = Date.now();
+        localStorage.setItem(key,JSON.stringify(data));
+        $('#kpi-feed').textContent = '已讀取 ' + rows.length + ' 筆場次。' + (skipped.length ? '另有 ' + skipped.length + ' 筆格式不完整。' : '');
+      } catch {
+        kpiError = '直播數據更新失敗，請稍後重試。';
+        $('#kpi-feed').textContent = kpiError;
       } finally {
-        googleKpiSyncing = false;
+        kpiLoading = false;
+        $('#kpi-refresh').disabled = $('#kpi-google-sync').disabled = false;
+        if (role !== 'assistant') { renderKpis(read()); renderImprovement(read(),true); }
       }
     }
-
-    googleKpiForm.onsubmit = event => {
-      event.preventDefault();
-      const client = googleKpiForm.elements.client.value.trim();
-      if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(client)) {
-        $('#message').textContent = '請填有效的 Google OAuth 網頁用戶端 ID。';
-        return;
-      }
-      if (change(data => { data.kpiGoogleClient = client; },'已儲存 Google 試算表連線設定。')) {
-        googleIdentity().catch(() => {});
-      }
-    };
     $('#kpi-google-sync').onclick = $('#kpi-refresh').onclick = syncGoogleKpis;
 
     function renderStaffLists(refreshTasks = true,requestedProduct = '') {
@@ -2327,8 +2314,6 @@
     function renderManager() {
       const data = read();
       renderTodayOverview(data);
-      googleKpiForm.elements.client.value = data.kpiGoogleClient || '';
-      if (data.kpiGoogleClient) googleIdentity().catch(() => {});
       renderManagerOffers(data.muroOffers);
       renderKpiTargets(true);
       const person = $('#filter-person').value;
@@ -2354,39 +2339,32 @@
       }
     }
 
-    function renderLogForm(item,slot) {
+    function renderLogForm(item) {
       const data = read();
       const person = $('#person').value;
-      const preference = data.preferences[person] || {};
-      const shift = item?.shift || slot?.shift || preference.shift || '早班1';
-      const date = item?.date || slot?.date || today(shift);
-      if (role === 'host' && !item) item = data.logs[JSON.stringify([person,role,date,shift,''])];
+      const date = item?.date || today();
+      if (!item && role !== 'control') {
+        item = newest(data.logs).find(row => row.person === person && row.role === role && row.date === date);
+      }
       team?.resetLog();
       editingLog = item?.id || null;
       editingSnapshot = JSON.stringify(item);
-      $('#new-log').hidden = !editingLog || role === 'host';
-      $('#log-title').textContent = '今日例行工作';
-      options(log.elements.shift,Object.entries(shifts),shift);
+      log.dataset.historical = String(date !== today());
+      $('#new-log').hidden = !editingLog || (role !== 'control' && date === today());
+      $('#new-log').textContent = date === today() ? '填下一筆' : '回到今日';
+      $('#log-title').textContent = date === today() ? '今日例行工作' : '編輯紀錄 · ' + date;
+      log.elements.shift.value = item?.shift || 'daily';
       log.elements.date.value = date;
-      log.elements.date.oninput = () => { log.elements.date.dataset.changed = 'yes'; };
-      log.elements.date.onchange = () => {
-        if (role === 'host' && log.elements.date.value) renderLogForm(null,{date:log.elements.date.value,shift:log.elements.shift.value});
-        else refreshRoleContext();
-      };
-      if (slot?.date) log.elements.date.dataset.changed = 'yes';
-      else delete log.elements.date.dataset.changed;
       const fields = $('#log-fields');
       if (role === 'host') {
         fields.replaceChildren();
-        renderHostRoutine(fields,item);
-        checklist(fields,'直播中｜流程確認','live',liveChecks,item?.live);
-        const review = checklist(fields,'完成直播後覆盤｜和中控確認下一場','review',reviewChecks,item?.review);
+        renderHostRoutine(fields,item,data);
         const agreements = document.createElement('details');
         const summary = document.createElement('summary');
         summary.textContent = '查看或編輯暗號與觀眾互動約定';
         const agreementContent = document.createElement('div');
         agreements.append(summary,agreementContent);
-        review.append(agreements);
+        fields.querySelector('fieldset').append(agreements);
         showAgreements(agreementContent,true);
         if (item?.improvement) line(fields,`初版備註｜${item.improvement}`,'muted');
       } else if (role === 'control') {
@@ -2414,20 +2392,17 @@
       refreshRoleContext(data);
     }
 
-    log.elements.shift.onchange = () => {
-      if (role === 'host') {
-        const date = log.elements.date.dataset.changed ? log.elements.date.value : undefined;
-        renderLogForm(null,{date,shift:log.elements.shift.value});
-        return;
-      }
-      if (!editingLog && !log.elements.date.dataset.changed) log.elements.date.value = today(log.elements.shift.value);
-      refreshRoleContext();
-    };
-
     log.onsubmit = event => {
       event.preventDefault();
       const person = $('#person').value;
       if (!person) return;
+      if (log.elements.date.value !== today() && log.dataset.historical === 'false') {
+        if (!confirm('已跨日。按「確定」存回 ' + log.elements.date.value + '，或按「取消」保留內容並顯示回到今日按鈕。')) {
+          $('#new-log').hidden = false;
+          $('#new-log').textContent = '放棄本次修改，回到今日';
+          return;
+        }
+      }
       const form = new FormData(log);
       const values = Object.fromEntries([...form].map(([name,value]) => [name,value.trim()]));
       if (role === 'assistant') {
@@ -2442,13 +2417,16 @@
       }
       if (role === 'host') {
         agreementFields.forEach(([name]) => { delete values[name]; });
-        values.live = form.getAll('live');
-        values.review = form.getAll('review');
-        values.hostCoordinated = form.has('hostCoordinated');
         values.session = editingLog ? read().logs[editingLog]?.session || '' : '';
-        if (!editingLog && !values.hostCoordinated && !values.live.length && !values.review.length) {
-          $('#message').textContent = '請勾選已完成的今日例行工作。';
+        if (!hostNotes.some(([name]) => values[name])) {
+          $('#message').textContent = '請先寫下直播準備或覆盤內容。';
+          log.elements.broadcastPlan.focus();
           return;
+        }
+        const previous = editingLog && read().logs[editingLog];
+        for (const [time,names] of [['planAt',['broadcastPlan']],['reviewAt',['broadcastResult','broadcastNext']]]) {
+          values[time] = names.every(name => values[name])
+            ? (previous?.[time] && names.every(name => previous[name] === values[name]) ? previous[time] : new Date().toISOString()) : '';
         }
       }
       if (role === 'control' && !values.session) {
@@ -2464,7 +2442,7 @@
       const id = JSON.stringify([person,role,values.date,values.shift,values.session || '']);
       if (change(data => {
         if (id !== editingLog && data.logs[id]) {
-          $('#message').textContent = '這個班次或場次已存在，請從「我的紀錄」開啟編輯。';
+          $('#message').textContent = '今天的紀錄或場次已存在，請從「我的紀錄」開啟編輯。';
           return false;
         }
         const previous = editingLog ? data.logs[editingLog] : null;
@@ -2474,7 +2452,7 @@
         }
         if (editingLog && id !== editingLog) delete data.logs[editingLog];
         data.logs[id] = {...previous,...values,id,person,role,updated:new Date().toISOString()};
-        data.preferences[person] = {role,shift:values.shift};
+        data.preferences[person] = {...data.preferences[person],role};
       },'工作日誌已儲存。')) {
         renderStaffLists(false);
         renderLogForm(read().logs[id]);
@@ -2574,7 +2552,6 @@
 
     try {
       setPeople(people);
-      if (read().kpiGoogleClient) googleIdentity().catch(() => {});
       if (isTeam) $('#back').hidden = false;
       if (roster) {
         roster.onChange(() => setPeople(roster.ids('person').map(id => [id,roster.label('person',id)])));
@@ -2583,7 +2560,7 @@
       openTodayLink();
       if (isTeam) {
         $('#team-panel').hidden = false;
-        team = teamSync('https://script.google.com/macros/s/AKfycbwQjvOneAmzGMLxYqpIc62z1_09Nx4lN2E7_6-8y5ADUfYN-FnO4OsKoFXQnQesRJaH8g/exec');
+        team = teamSync(teamEndpoint);
       }
     } catch {
       $('#message').textContent = '此瀏覽器目前無法讀取工作日誌，請確認網站的儲存權限。';
