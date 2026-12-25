@@ -5,7 +5,22 @@
   var HASH = "5a5d81ddeabef988f84ed357c70a27348439109ff670b939e6c65d2442060551";
   var KEY = "muro-gate";
   function saved() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-  if (saved() === HASH) return;
+  var workPage = location.pathname.endsWith('/work-log.html');
+  var proofKey = 'muro-work-v2-' + HASH;
+  function proof() {
+    try { return saved() === HASH ? localStorage.getItem(proofKey) : null; }
+    catch (e) { return null; }
+  }
+  if (workPage) window.muroWorkLogin = proof;
+  if (saved() === HASH && (!workPage || proof())) return;
+
+  async function workProof(password) {
+    var encoder = new TextEncoder();
+    var material = await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
+    var bits = await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,
+      salt:encoder.encode('muro-work-log-v2')},material,256);
+    return Array.from(new Uint8Array(bits),function (x) { return x.toString(16).padStart(2,'0'); }).join('');
+  }
 
   var st = document.createElement("style");
   st.id = "muro-gate-style";
@@ -38,11 +53,20 @@
     inp.focus();
     form.onsubmit = function (e) {
       e.preventDefault();
-      sha("muro-gate|" + inp.value.normalize("NFKC").trim().toLowerCase()).then(function (h) {
+      var password = inp.value.normalize("NFKC").trim().toLowerCase();
+      sha("muro-gate|" + password).then(async function (h) {
         if (h !== HASH) { msg.textContent = "密碼不對，請再試一次。"; inp.select(); return; }
-        try { localStorage.setItem(KEY, HASH); } catch (err) {}
+        msg.textContent = '登入中…';
+        var value = await workProof(password);
+        try {
+          localStorage.setItem(proofKey,value);
+          localStorage.setItem(KEY,HASH);
+        } catch (err) {
+          if (workPage) { msg.textContent = '請允許瀏覽器儲存資料後再試。'; return; }
+        }
         box.remove(); st.remove();
-      });
+        window.dispatchEvent(new Event('muro-work-ready'));
+      }).catch(function () { msg.textContent = '登入失敗，請重新整理後再試。'; });
     };
   }
   if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);

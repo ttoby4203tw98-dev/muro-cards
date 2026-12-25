@@ -61,6 +61,8 @@
     .prep-saved-pair span{display:block;margin-top:3px;font-size:.86rem;font-weight:450}
     #my-tasks .actions button{max-width:100%;overflow-wrap:anywhere;text-align:left}
     #my-tasks textarea[name=solution]{min-height:3em}
+    #my-tasks .prep-tried{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;touch-action:manipulation}
+    #my-tasks .prep-tried input{width:22px;height:22px;flex:none;cursor:pointer;accent-color:var(--plum)}
   </style>
 </head>
 <body>
@@ -79,11 +81,6 @@
     <p id="message" class="status" role="status" aria-live="polite"></p>
     <section id="team-panel" hidden>
       <div class="actions"><span id="team-state" role="status"></span><button type="button" id="team-retry">立即同步</button></div>
-      <form id="team-login" hidden>
-        <label>工作日誌共用碼<input name="password" type="password" autocomplete="off" maxlength="128" required></label>
-        <small>連線後，本機已儲存的備播與日誌將同步到 Google，團隊成員可互相查看。</small>
-        <button type="submit" class="primary">連線並同步</button>
-      </form>
       <div id="team-conflicts"></div>
     </section>
     <div id="staff">
@@ -233,8 +230,8 @@
     let team, editingSnapshot;
     // Team records only. Device settings, KPI data and login details never enter the queue.
     function teamSync(endpoint) {
-      const authKey = key + '-session';
-      const status = $('#team-state'), login = $('#team-login'), conflicts = $('#team-conflicts');
+      const authKey = key + '-session-v2';
+      const status = $('#team-state'), conflicts = $('#team-conflicts');
       let running = false, again = false, timer;
       const tables = ['assignments','logs'];
       const encode = JSON.stringify;
@@ -318,12 +315,12 @@
         list($('#my-logs'),newest(data.logs).filter(item => item.person === $('#person').value && item.role === role),'目前沒有紀錄。',logCard);
         renderTodayWork(data);
       }
-      async function sync(password) {
+      async function sync() {
         if (running) { again = true; return; }
         const token = localStorage.getItem(authKey);
-        login.hidden = !!token;
+        const password = token ? undefined : window.muroWorkLogin?.();
         if (!token && !password) {
-          status.textContent = '目前僅存本機。首次連線會合併此瀏覽器已儲存的備播與日誌。';
+          status.textContent = '請先登入暮若團隊，登入後會自動同步已儲存的備播與日誌。';
           return;
         }
         running = true;
@@ -344,8 +341,8 @@
           const result = await response.json();
           if (result.error === 'auth') {
             localStorage.removeItem(authKey);
-            login.hidden = false;
-            status.textContent = password ? '驗證失敗，請確認密碼。' : '請重新連線，紀錄已保留。';
+            if (token) { again = true; return; }
+            status.textContent = '團隊驗證未通過，請聯絡管理者確認連線設定。紀錄已保留。';
             return;
           }
           if (result.error === 'size' || result.error === 'format') {
@@ -354,8 +351,7 @@
           }
           if (!response.ok || !result.ok) throw Error();
           if (result.token) localStorage.setItem(authKey,result.token);
-          login.hidden = true;
-          login.reset();
+
           const data = read(), state = setup(data);
           if (state.cursor !== base.cursor) { again = true; return; }
           let changed = false;
@@ -393,11 +389,12 @@
           if (again) { again = false; schedule(); }
         }
       }
-      login.onsubmit = event => { event.preventDefault(); sync(login.elements.password.value); };
+      window.addEventListener('muro-work-ready',schedule);
+      localStorage.removeItem(key + '-session');
       $('#team-retry').onclick = () => sync();
       window.addEventListener('online',schedule);
       document.addEventListener('visibilitychange',() => { if (!document.hidden) schedule(); });
-      setInterval(() => { if (!document.hidden && localStorage.getItem(authKey)) sync(); },90000);
+      setInterval(() => { if (!document.hidden && window.muroWorkLogin?.()) sync(); },90000);
       schedule();
       return {track,schedule,resetPrep:() => prepDirty = false,resetLog:() => logDirty = false};
     }
@@ -1300,6 +1297,7 @@
         const detail = document.createElement('details');
         const summary = document.createElement('summary');
         summary.textContent = '查看備播內容';
+        if (item.tried) line(detail,'已實際試穿或體驗商品');
         detail.append(summary);
         groups.forEach((group,index) => {
           if (!hostFields.some(([name]) => group[name]) && !group.sceneDetails?.length) return;
@@ -1329,6 +1327,20 @@
       const form = document.createElement('form');
       form.dataset.sku = prepSku(item.product);
       const check = addCheck(form,'tried','已實際試穿或體驗商品',item.tried);
+      check.parentElement.classList.add('prep-tried');
+      check.onchange = () => {
+        const saved = change(data => {
+          const current = findPrepAssignment(Object.values(data.assignments),item.person,prepSku(item.product));
+          if (JSON.stringify(current) !== savedSnapshot) {
+            $('#message').textContent = '此商品已有新版，請先保留草稿再重新選取貨號。';
+            return false;
+          }
+          const id = current?.id || JSON.stringify([item.product,item.person]);
+          data.assignments[id] = {...(current || {id,person:item.person,product:item.product,groups:[]}),tried:check.checked};
+        },check.checked ? '已儲存試穿狀態。' : '已取消試穿勾選。');
+        if (!saved) { check.checked = !check.checked; return; }
+        savedSnapshot = JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
+      };
       const tabs = document.createElement('div');
       tabs.className = 'actions';
       tabs.setAttribute('aria-label','備播設計點');
@@ -1368,7 +1380,6 @@
           details.hidden = locked;
           details.inert = locked;
           if (!fieldset.hidden) {
-            check.disabled = locked;
             addGroupButton.disabled = locked;
           }
         }
