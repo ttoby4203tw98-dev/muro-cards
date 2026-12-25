@@ -93,17 +93,9 @@
     .benefit-item summary{cursor:pointer;overflow-wrap:anywhere;white-space:pre-wrap}
     .benefit-item summary strong{margin-left:8px;line-height:1.8}
     .benefit-item .pill{display:inline-block;white-space:nowrap}
-    .pain-deck>details>summary{cursor:pointer;font-size:.88rem;color:var(--muted)}
     .pain-deck .scene-tags:empty{display:none}
-    .pain-deck{min-width:0}.pain-deck>details{max-width:460px;margin:auto}
-    .pain-stage{padding:6px 12px 16px;overflow:hidden}
-    .pain-card{touch-action:pan-y;user-select:none;cursor:grab;text-align:center;display:grid;align-content:center;gap:12px;min-height:158px;padding:18px 12px;background:linear-gradient(145deg,#fffaf5,#f9eaf0);border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 0 -2px #ead7df,0 12px 0 -5px #f6ecef}
-    .pain-card:active{cursor:grabbing}
-    .pain-card p{margin:0;overflow-wrap:anywhere}
-    .pain-title{font-size:1.25rem;font-weight:700}
-    .pain-actions,.pain-custom{display:flex;align-items:center;gap:8px;margin:8px 0}
-    .pain-actions{flex-wrap:wrap}
-    #my-tasks .pain-actions button{flex:1 0 auto;text-align:center;border-radius:999px}
+    .pain-deck{min-width:0}
+    .pain-custom{display:flex;align-items:center;gap:8px;margin:8px 0}
     .pain-custom input{flex:1;min-width:0;margin:0}
     .version-names,.version-controls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
     .version-bar button,.draft-tools button{min-height:36px;padding:6px 10px;font-size:.87rem;border-radius:99px}
@@ -1181,7 +1173,7 @@
       const initial = sceneRows(group);
       const pairs = initial.filter(item => item.pain);
       let scene = group.localScene || initial.find(item => item.scene)?.scene || '';
-      const skipped = new Map(), drafts = new Map(group.localPains || []);
+      const drafts = new Map(group.localPains || []);
       fieldset.draftExtras = () => ({localScene:scene,localPains:[...drafts]});
       function block(parent,className) {
         const el = document.createElement('div');
@@ -1199,23 +1191,6 @@
       const known = block(deck,'scene-tags');
       const sampleLabel = line(deck,'範例（可直接點選）','muted');
       const examples = block(deck,'scene-tags');
-      const swipe = document.createElement('details');
-      const toggle = document.createElement('summary');
-      toggle.textContent = '用滑卡挑選痛點';
-      swipe.append(toggle);
-      deck.append(swipe);
-      const stage = block(swipe,'pain-stage');
-      const card = block(stage,'pain-card');
-      card.setAttribute('aria-live','polite');
-      const caption = line(card,'','muted');
-      const title = line(card,'','pain-title');
-      const cue = line(card,'','muted');
-      const actions = block(swipe,'pain-actions');
-      let current = '', drag = null;
-      const skip = button(actions,'← 略過',() => decide(false));
-      const join = button(actions,'加入 →',() => decide(true));
-      join.className = 'primary';
-      const review = button(actions,'重看略過的痛點',() => { skipped.delete(scene); render(); });
       const custom = block(deck,'pain-custom');
       const input = document.createElement('input');
       input.className = 'prep-scene-input';
@@ -1270,15 +1245,8 @@
         pairs.push({scene,pain});
         render(true);
       }
-      function decide(yes) {
-        if (!current) return;
-        if (yes) return add(current);
-        if (!skipped.has(scene)) skipped.set(scene,new Set());
-        skipped.get(scene).add(current);
-        render();
-      }
-      function drawCard() {
-        const options = new Map(), seen = new Set();
+      function renderPainTags() {
+        const seen = new Set();
         heading.textContent = scene + '的痛點（可複選）';
         known.replaceChildren();
         examples.replaceChildren();
@@ -1288,7 +1256,6 @@
           seen.add(key);
           const row = pairs.find(item => item.scene === scene && sceneComparison(item.pain) === key);
           chip(source === '範例' ? examples : known,pain,scene,() => row ? removePair(row) : add(pain),!!row);
-          if (!row && !skipped.get(scene)?.has(pain)) options.set(key,{pain,source});
         }
         history.filter(row => row.scene === scene).forEach(row => offer(row.pain,'同貨號紀錄'));
         prepScenes(library).filter(item => lifeScene(item) === scene).forEach(item => offer(item.pain,'同貨號紀錄'));
@@ -1296,13 +1263,6 @@
           .forEach(text => offer(text,'範例'));
         pairs.filter(row => row.scene === scene).forEach(row => offer(row.pain,'自訂'));
         sampleLabel.hidden = !examples.children.length;
-        const next = options.values().next().value;
-        current = next?.pain || '';
-        caption.textContent = scene + (next ? ' · ' + next.source + ' · 剩 ' + options.size + ' 張' : '');
-        title.textContent = current || '這個場景看完了';
-        cue.textContent = current ? '← 左滑略過　右滑加入 →' : '可再選其他場景，或自行加入痛點';
-        skip.hidden = join.hidden = !current;
-        review.hidden = !skipped.get(scene)?.size;
       }
       function render(changed = false) {
         choices.replaceChildren();
@@ -1312,7 +1272,7 @@
           chip(choices,name,name,() => { scene = name; render(); },name === scene);
         }
         deck.hidden = !scene;
-        if (scene) drawCard();
+        if (scene) renderPainTags();
         input.value = drafts.get(scene) || '';
         input.setCustomValidity('');
         stored.value = JSON.stringify(pairs);
@@ -1327,31 +1287,6 @@
         benefits.render();
         if (changed) stored.dispatchEvent(new Event('input',{bubbles:true}));
       }
-      card.onpointerdown = e => {
-        if (!current || e.button !== 0 || !e.isPrimary) return;
-        card.setPointerCapture(e.pointerId);
-        drag = {id:e.pointerId,x:e.clientX,y:e.clientY};
-      };
-      card.onpointermove = e => {
-        if (drag?.id !== e.pointerId) return;
-        const dx = e.clientX - drag.x;
-        card.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 18 + 'deg)';
-        cue.textContent = Math.abs(dx) < 48 ? '← 左滑略過　右滑加入 →' : dx > 0 ? '放開加入 ✓' : '放開略過';
-      };
-      card.onpointercancel = card.onlostpointercapture = () => {
-        if (!drag) return;
-        drag = null;
-        card.style.transform = '';
-        drawCard();
-      };
-      card.onpointerup = e => {
-        if (drag?.id !== e.pointerId) return;
-        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-        drag = null;
-        card.style.transform = '';
-        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy)) decide(dx > 0);
-        else drawCard();
-      };
       fieldset.addEventListener('prep-scenes-changed',event => {
         library = prepLibrary(read(),sku);
         const {entry,label,targetRow} = event.detail;
