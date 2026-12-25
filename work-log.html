@@ -105,6 +105,14 @@
     .pain-actions{flex-wrap:wrap}
     #my-tasks .pain-actions button{flex:1 0 auto;text-align:center;border-radius:999px}
     .pain-custom input{flex:1;min-width:0;margin:0}
+    .version-names,.version-controls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+    .version-bar button,.draft-tools button{min-height:36px;padding:6px 10px;font-size:.87rem;border-radius:99px}
+    .version-names [aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:white}
+    .version-controls{justify-content:space-between}
+    #my-tasks .product-profile{touch-action:pan-y;transition:transform .12s ease}
+    .product-profile img{-webkit-user-drag:none;user-select:none}
+    .draft-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .draft-tools p{flex:1;min-width:145px}
     .product-profile{display:grid;grid-template-columns:clamp(92px,22%,160px) minmax(0,1fr);align-items:start;gap:14px;margin:6px 0 16px}
     .product-profile .prep-current-image{width:100%;border-radius:14px;margin:0}
     .point-profile{padding:9px 0;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
@@ -159,7 +167,7 @@
         <div id="product-lookup-result" aria-live="polite"></div>
       </section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">先填賣點，選出賣點要解決的問題，再選生活場景。點選同色痛點標籤，可跨場景複選。每筆好處都可以配對多組場景痛點。</p><div id="my-tasks"></div><div id="team-peers"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
+      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">先填賣點，選出賣點要解決的問題，再選生活場景。點選同色痛點標籤，可跨場景複選。每筆好處都可以配對多組場景痛點。</p><div id="my-tasks"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section id="routine-form">
         <h2 id="log-title"></h2>
@@ -290,7 +298,7 @@
       const encode = JSON.stringify;
       let prepDirty = false;
       $('#my-tasks').addEventListener('input',() => prepDirty = true);
-      $('#my-tasks').addEventListener('click',e => { if (e.target.closest('button')) prepDirty = true; });
+      $('#my-tasks').addEventListener('click',e => { if (e.target.closest('button') && !e.target.closest('.version-bar') && !e.target.hasAttribute('data-prep-save')) prepDirty = true; });
       function setup(data) {
         if (!data.teamSync) {
           data.teamSync = {cursor:0,versions:{},pending:{},conflicts:{}};
@@ -357,7 +365,7 @@
         if (role === 'host' && !prepDirty && !optionDialog.open && $('#manager').hidden && $('#product-choice').value) {
           const sku = $('#product-choice').value, person = $('#person').value;
           const item = findPrepAssignment(Object.values(data.assignments),person,sku);
-          if (item && person) list($('#my-tasks'),[{...item,person,product:sku}],'',taskCard);
+          if (item && person && !$('#my-tasks').firstElementChild?.isEditing?.()) list($('#my-tasks'),[{...item,person,product:sku}],'',taskCard);
         }
         showPeers(data);
         if (!$('#manager').hidden) renderManager();
@@ -1172,8 +1180,9 @@
         .flatMap(groupsFor).flatMap(sceneRows);
       const initial = sceneRows(group);
       const pairs = initial.filter(item => item.pain);
-      let scene = initial.find(item => item.scene)?.scene || '';
-      const skipped = new Map(), drafts = new Map();
+      let scene = group.localScene || initial.find(item => item.scene)?.scene || '';
+      const skipped = new Map(), drafts = new Map(group.localPains || []);
+      fieldset.draftExtras = () => ({localScene:scene,localPains:[...drafts]});
       function block(parent,className) {
         const el = document.createElement('div');
         el.className = className;
@@ -1358,18 +1367,88 @@
       render();
     }
 
+    function prepDraftKey(person,product) {
+      return key + ':prep-draft:' + JSON.stringify([person,prepSku(product)]);
+    }
+    function readPrepDraft(id) {
+      try {
+        const draft = JSON.parse(localStorage.getItem(id));
+        return Array.isArray(draft?.groups) && draft.groups.length ? draft : null;
+      } catch { return null; }
+    }
     function showPeers(data) {
-      const parent = $('#team-peers');
-      parent.replaceChildren();
-      const code = prepSku($('#product-choice').value);
-      if (!code || role !== 'host') return;
-      const others = Object.values(data.assignments).filter(record =>
-        prepSku(record.product) === code && record.person !== $('#person').value);
-      if (others.length) line(parent,'同款商品 · 其他主播備播');
-      for (const entry of others) {
-        line(parent,personName(entry.person) + ' · ' + (entry.prepDate || ''));
-        taskCard(parent,entry,true);
+      if (role === 'host') $('#my-tasks').firstElementChild?.updatePeers?.(data);
+    }
+
+    function profileVersions(article,profile,item,showProfile,adopt) {
+      const bar = document.createElement('div');
+      bar.className = 'version-bar';
+      const names = document.createElement('div');
+      names.className = 'version-names';
+      const hint = line(bar,'','muted');
+      const controls = document.createElement('div');
+      controls.className = 'version-controls';
+      bar.append(names,controls);
+      article.insertBefore(bar,profile);
+      let peers = [], mine = [], owner = item.person;
+      const active = () => peers.find(peer => peer.person === owner);
+      const prev = button(controls,'← 上一版',() => move(-1));
+      const copy = button(controls,'套用到我的草稿',() => {
+        const peer = active();
+        if (peer) adopt(peer);
+      });
+      copy.className = 'primary';
+      const next = button(controls,'下一版 →',() => move(1));
+      function move(delta) {
+        const ids = [item.person,...peers.map(peer => peer.person)];
+        choose(ids[(ids.indexOf(owner) + delta + ids.length) % ids.length]);
       }
+      function choose(person) {
+        owner = person;
+        const peer = active();
+        if (!peer) owner = item.person;
+        names.replaceChildren();
+        for (const id of [item.person,...peers.map(p => p.person)]) {
+          const tag = button(names,id === item.person ? '我的版本' : personName(id),() => choose(id));
+          tag.setAttribute('aria-pressed',String(id === owner));
+        }
+        hint.textContent = peers.length ? (peer ? '正在查看 ' + personName(owner) + ' 的版本 · 下方仍是我的內容' : '右滑或點選主播，查看同款商品的其他版本') : '我的版本 · 目前沒有其他主播的同款紀錄';
+        controls.hidden = names.hidden = !peers.length;
+        copy.hidden = !peer;
+        prev.disabled = next.disabled = !peers.length;
+        showProfile(peer ? groupsFor(peer) : mine);
+      }
+      article.updatePeers = data => {
+        const sku = prepSku(item.product);
+        const records = Object.values(data.assignments);
+        const ids = new Set(records.filter(r => prepSku(r.product) === sku && r.person && r.person !== item.person).map(r => r.person));
+        peers = [...ids].map(id => findPrepAssignment(records,id,sku))
+          .filter(r => groupsFor(r).some(g => g.solution || g.pain || g.value));
+        choose(owner);
+      };
+      let start;
+      profile.addEventListener('pointerdown',e => {
+        if (!peers.length || !e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
+        start = {id:e.pointerId,x:e.clientX,y:e.clientY};
+        if (!e.target.closest('summary')) profile.setPointerCapture(e.pointerId);
+      });
+      profile.addEventListener('pointermove',e => {
+        if (start?.id === e.pointerId) profile.style.transform = 'translateX(' + Math.max(-22,Math.min(22,(e.clientX-start.x)/4)) + 'px)';
+      });
+      function reset() { start = null; profile.style.transform = ''; }
+      profile.addEventListener('pointercancel',reset);
+      profile.addEventListener('lostpointercapture',reset);
+      profile.addEventListener('pointerup',e => {
+        if (start?.id !== e.pointerId) return;
+        const x = e.clientX-start.x, y = e.clientY-start.y;
+        reset();
+        if (Math.abs(x) >= 45 && Math.abs(x) > Math.abs(y)) move(x > 0 ? 1 : -1);
+      });
+      article.updatePeers(read());
+      return values => {
+        mine = values;
+        if (!active()) showProfile(mine);
+      };
     }
 
     const sellingPointLimit = 15;
@@ -1382,16 +1461,23 @@
 
     function taskCard(parent, item, managerView) {
       let savedSnapshot = !managerView && JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
-      const savedGroups = groupsFor(item);
+      const draftId = prepDraftKey(item.person,item.product);
+      const draft = managerView ? null : readPrepDraft(draftId);
+      const savedGroups = draft?.groups || groupsFor(item);
       const groups = !managerView && !savedGroups.length ? [{}] : savedGroups;
       const count = completeGroups(groups);
       const status = managerView ? productProgress(groups) + '%' : groupStatus(count,groups.length);
       const article = card(parent,item.product,status);
+      if (!managerView) {
+        article.dataset.draftId = draftId;
+        article.isEditing = () => dirty || article.contains(document.activeElement);
+      }
       const thumbnail = prepThumbnail(item.product);
       thumbnail.classList.add('prep-current-image');
       const profile = document.createElement('div');
       profile.className = 'product-profile';
       const info = document.createElement('div');
+      thumbnail.draggable = false;
       profile.append(thumbnail,info);
       article.append(profile);
       function showProfile(values) {
@@ -1454,7 +1540,43 @@
       }
 
       const form = document.createElement('form');
+      form.onsubmit = event => event.preventDefault();
       line(form,'新增與編輯設計點','prep-editor-title');
+      let dirty = !!draft;
+      let baseline = draft ? draft.base : JSON.stringify(groupsFor(item));
+      const tools = document.createElement('div');
+      tools.className = 'draft-tools';
+      form.append(tools);
+      const notice = line(tools,draft ? '已恢復本機草稿，尚未儲存到團隊。' : '編輯時自動保留本機草稿。','muted');
+      function reopen() {
+        const current = findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product));
+        team?.resetPrep();
+        list(parent,[{...current,person:item.person,product:item.product}],'',taskCard);
+      }
+      const discard = button(tools,'捨棄草稿',() => {
+        if (!confirm('捨棄這個貨號的本機草稿，回到上次儲存的版本？')) return;
+        localStorage.removeItem(draftId);
+        reopen();
+      });
+      discard.hidden = !dirty;
+      function keepDraft(data) {
+        try {
+          localStorage.setItem(draftId,JSON.stringify(data));
+          return true;
+        } catch {
+          notice.textContent = '本機草稿儲存失敗，請勿離開，請先儲存備播內容。';
+          return false;
+        }
+      }
+      const updateVersion = profileVersions(article,profile,item,showProfile,peer => {
+        if (!confirm('將「' + personName(peer.person) + '」的設計點複製到我的草稿？會取代目前編輯內容，保留我的試穿狀態，儲存前可復原。')) return;
+        const previous = captureDraft();
+        if (keepDraft({groups:groupsFor(peer),base:baseline,previous})) reopen();
+      });
+      const restore = button(tools,'復原套用',() => {
+        if (confirm('回到套用前的草稿？套用後的修改會一併取消。') && keepDraft(draft.previous)) reopen();
+      });
+      restore.hidden = !draft?.previous;
       form.dataset.sku = prepSku(item.product);
       const check = addCheck(form,'tried','已實際試穿或體驗商品',item.tried);
       check.parentElement.classList.add('prep-tried');
@@ -1551,17 +1673,38 @@
           tab.classList.toggle('primary',i === index);
         });
       }
+      function captureDraft() {
+        const values = groupValues();
+        return {base:baseline,active:sections.findIndex(s => !s.hidden),groups:values.map((g,i) => ({
+          ...g,solution:sections[i].querySelector('[name=solution]').value,
+          ...sections[i].querySelector('[data-prep-details]').draftExtras()
+        }))};
+      }
       function preview() {
         const values = groupValues();
-        showProfile(values);
+        updateVersion(values);
         progress.textContent = groupStatus(completeGroups(values),values.length);
       }
-      form.addEventListener('input',preview);
-      form.addEventListener('click',e => {
-        if (e.target.closest('button')) queueMicrotask(preview);
-      });
-      showGroup(0);
+      showGroup(sections[draft?.active] ? draft.active : 0);
       preview();
+      let last = JSON.stringify(captureDraft().groups);
+      function edited() {
+        const data = captureDraft();
+        const serialized = JSON.stringify(data.groups);
+        if (serialized === last) return;
+        dirty = true;
+        discard.hidden = false;
+        if (!restore.hidden) data.previous = draft.previous;
+        if (keepDraft(data)) {
+          last = serialized;
+          notice.textContent = '已保留本機草稿 · 按「儲存備播內容」才會同步給團隊。';
+        }
+        preview();
+      }
+      form.addEventListener('input',e => { if (e.target !== check) edited(); });
+      form.addEventListener('click',e => {
+        if (e.target.closest('button') && !tools.contains(e.target) && e.target !== saveButton) edited();
+      });
       const saveButton = button(form,'儲存備播內容',() => {
         const values = groupValues();
         const tooLong = values.findIndex((group,i) => group.solution.length > sellingPointLimit &&
@@ -1589,18 +1732,23 @@
         }
         const finished = completeGroups(values);
         if (change(data => {
-          const id = item.id || JSON.stringify([item.product,item.person]);
           const current = findPrepAssignment(Object.values(data.assignments),item.person,prepSku(item.product));
-          if (JSON.stringify(current) !== savedSnapshot) {
-            $('#message').textContent = '此商品已有新版，請先保留草稿再重新選取貨號。';
-            return false;
-          }
+          if (JSON.stringify(groupsFor(current || {})) !== baseline &&
+              !confirm('這個貨號已經有新版。確定要用目前的草稿取代新版嗎？取消會保留草稿。')) return false;
+          const id = current?.id || item.id || JSON.stringify([item.product,item.person]);
           const previous = data.assignments[id];
-          const record = {...previous,id,person:item.person,product:item.product,prepDate:today(),groups:values,tried:check.checked};
+          const record = {...previous,id,person:item.person,product:item.product,prepDate:today(),groups:values,tried:current?.tried ?? check.checked};
+          check.checked = record.tried;
           data.assignments[id] = record;
 
         },'已儲存，備播完成 ' + finished + '/' + values.length + ' 組。')) {
           team?.resetPrep();
+          dirty = false;
+          baseline = JSON.stringify(values);
+          last = JSON.stringify(captureDraft().groups);
+          discard.hidden = restore.hidden = true;
+          localStorage.removeItem(draftId);
+          notice.textContent = '已儲存備播內容。';
           savedSnapshot = JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
           progress.textContent = groupStatus(finished,values.length);
           if (finished < values.length) showGroup(values.findIndex(group => completeGroups([group]) === 0));
@@ -1609,6 +1757,7 @@
 
         }
       });
+      saveButton.dataset.prepSave = '';
       article.append(form);
     }
 
@@ -2532,8 +2681,14 @@
       $('#control-agreements').hidden = role !== 'control';
       if (role === 'control') showAgreements($('#control-agreement-content'),false);
       if (role === 'host' && refreshTasks) {
-        team?.resetPrep();
         const productChoice = $('#product-choice');
+        const lastKey = key + ':prep-last:' + person;
+        if (!productChoice.dataset.started && !requestedProduct) {
+          let last;
+          try { last = sessionStorage.getItem(lastKey); } catch {}
+          if (last && readPrepDraft(prepDraftKey(person,last))) requestedProduct = last;
+        }
+        productChoice.dataset.started = '1';
         fillPrepProducts(productChoice,data,person,requestedProduct);
         const product = productChoice.value;
         showPrepCode(product);
@@ -2541,7 +2696,12 @@
         else lookupResult.replaceChildren();
         const records = Object.values(data.assignments);
         const item = findPrepAssignment(records,person,product);
-        list($('#my-tasks'),product && person ? [{...item,person,product}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '可直接輸入完整貨號，也可先選層級和部位＋種類。' : '商品庫暫時無法載入，請重新整理後再試。',taskCard);
+        const mounted = $('#my-tasks').firstElementChild;
+        if (product && person) { try { sessionStorage.setItem(lastKey,product); } catch {} }
+        if (!product || !person || mounted?.dataset.draftId !== prepDraftKey(person,product)) {
+          team?.resetPrep();
+          list($('#my-tasks'),product && person ? [{...item,person,product}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '可直接輸入完整貨號，也可先選層級和部位＋種類。' : '商品庫暫時無法載入，請重新整理後再試。',taskCard);
+        }
       }
       showPeers(data);
       list($('#my-logs'),newest(data.logs).filter(item => item.person === person && item.role === role),'目前沒有紀錄。',logCard);
