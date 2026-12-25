@@ -73,6 +73,14 @@
     #my-tasks textarea[name=solution]{min-height:3em}
     #my-tasks .prep-tried{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;touch-action:manipulation}
     #my-tasks .prep-tried input{width:22px;height:22px;flex:none;cursor:pointer;accent-color:var(--plum)}
+    .interaction-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:7px;margin:10px 0}
+    .interaction-choices button{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.91rem;line-height:1.5;font-weight:500}
+    .interaction-choices button[aria-pressed=true]{background:#f6e1eb;color:#772047;border-color:#af6383}
+    .interaction-choices button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
+    .pace-guide summary{cursor:pointer;font-weight:700}
+    .pace-guide p{margin:10px 0}
+    .day-test{background:#ffffffc9;border-radius:10px;padding:10px 12px;font-size:.94rem;line-height:1.55}
+    .day-test strong{display:block;color:var(--plum);margin-bottom:4px}
     #host-daily h3{margin:18px 0 8px;font-size:1.08rem;color:var(--plum)}
     .daily-part{border-left:4px solid #d5b7c5;background:#faf5f7;border-radius:10px;padding:11px 14px;margin-top:10px;overflow-wrap:anywhere}
     .daily-part[data-mode]{background:#f6f5fa;border-color:#aba6c6}
@@ -2006,11 +2014,12 @@
             const text = id === 'product' ? work.products?.join('、') : work[id];
             line(article,title + '｜' + (text?.trim() || '待完成'));
           }
+          if (work.pace?.trim()) line(article,'直播節奏筆記｜' + work.pace);
           line(article,'直播後覆盤','daily-label');
           for (const [id,title] of hostReview) {
             const basis = work[id+'Basis'];
             line(article,title + '｜' + (work[id]?.trim() || '待覆盤'));
-            if (work[id]?.trim() && basis) line(article,basis.stamp + ' · ' + basis.evidence,'muted');
+            if (work[id]?.trim() && basis) line(article,basis.stamp + ' · ' + displayGap(basis.evidence),'muted');
           }
         } else if (item.hostTasks?.plan?.tasks) {
           const {plan,checked} = item.hostTasks;
@@ -2079,11 +2088,7 @@
       return JSON.stringify([person,'host',date,'daily','']);
     }
 
-    const hostPreparation = [
-      ['interaction','互動環節','例：試穿前請觀眾留言最常遇到的穿著問題，挑一題現場示範。'],
-      ['product','商品內容'],
-      ['pace','直播節奏','例：開場 3 分鐘投票，接著試穿 5 分鐘，回答尺寸問題後再換款。']
-    ];
+    const hostPreparation = [['interaction','互動環節'],['product','商品內容']];
     const hostReview = [
       ['orders','下單轉化率','%',
         '回看商品點擊後到下單前的留言。哪個尺寸或價格疑問沒有解開？下一場要在哪個時間點先回答？',
@@ -2134,7 +2139,7 @@
         const mode = !Number.isFinite(value) ? 'missing' : !values.length ? 'first' :
           gap.delta < 0 ? 'low' : gap.delta > 0 ? 'high' : 'even';
         const action = {low:'優先調整',high:'找出做對的事',even:'持平，找出可測試的變化',first:'建立基準',missing:'待核對本場資料'}[mode];
-        const question = mode === 'low' ? low : mode === 'high' ? high :
+        const question = mode === 'low' ? low + ' 哪段仍然有效，值得保留？' : mode === 'high' ? high + ' 還有哪些顧客沒跟上？' :
           check + (mode === 'missing' ? ' 請先核對直播後台，缺資料時記下觀察，先不判斷好壞。' :
           mode === 'even' ? ' 哪個做法要保留？下場只改哪一件事來驗證？' : ' 過去 30 天沒有可比較的場次，先記錄本場做法。');
         const stamp = session ? date + ' ' + (session.time || '').slice(0,5) : date + ' 尚未同步場次';
@@ -2143,6 +2148,149 @@
           (gap.text === '—' ? '' : ' · ' + gap.text);
         return {id,title,mode,action,question,stamp,evidence};
       });
+    }
+
+    const interactionExamples = [
+      '痛點投票｜上班久坐怕捲邊還是勒腰？留言 1 或 2，先示範票多的那一項。',
+      '指定動作｜坐下、彎腰、走動，想先看哪個？照留言實測，再請大家看褲頭位置。',
+      '兩款比較｜猜猜哪款比較適合貼身裙？先投票，再用同一件裙子比較接縫。',
+      '選碼問答｜哪兩個尺寸最難選？挑一組對照尺寸表，說明怎麼取捨。',
+      '下一款接龍｜下一件想看短版還是長版？請中控統計，換款時回應選擇。'
+    ];
+
+    function interactionEditor(parent,person,date) {
+      const id = hostDayId(person,date);
+      line(parent,'點選今天要用的互動，可複選。新增或修改後可留到下次使用。','muted');
+      const choices = document.createElement('div');
+      choices.className = 'interaction-choices';
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const editor = document.createElement('div');
+      editor.hidden = true;
+      parent.append(choices,actions,editor);
+      const menu = document.createElement('div');
+      menu.className = 'interaction-choices';
+      const field = document.createElement('textarea');
+      field.className = 'prep-scene-input';
+      field.placeholder = '例如：請觀眾投票想先看哪個動作，再照結果試穿。';
+      field.setAttribute('aria-label','互動內容');
+      const controls = document.createElement('div');
+      controls.className = 'actions';
+      editor.append(menu,field,controls);
+      const feedback = line(editor,'','muted');
+      let bank = [], selected = [], editing = '', snapshot;
+      function getPlan(data) {
+        const work = data.logs[id]?.hostWork || {};
+        const recent = Object.values(data.logs).filter(row => row.role === 'host' && row.person === person &&
+          row.date < date && Array.isArray(row.hostWork?.interactionBank)).sort((a,b) => b.date.localeCompare(a.date))[0];
+        const picked = Array.isArray(work.interactionItems) && work.interactionItems.join('\n') === work.interaction ? work.interactionItems :
+          work.interaction?.trim() ? [work.interaction.trim()] : [];
+        return {bank:[...new Set([...(work.interactionBank || recent?.hostWork.interactionBank || interactionExamples),...picked])],selected:picked};
+      }
+      function commit(nextBank,nextSelected) {
+        if (date !== today() || person !== $('#person').value || role !== 'host') return;
+        if (!change(next => {
+          if (JSON.stringify(getPlan(next)) !== snapshot) {
+            $('#message').textContent = '互動內容剛有更新，請先核對再修改。';
+            return false;
+          }
+          writeHostDay(next,person,date,{interactionBank:nextBank,interactionItems:nextSelected,interaction:nextSelected.join('\n')});
+        },'互動環節已儲存。')) return;
+        editor.hidden = true;
+        const next = read();
+        renderTodayWork(next);
+        list($('#my-logs'),newest(next.logs).filter(row => row.person === person && row.role === 'host'),'目前沒有紀錄。',logCard);
+      }
+      function start(value) {
+        editing = value;
+        field.value = value;
+        feedback.textContent = '';
+        field.hidden = controls.hidden = editor.hidden = false;
+        remove.hidden = !value;
+        save.textContent = value ? '儲存修改' : '新增並選用';
+        for (const tag of menu.children) tag.setAttribute('aria-pressed',String(tag.textContent === value));
+        field.focus();
+      }
+      button(actions,'＋ 新增互動',() => { menu.replaceChildren(); start(''); });
+      const modify = button(actions,'編輯互動',() => {
+        editor.hidden = false;
+        field.hidden = controls.hidden = true;
+        menu.replaceChildren();
+        feedback.textContent = '點選要修改或刪除的互動。';
+        bank.forEach(value => button(menu,value,() => start(value)));
+      });
+      const save = button(controls,'新增並選用',() => {
+        const text = field.value.trim();
+        if (!text || (text !== editing && bank.includes(text))) {
+          feedback.textContent = text ? '已有相同互動，請直接選取。' : '請先填寫互動內容。';
+          return;
+        }
+        commit(editing ? bank.map(v => v === editing ? text : v) : [...bank,text],
+          editing ? selected.map(v => v === editing ? text : v) : [...selected,text]);
+      });
+      save.className = 'primary';
+      const remove = button(controls,'刪除互動',() => {
+        if (editing && confirm('從你的範例及今天的安排移除這項互動？過去紀錄會保留。'))
+          commit(bank.filter(v => v !== editing),selected.filter(v => v !== editing));
+      });
+      button(editor,'關閉',() => { editor.hidden = true; });
+      return data => {
+        const plan = getPlan(data);
+        const version = JSON.stringify(plan);
+        if (version === snapshot) return;
+        if (snapshot && !editor.hidden) {
+          editor.hidden = true;
+          $('#message').textContent = '互動清單已更新，請重新選擇要編輯的項目。';
+        }
+        snapshot = version;
+        bank = plan.bank;
+        selected = plan.selected;
+        modify.disabled = !bank.length;
+        choices.replaceChildren();
+        bank.forEach(value => {
+          const on = selected.includes(value);
+          const tag = button(choices,value,() => commit(bank,on ? selected.filter(v => v !== value) : [...selected,value]));
+          tag.setAttribute('aria-pressed',String(on));
+        });
+      };
+    }
+
+    function paceGuide(parent) {
+      const panel = document.createElement('details');
+      panel.className = 'daily-part pace-guide';
+      const head = document.createElement('summary');
+      head.textContent = '直播提詞卡｜問、試、選、換（選看）';
+      panel.append(head);
+      for (const [title,text] of [
+        ['問情境','「坐久了褲頭會往下捲嗎？」讓顧客知道這款適合誰，請她留言最困擾的地方。'],
+        ['試給她看','近拍設計，坐下再站起來，說明實際看見的變化和日常好處，也說清楚限制。'],
+        ['幫她選','核對商品卡和尺寸表，回答選碼、顏色、單件與組合差異，說清楚價格和怎麼下單。'],
+        ['看反應再換','摘要適合誰，回答最後一個疑問，再用下一款的差異接話。']
+      ]) line(panel,title + '｜' + text);
+      line(panel,'點擊少，先請中控確認掛對款、連結可見。再把口述換成動作，例如「先看我坐下再站起來，想看短版尺寸可以點這張商品卡」。','muted');
+      line(panel,'用相同長度的時段比較點擊率。仍低就換同需求、不同設計的款式，例如「想穿短裙但怕露褲腳？下一款看短版」。若已有點擊卻沒加購，先解答選碼疑慮。','muted');
+      parent.append(panel);
+      return panel;
+    }
+
+    const reviewExperiments = {
+      orders:[
+        '把最常被問的選碼疑慮移到第一次介紹商品時回答，價格和優惠維持不變。比較同款的下單轉化率。',
+        '保留成交前的示範，只把示範時間提前到第一次掛品。觀察同款下單轉化率能否再次提高。'
+      ],
+      basket:[
+        '先說明單件適用情境，再示範一組有實際用途的搭配，報清楚合計價格。比較客單價，也確認下單轉化率有沒有下降。',
+        '保留熱賣組合，只換搭配說法，例如從「兩件優惠」改為「上班和運動各用哪款」。核對客單價與每單件數。'
+      ],
+      cart:[
+        '把尺寸表提前到第一次掛品，實際示範怎麼挑尺寸再加入購物車。比較同款加購轉化率。',
+        '保留加購高峰前的對比動作，換成讓觀眾先投票再示範。檢查加購和下單轉化率是否一起提高。'
+      ]
+    };
+    function experimentFor(metric) {
+      const test = reviewExperiments[metric.id][metric.mode === 'high' ? 1 : 0];
+      if (metric.mode === 'missing' || metric.mode === 'first') return '先記錄本場基準，再試這個做法：' + test;
+      return test;
     }
 
     function renderHostWork(data,person,date) {
@@ -2164,8 +2312,13 @@
         const block = document.createElement('div');
         block.className = 'daily-part';
         const status = line(block,'','daily-label');
-        panel.append(block);
+        const container = id === 'pace' ? paceGuide(panel) : panel;
+        container.append(block);
         const ref = refs[id] = {title,block,status,last:''};
+        if (id === 'interaction') {
+          ref.update = interactionEditor(block,person,date);
+          return;
+        }
         if (id === 'product') {
           ref.info = line(block,'','muted');
           button(block,'編輯商品內容',() => $('#host-panel').scrollIntoView({block:'start',behavior:'smooth'}));
@@ -2174,6 +2327,13 @@
         if (!placeholder) {
           ref.evidence = line(block,'','muted');
           ref.question = line(block,'','detail');
+          const test = document.createElement('div');
+          test.className = 'day-test';
+          const name = document.createElement('strong');
+          name.textContent = '下場可以試試';
+          ref.test = document.createElement('span');
+          test.append(name,ref.test);
+          block.append(test);
         }
         const field = ref.field = document.createElement('textarea');
         field.className = 'prep-scene-input';
@@ -2205,20 +2365,24 @@
         };
       }
       const before = heading('直播前準備');
-      line(panel,'互動和節奏會自動儲存。商品內容在備播區修改並儲存後就會計入，不必重填或勾選。','muted');
+      line(panel,'選好互動、儲存商品變更就完成播前準備。提詞卡可隨時看，不用背或勾選。','muted');
       hostPreparation.forEach(row => makeRow(...row));
+      makeRow('pace','節奏筆記（選填）','例如：開場投票，再依票選結果試穿。');
       const after = heading('直播後覆盤');
+      line(panel,'每項記下做對的事、卡住的地方和可以改善的做法。下場優先挑一個改動，盡量用相同商品、時段和優惠來比較。','muted');
+      line(panel,'以下是 AI 預先撰寫的實驗建議，依指標表現選用。實際原因請回看直播和訂單驗證。','muted');
       const stamp = line(panel,'','muted');
       hostReview.forEach(([id,title]) => makeRow(id,title));
       panel.updateDay = next => {
         const p = hostProgress(next,person,date);
-        before.textContent = '直播前準備 · ' + p.before + '/3';
+        before.textContent = '直播前準備 · ' + p.before + '/' + hostPreparation.length;
         after.textContent = '直播後覆盤 · ' + p.after + '/3';
         refs.product.info.textContent = p.products.length ? '今天已編輯 ' + p.products.join('、') : '選一款今天要播的商品，更新賣點、場景痛點或好處。';
         const rows = hostReviewRows(next,personName(person),date);
         stamp.textContent = rows[0].stamp + ' · 比較本人今天最近一場與今天以前 30 天的有效場次。';
         for (const [id,ref] of Object.entries(refs)) {
-          ref.status.textContent = (p.ready(id) ? '✓ ' : '○ ') + ref.title;
+          ref.status.textContent = id === 'pace' ? ref.title : (p.ready(id) ? '✓ ' : '○ ') + ref.title;
+          ref.update?.(next);
           if (!ref.field || ref.unsaved) continue;
           const value = p.work[id] || '';
           if (document.activeElement !== ref.field) ref.field.value = ref.last = value;
@@ -2228,8 +2392,9 @@
           const basis = value.trim() && saved && saved.mode !== 'missing' ? saved : metric;
           ref.basis = basis;
           ref.status.textContent += ' · ' + basis.action;
-          ref.evidence.textContent = (basis.stamp !== metric.stamp ? basis.stamp + ' · ' : '') + basis.evidence;
+          ref.evidence.textContent = (basis.stamp !== metric.stamp ? basis.stamp + ' · ' : '') + displayGap(basis.evidence);
           ref.question.textContent = basis.question;
+          ref.test.textContent = experimentFor({...basis,id});
           ref.block.dataset.mode = basis.mode;
         }
       };
@@ -2242,10 +2407,10 @@
         const {before,after,ready} = hostProgress(data,person,date);
         const summary = (title,fields,count) => {
           const pending = fields.filter(([id]) => !ready(id)).map(([,name]) => name);
-          return title + ' ' + count + '/3' + (pending.length ? ' · 待完成 ' + pending.join('、') : ' · 已完成');
+          return title + ' ' + count + '/' + fields.length + (pending.length ? ' · 待完成 ' + pending.join('、') : ' · 已完成');
         };
         return {
-          recorded:entries.length > 0 || before > 0,done:before === 3 && after === 3,
+          recorded:entries.length > 0 || before > 0,done:before === hostPreparation.length && after === hostReview.length,
           tasks:[summary('直播前準備',hostPreparation,before),summary('直播後覆盤',hostReview,after)]
         };
       }
@@ -2400,6 +2565,10 @@
       return unit === '%' ? value.toFixed(2) + '%' : 'NT$' + Math.round(value).toLocaleString('zh-TW');
     }
 
+    function displayGap(text) {
+      return String(text || '').replace(/\s*個百分點/g,'%');
+    }
+
     function kpiDelta(latest,average,unit) {
       if (!Number.isFinite(latest) || !Number.isFinite(average)) return {text:'—',delta:0};
       // Compare the displayed figures so the difference agrees with the two visible columns.
@@ -2407,7 +2576,7 @@
       const visible = value => scale === 100 ? Math.round(Number(value.toFixed(2))*100) : Math.round(value);
       const delta = visible(latest) - visible(average);
       if (!delta) return {text:'持平',delta};
-      const amount = unit === '%' ? (Math.abs(delta)/100).toFixed(2) + ' 個百分點'
+      const amount = unit === '%' ? (Math.abs(delta)/100).toFixed(2) + '%'
         : 'NT$' + Math.abs(delta).toLocaleString('zh-TW');
       return {text:(delta > 0 ? '+' : '−') + amount,delta};
     }
