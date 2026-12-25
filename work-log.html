@@ -59,6 +59,8 @@
     .prep-saved-pairs{display:grid;gap:8px;margin:7px 0 12px}
     .prep-saved-pair{border-radius:10px;text-align:left;white-space:normal;overflow-wrap:anywhere}
     .prep-saved-pair span{display:block;margin-top:3px;font-size:.86rem;font-weight:450}
+    #my-tasks .actions button{max-width:100%;overflow-wrap:anywhere;text-align:left}
+    #my-tasks textarea[name=solution]{min-height:3em}
   </style>
 </head>
 <body>
@@ -1182,6 +1184,14 @@
     $('#prep-sheet-retry').onclick = () => syncPrepRows($('#person').value);
 
 
+    const sellingPointLimit = 15;
+    function designTitle(index,solution = '') {
+      const text = solution.trim().replace(/\s+/g,' ');
+      const chars = Array.from(text);
+      const summary = chars.length > sellingPointLimit ? chars.slice(0,sellingPointLimit).join('') + '…' : text;
+      return '設計點 ' + (index + 1) + (summary ? '｜' + summary : '');
+    }
+
     function taskCard(parent, item, managerView) {
       const savedGroups = groupsFor(item);
       const groups = !managerView && !savedGroups.length ? [{}] : savedGroups;
@@ -1198,7 +1208,7 @@
         detail.append(summary);
         groups.forEach((group,index) => {
           if (!hostFields.some(([name]) => group[name]) && !group.sceneDetails?.length) return;
-          line(detail,'設計點' + (index + 1),'muted');
+          line(detail,designTitle(index,group.solution),'muted');
           hostFields.forEach(([name,label]) => {
             if (name === 'solution' && group[name]) {
               line(detail,label + '\n' + group[name]);
@@ -1236,10 +1246,15 @@
         const fieldset = document.createElement('fieldset');
         fieldset.className = 'topic-group';
         const legend = document.createElement('legend');
-        legend.textContent = '設計點' + (index + 1);
+        legend.textContent = designTitle(index);
         fieldset.append(legend);
         addField(fieldset,hostFields[0],group.solution);
         const solution = fieldset.querySelector('[name=solution]');
+        solution.maxLength = sellingPointLimit;
+        solution.rows = 1;
+        const counter = document.createElement('small');
+        counter.className = 'muted';
+        solution.parentElement.append(counter);
         const hint = document.createElement('p');
         hint.className = 'muted';
         hint.textContent = '請先填寫本組賣點，才能選擇問題、填寫場景痛點與好處。';
@@ -1249,6 +1264,10 @@
         addProblemChoices(details,group,form.dataset.sku);
         addSceneChoices(details,group,form.dataset.sku);
         function updateLock() {
+          tab.textContent = designTitle(index,solution.value);
+          const length = solution.value.length;
+          counter.textContent = length + ' / ' + sellingPointLimit + ' 字' +
+            (length > sellingPointLimit ? '（保留原文，修改時請精簡至 15 字內）' : '');
           const locked = !solution.value.trim();
           hint.hidden = !locked;
           details.hidden = locked;
@@ -1298,6 +1317,14 @@
       showGroup(0);
       const saveButton = button(form,'儲存備播內容',() => {
         const values = groupValues();
+        const tooLong = values.findIndex((group,i) => group.solution.length > sellingPointLimit &&
+          group.solution !== groups[i]?.solution?.trim());
+        if (tooLong >= 0) {
+          showGroup(tooLong);
+          sections[tooLong].querySelector('[name=solution]').focus();
+          $('#message').textContent = '請將第 ' + (tooLong + 1) + ' 組賣點精簡至 15 字內。';
+          return;
+        }
         const missing = values.findIndex(group => !group.solution);
         if (missing >= 0) {
           showGroup(missing);
