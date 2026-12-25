@@ -131,7 +131,7 @@
         <div id="product-lookup-result" aria-live="polite"></div>
       </section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">先填賣點並選出要解決的問題，再選生活場景、輸入痛點。最後寫一次這個賣點帶來的好處。</p><div id="my-tasks"></div><div id="team-peers"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
+      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">先填賣點，選出賣點要解決的問題，再選生活場景、輸入痛點。最後寫一次這個賣點帶來的好處。</p><div id="my-tasks"></div><div id="team-peers"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section id="routine-form">
         <h2 id="log-title"></h2>
@@ -867,7 +867,7 @@
 
     function updateProblems(id,label,remove) {
       if (remove ? !id : !sceneComparison(label)) {
-        optionFeedback.textContent = '請填寫要解決的問題。';
+        optionFeedback.textContent = '請填寫賣點要解決的問題。';
         return;
       }
       const result = change(state => {
@@ -891,15 +891,15 @@
     function addProblemChoices(fieldset,group,sku) {
       const heading = document.createElement('div');
       heading.className = 'prep-option-heading';
-      heading.textContent = '要解決的問題（可複選）';
+      heading.textContent = '賣點要解決的問題（可複選）';
       button(heading,'編輯問題',() => openOptionsEditor('problem','',{fieldset}));
       const tags = document.createElement('div');
       tags.className = 'scene-tags';
       tags.setAttribute('role','group');
-      tags.setAttribute('aria-label','要解決的問題（可複選）');
+      tags.setAttribute('aria-label','賣點要解決的問題（可複選）');
       const hint = document.createElement('p');
       hint.className = 'muted prep-option-hint';
-      hint.textContent = '用「編輯問題」新增這個設計想解決的問題。';
+      hint.textContent = '用「編輯問題」新增賣點要解決的問題。';
       const input = document.createElement('input');
       input.type = 'hidden';
       input.name = 'problems';
@@ -944,7 +944,7 @@
       editor = {kind,context,form,sku:form.dataset.sku};
       const library = prepLibrary(read(),editor.sku);
       const problem = kind === 'problem';
-      const label = problem ? '要解決的問題' : '生活場景';
+      const label = problem ? '賣點要解決的問題' : '生活場景';
       $('#prep-options-title').textContent = '編輯' + label;
       $('#prep-option-label').textContent = label;
       optionForm.elements.label.maxLength = problem ? 200 : 60;
@@ -1149,7 +1149,7 @@
         groups.forEach((group,index) => {
           if (!hostFields.some(([name]) => group[name]) && !group.sceneDetails?.length) return;
           line(detail,'設計點 ' + (index + 1) + '｜' + (group.solution || ''),'muted');
-          if (group.problems?.length) line(detail,'要解決的問題：' + group.problems.map(item => item.label).join('、'));
+          if (group.problems?.length) line(detail,'賣點要解決的問題：' + group.problems.map(item => item.label).join('、'));
           for (const {scene,pain} of sceneRows(group)) {
             if (scene || pain) line(detail,[scene && '生活場景：' + scene,pain && '痛點：' + pain].filter(Boolean).join('\n'));
           }
