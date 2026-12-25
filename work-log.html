@@ -1098,11 +1098,17 @@
       line(parent,hostFields[2][1],'prep-scene-heading');
       parent.append(list,stored);
       const addButton = button(parent,'＋ 新增好處',() => {
-        items.push({text:'',rows:[],open:true});
+        let pending = items.find(item => !item.text.trim());
+        if (!pending) {
+          pending = {text:'',rows:[],auto:true};
+          items.push(pending);
+        }
+        pending.open = true;
         render();
+        list.children[items.indexOf(pending)].querySelector('textarea').focus();
       });
       function save() {
-        stored.value = JSON.stringify(items.filter(item => item.text.trim() || item.rows.length)
+        stored.value = JSON.stringify(items.filter(item => item.text.trim() || (!item.auto && item.rows.length))
           .map(item => ({text:item.text.trim(),links:item.rows.map(row => pairs.indexOf(row))})));
       }
       function render() {
@@ -1110,12 +1116,21 @@
         const available = pairs.filter(row => row.scene && row.pain);
         addButton.disabled = !available.length;
         if (!available.length) line(list,'先加入場景痛點，再選擇每個好處對應的組合。','muted');
-        if (!items.length && available.length) items.push({text:'',rows:[],open:true});
+        if (!items.length && available.length) items.push({text:'',rows:[],open:true,auto:true});
         for (const item of items) {
+          if (item.auto || (!item.rows.length && !item.text.trim() && item.auto !== false)) {
+            item.rows = available.slice();
+            item.auto = !item.text.trim();
+          }
           const {details,refresh} = benefitSummary(list,item);
           details.open = item.open ?? (!item.text || !item.rows.length);
           details.ontoggle = () => { item.open = details.open; };
-          line(details,'選擇這個好處對應的場景痛點（可複選）','muted');
+          const hint = line(details,'','muted');
+          function pairingHint() {
+            hint.textContent = item.rows.length ? '可直接填寫好處，點選標籤調整對應的場景痛點。' :
+              available.length ? '請至少選一組場景痛點，才能完成這筆好處。' : '請先在上方加入場景痛點。';
+          }
+          pairingHint();
           const tags = document.createElement('div');
           tags.className = 'scene-tags';
           details.append(tags);
@@ -1125,14 +1140,19 @@
           field.setAttribute('aria-label','獲得的好處');
           field.maxLength = Math.max(1000,item.text.length);
           field.value = item.text;
-          field.disabled = !item.rows.length;
-          field.oninput = () => { item.text = field.value; refresh(); save(); };
+          field.oninput = () => {
+            item.text = field.value;
+            if (item.text.trim()) item.auto = false;
+            refresh();
+            save();
+          };
           for (const row of available) {
             const tag = chip(tags,sceneLabel(row),row.scene,() => {
               if (item.rows.includes(row)) item.rows = item.rows.filter(r => r !== row);
               else item.rows.push(row);
               tag.setAttribute('aria-pressed',String(item.rows.includes(row)));
-              field.disabled = !item.rows.length;
+              item.auto = false;
+              pairingHint();
               refresh();
               save();
             },item.rows.includes(row));
@@ -1156,10 +1176,10 @@
       }
       return {render,unlink(row) {
         const linked = items.filter(item => item.rows.includes(row));
-        if (linked.length && !confirm('移除這組場景痛點也會解除與 ' + linked.length + ' 筆好處的配對，文字會保留。')) return false;
+        if (linked.some(item => item.text.trim()) && !confirm('移除這組場景痛點也會解除與 ' + linked.length + ' 筆好處的配對，文字會保留。')) return false;
         for (const item of linked) {
           item.rows = item.rows.filter(r => r !== row);
-          if (!item.rows.length) item.open = true;
+          if (!item.rows.length) { item.open = true; item.auto = !item.text.trim(); }
         }
         return true;
       }};
