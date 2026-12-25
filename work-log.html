@@ -85,7 +85,12 @@
     .plan-tools input[type=checkbox]{width:22px;height:22px;margin:0}
     .daily-part.review{background:#f7f6fb;border-color:#aaa3c6}
     .daily-part.review[data-done=true]{background:#eef7f1;border-color:#438362}
-    .daily-part.rhythm textarea.prep-scene-input{min-height:11em}
+    .daily-part.rhythm{margin-bottom:10px}
+    .rhythm .daily-label{flex:1;min-width:135px;white-space:pre-wrap}
+    .rhythm .plan-tools{margin-bottom:8px}
+    .rhythm .rhythm-cue{white-space:pre-wrap;margin:8px 0 0;border-top:1px solid #c4ded6;padding-top:8px;color:#265c52;font-size:.91rem}
+    .rhythm .actions button{font-size:.88rem;padding-inline:10px}
+    .rhythm button:disabled{opacity:.5;cursor:default}
     #host-daily h3{margin:18px 0 8px;font-size:1.08rem;color:var(--plum)}
     .daily-part{border-left:4px solid #d5b7c5;background:#faf5f7;border-radius:10px;padding:11px 14px;margin-top:10px;overflow-wrap:anywhere}
     .daily-part .daily-label{font-weight:700;margin:0}
@@ -2096,10 +2101,137 @@
       ['cart','加購轉化率','讓顧客更容易選。掛品時對照商品卡展示顏色、尺寸，帶著觀眾操作一次加購。']
     ];
     const rhythmTemplate = [
-      '開｜開場：用一句生活情境吸引觀眾，再預告今天要實測什麼。',
-      '述｜述品：近拍設計、實際試穿，說明解決什麼痛點、適合誰、怎麼選。',
-      '問｜互動：請觀眾選下一個示範動作，回應疑問後再決定補充或換款。'
-    ].join('\n');
+      {theme:'開｜開場',duration:'30 秒',content:'用一句生活情境開場，問「久坐時，你更怕捲邊還是勒腰？」預告接下來要做的實測。',cue:'有人回應就接著示範；反應少時換成實物近拍，先讓觀眾看到差異。'},
+      {theme:'述｜述品',duration:'2～3 分鐘',content:'近拍設計，試穿後坐下再起身。說明顧客能得到什麼好處、適合誰、尺寸怎麼選。',cue:'點擊少先確認掛品，再換一種示範。若仍無起色，換同需求、不同設計的款式。'},
+      {theme:'問｜互動與過品',duration:'1 分鐘',content:'挑一個留言回答，對照商品卡說明選碼和價格，再請觀眾選下一款。',cue:'還有人問尺寸就多留一輪。問題答完、互動放緩時，說明下一款的差異再換品。'}
+    ];
+    const rhythmFields = [
+      ['theme','段落主軸','例如：試穿比較'],
+      ['duration','預計時間（選填）','例如：2 分鐘'],
+      ['content','內容與話術','要說什麼？要做哪個示範？'],
+      ['cue','過品時機與接法','什麼情況繼續講、進下一段或換款？用哪句話銜接？']
+    ];
+
+    function rhythmText(rows) {
+      return rows.map((row,i) => [
+        (i+1) + '. ' + (row.theme || '未命名段落') + (row.duration ? ' · ' + row.duration : ''),
+        row.content,row.cue && '過品時機｜' + row.cue
+      ].filter(Boolean).join('\n')).join('\n\n');
+    }
+
+    function rhythmRows(plans) {
+      if (plans.paceSections?.length && rhythmText(plans.paceSections) === plans.pace)
+        return structuredClone(plans.paceSections);
+      if (!plans.pace.trim()) return structuredClone(rhythmTemplate);
+      const lines = plans.pace.split('\n');
+      const matched = lines.map(text => text.match(/^([開述問]｜[^：]+)：(.+)$/));
+      if (matched.every(Boolean)) return matched.map(([,theme,content]) => ({theme,content,duration:'',cue:''}));
+      return [{theme:'我的直播節奏',duration:'',content:plans.pace,cue:''}];
+    }
+
+    function rhythmEditor(parent,person,date) {
+      line(parent,'時間與話術可自行調整，修改會自動儲存並沿用到下一場。','muted');
+      const listBox = document.createElement('div');
+      const controls = document.createElement('div');
+      controls.className = 'actions';
+      parent.append(listBox,controls);
+      let rows, snapshot, active = -1, failed = false;
+      const warning = line(parent,'','muted');
+      function persist() {
+        const pace = rhythmText(rows);
+        const ok = role === 'host' && person === $('#person').value && date === today() && change(next => {
+          if (personalPlans(next,person,date).pace !== snapshot) return false;
+          writeHostDay(next,person,date,{pace,paceSections:structuredClone(rows)});
+        },'直播節奏已自動儲存。');
+        failed = !ok;
+        warning.textContent = ok ? '' : '未儲存。日期、人員或內容可能已更新，請先複製保留文字，再重新開啟。';
+        if (!ok) return false;
+        snapshot = pace;
+        const data = read();
+        renderTodayWork(data);
+        list($('#my-logs'),newest(data.logs).filter(item => item.person === person && item.role === 'host'),'目前沒有紀錄。',logCard);
+        return true;
+      }
+      function replace(next,index) {
+        const previous = rows;
+        rows = next;
+        if (!persist()) { rows = previous; return; }
+        active = index;
+        render();
+      }
+      function move(index,step) {
+        const next = rows.slice();
+        const dest = index + step;
+        if (!next[dest]) return;
+        [next[index],next[dest]] = [next[dest],next[index]];
+        replace(next,next.indexOf(rows[active]));
+      }
+      function render() {
+        listBox.replaceChildren();
+        rows.forEach((row,i) => {
+          const block = document.createElement('div');
+          block.className = 'daily-part rhythm';
+          listBox.append(block);
+          const bar = document.createElement('div');
+          bar.className = 'plan-tools';
+          block.append(bar);
+          const title = line(bar,'','daily-label');
+          const refreshTitle = () => title.textContent = (i+1) + ' · ' + (row.theme || '未命名段落') +
+            (row.duration ? '　' + row.duration : '');
+          refreshTitle();
+          button(bar,i === active ? '完成編輯' : '編輯段落',() => {
+            if (failed && !persist()) return;
+            active = i === active ? -1 : i;
+            render();
+          });
+          if (i !== active) {
+            line(block,row.content || '點「編輯段落」填寫內容。','plan-text');
+            line(block,'過品時機｜' + (row.cue || '待安排'),'rhythm-cue');
+            return;
+          }
+          for (const [key,label,hint] of rhythmFields) {
+            const wrap = document.createElement('label');
+            const field = document.createElement(key === 'theme' || key === 'duration' ? 'input' : 'textarea');
+            field.value = row[key] || '';
+            field.placeholder = hint;
+            field.maxLength = Math.max(field.value.length,key === 'duration' ? 40 : key === 'theme' ? 100 : 2000);
+            field.setAttribute('aria-label',label);
+            field.oninput = () => {
+              row[key] = field.value;
+              refreshTitle();
+              persist();
+            };
+            wrap.append(label,field);
+            block.append(wrap);
+          }
+          const actions = document.createElement('div');
+          actions.className = 'actions';
+          block.append(actions);
+          button(actions,'↑ 上移',() => move(i,-1)).disabled = i === 0;
+          button(actions,'↓ 下移',() => move(i,1)).disabled = i === rows.length-1;
+          button(actions,'刪除段落',() => {
+            if (confirm('刪除這個段落？')) replace(rows.filter((_,j) => j !== i),-1);
+          }).disabled = rows.length === 1;
+        });
+      }
+      button(controls,'＋ 新增段落',() => {
+        replace([...rows,{theme:'',duration:'',content:'',cue:''}],rows.length);
+        listBox.querySelector('input')?.focus();
+      });
+      button(controls,'還原模板',() => {
+        if (confirm('將個人節奏全部替換為「開、述、問」三段模板？')) replace(structuredClone(rhythmTemplate),-1);
+      });
+      return (data,plans) => {
+        if (plans.pace === snapshot) return;
+        if (active !== -1 || failed) {
+          warning.textContent = '另一處已更新節奏，請先保留目前文字再重新載入。';
+          return;
+        }
+        snapshot = plans.pace;
+        rows = rhythmRows(plans);
+        render();
+      };
+    }
 
     function personalPlans(data,person,date) {
       const plans = {};
@@ -2108,6 +2240,7 @@
       for (const id of ['pace',...hostReview.map(([id]) => id)]) {
         const source = rows.find(row => typeof row.hostWork[id] === 'string');
         plans[id] = source?.hostWork[id] ?? '';
+        if (id === 'pace') plans.paceSections = source?.hostWork.paceSections;
       }
       return plans;
     }
@@ -2268,15 +2401,14 @@
           button(block,'編輯商品內容',() => $('#host-panel').scrollIntoView({block:'start',behavior:'smooth'}));
           return;
         }
-        const rhythm = id === 'pace';
-        block.className += rhythm ? ' rhythm' : ' review';
+        block.className += ' review';
         if (direction) line(block,direction,'muted');
         const text = line(block,'','plan-text');
         const field = document.createElement('textarea');
         field.className = 'prep-scene-input';
-        field.setAttribute('aria-label',rhythm ? '我的直播節奏' : title + '的做法');
+        field.setAttribute('aria-label',title + '的做法');
         field.maxLength = 2000;
-        field.placeholder = rhythm ? rhythmTemplate : '寫下自己有效的做法，之後可以繼續沿用。';
+        field.placeholder = '寫下自己有效的做法，之後可以繼續沿用。';
         field.hidden = true;
         block.append(field);
         const tools = document.createElement('div');
@@ -2284,7 +2416,7 @@
         block.append(tools);
         const edit = button(tools,'',() => {
           if (field.hidden) {
-            field.value = ref.value || (rhythm ? rhythmTemplate : '');
+            field.value = ref.value;
             field.hidden = false;
             text.hidden = true;
             edit.textContent = '完成編輯';
@@ -2295,22 +2427,13 @@
             ref.update(read());
           }
         });
-        const restore = rhythm && button(tools,'還原模板',() => {
-          if (confirm('將目前的節奏還原為「開、述、問」模板？')) {
-            field.value = rhythmTemplate;
-            save(false);
-          }
-        });
-        let check;
-        if (!rhythm) {
-          const label = document.createElement('label');
-          check = document.createElement('input');
-          check.type = 'checkbox';
-          check.setAttribute('aria-label',title + '已覆盤');
-          label.append(check,'已覆盤');
-          tools.append(label);
-          check.onchange = () => { if (!save(true)) check.checked = !check.checked; };
-        }
+        const label = document.createElement('label');
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.setAttribute('aria-label',title + '已覆盤');
+        label.append(check,'已覆盤');
+        tools.append(label);
+        check.onchange = () => { if (!save(true)) check.checked = !check.checked; };
         function save(tick) {
           if (date !== today() || role !== 'host' || person !== $('#person').value) {
             $('#message').textContent = '日期或主播已切換，請重新選擇後再編輯。';
@@ -2338,11 +2461,10 @@
           const value = (plans || personalPlans(next,person,date))[id];
           if (field.hidden || ref.value === undefined) ref.value = value;
           if (field.hidden) {
-            text.textContent = value.trim() || (rhythm ? rhythmTemplate : '');
+            text.textContent = value.trim();
             text.hidden = !text.textContent;
-            edit.textContent = rhythm ? '編輯節奏' : value.trim() ? '編輯做法' : '＋ 紀錄做法';
+            edit.textContent = value.trim() ? '編輯做法' : '＋ 紀錄做法';
           }
-          if (restore) restore.hidden = !value || value === rhythmTemplate;
           if (check) {
             check.checked = (p || hostProgress(next,person,date)).ready(id);
             block.dataset.done = String(check.checked);
@@ -2353,7 +2475,7 @@
       line(panel,'選好互動、儲存商品變更就完成播前準備。','muted');
       hostPreparation.forEach(row => makeRow(...row));
       heading('直播中的節奏');
-      makeRow('pace','我的直播節奏','可自由增減段落、調整順序和話術。編輯後會沿用到下一場，不列入完成進度。');
+      refs.pace = {update:rhythmEditor(panel,person,date)};
       const after = heading('直播後覆盤');
       line(panel,'做法有效就繼續沿用。每項看完後勾選「已覆盤」，不用重寫。','muted');
       hostReview.forEach(row => makeRow(...row));
