@@ -105,6 +105,21 @@
     .pain-actions{flex-wrap:wrap}
     #my-tasks .pain-actions button{flex:1 0 auto;text-align:center;border-radius:999px}
     .pain-custom input{flex:1;min-width:0;margin:0}
+    .product-profile{display:grid;grid-template-columns:clamp(92px,22%,160px) minmax(0,1fr);align-items:start;gap:14px;margin:6px 0 16px}
+    .product-profile .prep-current-image{width:100%;border-radius:14px;margin:0}
+    .point-profile{padding:9px 0;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+    .point-profile:first-child{padding-top:0}
+    .point-profile:last-child{border-bottom:0}
+    .point-profile h3{color:var(--plum);font-size:1.05rem}
+    .point-profile h3 small{margin-right:8px}
+    .point-profile p.muted{margin:6px 0 0;font-size:.8rem}
+    .point-profile .scene-tags{gap:5px;margin:6px 0}
+    .point-profile .scene-tag{min-height:28px;font-size:.84rem;padding:3px 10px}
+    .point-profile .benefit-item{margin:6px 0;padding:6px 9px;border-radius:12px}
+    .point-profile summary{cursor:pointer}
+    .point-profile .benefit-item summary strong{font-size:.94rem}
+    .prep-editor-title{border-top:1px solid var(--line);padding-top:14px}
+    @media(max-width:520px){.product-profile{grid-template-columns:76px minmax(0,1fr);gap:9px}.point-profile .benefit-item summary strong{display:block;margin:4px 0 0}}
     .design-benefit{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
     .design-benefit label{font-weight:700}
     .design-benefit textarea{font-weight:400}
@@ -588,7 +603,7 @@
       image.alt = '';
       image.loading = 'lazy';
       image.decoding = 'async';
-      image.onerror = () => image.replaceWith(fallback);
+      image.onerror = () => { fallback.className = image.className + ' prep-thumb-empty'; image.replaceWith(fallback); };
       image.src = source;
       return image;
     }
@@ -782,14 +797,12 @@
       const code = prepSku(sku);
       const libraries = data.prepBySku ||= {};
       if (Object.hasOwn(libraries,code)) return libraries[code];
-      const problems = new Map();
       const scenes = new Map();
       const names = new Set();
       const legacy = prepScenes(data);
       for (const record of Object.values(data.assignments)) {
         if (prepSku(record.product) !== code) continue;
         for (const group of groupsFor(record)) {
-          for (const problem of group.problems || []) problems.set(problem.id,problem);
           for (const name of group.scenes || []) if (name) names.add(name);
           const details = group.sceneDetails?.length ? group.sceneDetails :
             [{scene:group.scenes?.[0],pain:group.pain,value:group.value}];
@@ -807,7 +820,7 @@
           }
         }
       }
-      const library = {prepProblems:[...problems.values()],prepScenes:[...scenes.values()],prepSceneNames:[...names]};
+      const library = {prepScenes:[...scenes.values()],prepSceneNames:[...names]};
       Object.defineProperty(libraries,code,{value:library,enumerable:true,writable:true,configurable:true});
       return library;
     }
@@ -870,59 +883,57 @@
     const removeOption = $('#prep-option-delete');
     let editor = null;
 
-    function prepProblems(data) {
-      return data.prepProblems || [];
-    }
-
     function updateProblems(id,label,remove) {
+      const {choices,apply} = editor.context;
       if (remove ? !id : !sceneComparison(label)) {
         optionFeedback.textContent = '請填寫賣點要解決的問題。';
         return;
       }
-      const result = change(state => {
-        const data = prepLibrary(state,editor.sku);
-        const entries = prepProblems(data);
-        if (!remove && entries.some(item => item.id !== id && sceneComparison(item.label) === sceneComparison(label))) {
-          optionFeedback.textContent = '已有相同的問題。';
-          return false;
-        }
-        data.prepProblems = id ? entries.flatMap(item => item.id !== id ? [item] : remove ? [] : [{id,label}])
-          : [...entries,{id:crypto.randomUUID(),label}];
-      },remove ? '已刪除問題。' : '已儲存問題。');
-      if (!result) {
-        optionFeedback.textContent ||= $('#message').textContent;
+      if (!remove && [...choices.values()].some(item => item.id !== id && sceneComparison(item.label) === sceneComparison(label))) {
+        optionFeedback.textContent = '這個賣點已有相同的問題。';
         return;
       }
-      editor.form.querySelectorAll('[data-prep-details]').forEach(group => group.dispatchEvent(new Event('prep-problems-changed')));
+      apply(id,label,remove);
       optionDialog.close();
     }
 
-    function addProblemChoices(fieldset,group,sku) {
+    function addProblemChoices(fieldset,group) {
       const heading = document.createElement('div');
       heading.className = 'prep-option-heading';
       heading.textContent = '賣點要解決的問題（可複選）';
-      button(heading,'編輯問題',() => openOptionsEditor('problem',{fieldset}));
+      button(heading,'新增／編輯問題',() => openOptionsEditor('problem',{fieldset,choices,apply}));
       const tags = document.createElement('div');
       tags.className = 'scene-tags';
       tags.setAttribute('role','group');
       tags.setAttribute('aria-label','賣點要解決的問題（可複選）');
       const hint = document.createElement('p');
       hint.className = 'muted prep-option-hint';
-      hint.textContent = '用「編輯問題」新增賣點要解決的問題。';
+      hint.textContent = '新增這個賣點要解決的問題，新增後會自動勾選。';
       const input = document.createElement('input');
       input.type = 'hidden';
       input.name = 'problems';
       fieldset.append(heading,tags,hint,input);
       const selected = new Map((group.problems || []).map(item => [item.id,item]));
+      const choices = new Map((group.problemOptions || []).map(item => [item.id,item]));
+      for (const [id,item] of selected) choices.set(id,item);
       const legacy = group.problems == null && !!group.solution && !!group.pain && !!group.value;
       let touched = false;
 
-      function render() {
-        const choices = new Map(prepProblems(prepLibrary(read(),sku)).map(item => [item.id,item]));
-        for (const [id,item] of selected) {
-          if (choices.has(id)) selected.set(id,choices.get(id));
-          else choices.set(id,item);
+      function apply(id,label,remove) {
+        touched = true;
+        if (remove) {
+          choices.delete(id);
+          selected.delete(id);
+        } else {
+          const item = {id:id || crypto.randomUUID(),label};
+          choices.set(item.id,item);
+          if (!id || selected.has(id)) selected.set(item.id,item);
         }
+        render();
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+
+      function render() {
         tags.replaceChildren();
         hint.hidden = choices.size > 0;
         [...choices.values()].forEach((item,index) => {
@@ -940,10 +951,9 @@
       }
 
       function storeProblems() {
-        input.value = JSON.stringify(legacy && !touched ? {} : {problems:[...selected.values()]});
+        input.value = JSON.stringify(legacy && !touched ? {} : {problems:[...selected.values()],problemOptions:[...choices.values()]});
       }
 
-      fieldset.addEventListener('prep-problems-changed',render);
       render();
     }
 
@@ -951,15 +961,14 @@
     function openOptionsEditor(kind,context) {
       const form = context.fieldset.closest('form');
       editor = {kind,context,form,sku:form.dataset.sku};
-      const library = prepLibrary(read(),editor.sku);
       const problem = kind === 'problem';
       const label = problem ? '賣點要解決的問題' : '生活場景';
       $('#prep-options-title').textContent = '編輯' + label;
       $('#prep-option-label').textContent = label;
       optionForm.elements.label.maxLength = problem ? 200 : 60;
       optionForm.elements.label.placeholder = problem ? '' : '例如：上班、逛街、旅行（填一個場景）';
-      const choices = problem ? prepProblems(library).map(item => [item.id,item.label]) :
-        sceneNames(library).filter(name => !commonScenes.includes(name)).map(name => [name,name]);
+      const choices = problem ? [...context.choices.values()].map(item => [item.id,item.label]) :
+        sceneNames(prepLibrary(read(),editor.sku)).filter(name => !commonScenes.includes(name)).map(name => [name,name]);
       const tags = $('#edit-tags');
       tags.replaceChildren();
       function choose(id) {
@@ -981,10 +990,10 @@
     function fillOptionEditor() {
       const entry = optionForm.elements.entry.value;
       optionForm.elements.label.value = editor.kind === 'problem'
-        ? prepProblems(prepLibrary(read(),editor.sku)).find(record => record.id === entry)?.label || '' : entry;
+        ? editor.context.choices.get(entry)?.label || '' : entry;
       $('button[type=submit]',optionForm).textContent = entry ? '儲存修改' : '新增';
       removeOption.hidden = !entry;
-      optionFeedback.textContent = '';
+      optionFeedback.textContent = editor.kind === 'problem' ? '只套用到本設計點，請按「儲存備播內容」一起儲存。' : '';
     }
 
     function updateOptions(remove) {
@@ -1380,16 +1389,24 @@
       const article = card(parent,item.product,status);
       const thumbnail = prepThumbnail(item.product);
       thumbnail.classList.add('prep-current-image');
-      article.append(thumbnail);
-      if (managerView) {
-        const detail = document.createElement('details');
-        const summary = document.createElement('summary');
-        summary.textContent = '查看備播內容';
-        if (item.tried) line(detail,'已實際試穿或體驗商品');
-        detail.append(summary);
-        groups.forEach((group,index) => {
-          if (!hostFields.some(([name]) => group[name]) && !group.sceneDetails?.length) return;
-          line(detail,'設計點 ' + (index + 1) + '｜' + (group.solution || ''),'muted');
+      const profile = document.createElement('div');
+      profile.className = 'product-profile';
+      const info = document.createElement('div');
+      profile.append(thumbnail,info);
+      article.append(profile);
+      function showProfile(values) {
+        const opened = new Set([...info.querySelectorAll('details')].filter(el => el.open).map(el => el.dataset.key));
+        info.replaceChildren();
+        values.forEach((group,index) => {
+          if (!group.solution && !group.pain && !group.value && !group.sceneDetails?.length) return;
+          const detail = document.createElement('div');
+          detail.className = 'point-profile';
+          info.append(detail);
+          const title = document.createElement('h3');
+          const number = document.createElement('small');
+          number.textContent = '設計點 ' + (index+1);
+          title.append(number,group.solution || '');
+          detail.append(title);
           if (group.problems?.length) {
             line(detail,'賣點要解決的問題','muted');
             const tags = document.createElement('div');
@@ -1398,7 +1415,13 @@
             group.problems.forEach((problem,i) => colorSceneTag(chip(tags,problem.label,''),i));
           }
           const pairs = sceneRows(group).filter(row => row.pain);
-          const items = benefitRows(group,pairs);
+          const items = benefitRows(group,pairs).filter(item => item.text.trim());
+          const scenes = document.createElement('div');
+          scenes.className = 'scene-tags';
+          for (const name of new Set(pairs.map(row => row.scene).filter(Boolean))) {
+            chip(scenes,name + ' · ' + pairs.filter(row => row.scene === name).length,name);
+          }
+          if (scenes.children.length) { line(detail,'生活場景 · ' + pairs.length + ' 組痛點','muted'); detail.append(scenes); }
           for (const item of items) {
             const {details} = benefitSummary(detail,item);
             const tags = document.createElement('div');
@@ -1417,12 +1440,21 @@
             detail.append(more);
             other.forEach(row => chip(tags,sceneLabel(row),row.scene));
           }
+          [...detail.querySelectorAll('details')].forEach((el,i) => {
+            el.dataset.key = index + '-' + i;
+            el.open = opened.has(el.dataset.key);
+          });
         });
-        article.append(detail);
+        if (!info.children.length) line(info,managerView ? '尚未填寫設計點' : '在下方新增賣點，這裡會即時顯示商品資料。','muted');
+      }
+      if (managerView) {
+        showProfile(groups);
+        if (item.tried) line(article,'已實際試穿或體驗商品','muted');
         return;
       }
 
       const form = document.createElement('form');
+      line(form,'新增與編輯設計點','prep-editor-title');
       form.dataset.sku = prepSku(item.product);
       const check = addCheck(form,'tried','已實際試穿或體驗商品',item.tried);
       check.parentElement.classList.add('prep-tried');
@@ -1466,7 +1498,7 @@
         const details = document.createElement('div');
         details.dataset.prepDetails = '';
         fieldset.append(hint,details);
-        addProblemChoices(details,group,form.dataset.sku);
+        addProblemChoices(details,group);
         addSceneChoices(details,group,form.dataset.sku);
         function updateLock() {
           tab.textContent = designTitle(index,solution.value);
@@ -1519,7 +1551,17 @@
           tab.classList.toggle('primary',i === index);
         });
       }
+      function preview() {
+        const values = groupValues();
+        showProfile(values);
+        progress.textContent = groupStatus(completeGroups(values),values.length);
+      }
+      form.addEventListener('input',preview);
+      form.addEventListener('click',e => {
+        if (e.target.closest('button')) queueMicrotask(preview);
+      });
       showGroup(0);
+      preview();
       const saveButton = button(form,'儲存備播內容',() => {
         const values = groupValues();
         const tooLong = values.findIndex((group,i) => group.solution.length > sellingPointLimit &&
