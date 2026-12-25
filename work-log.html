@@ -83,6 +83,11 @@
     .plan-tools button{font-size:.88rem;padding:6px 12px;min-height:38px}
     .plan-tools label{display:flex;gap:7px;align-items:center;min-height:42px;cursor:pointer}
     .plan-tools input[type=checkbox]{width:22px;height:22px;margin:0}
+    .review-method{background:#ffffffcf;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:9px 0}
+    .review-method .plan-text{margin:0 0 5px}
+    .review-method .actions{justify-content:flex-end;gap:6px}
+    .review-method button{min-height:36px;padding:6px 12px;font-size:.86rem}
+    .review-method textarea{margin-bottom:8px!important}
     .daily-part.review{background:#f7f6fb;border-color:#aaa3c6}
     .daily-part.review[data-done=true]{background:#eef7f1;border-color:#438362}
     .daily-part.rhythm{margin-bottom:10px}
@@ -2025,7 +2030,8 @@
           line(article,'直播後覆盤','daily-label');
           for (const [id,title] of hostReview) {
             const done = work[id+'Reviewed'] === true;
-            line(article,(done ? '✓ 已覆盤' : '○ 待覆盤') + '｜' + title + (work[id]?.trim() ? '\n' + work[id] : ''));
+            line(article,(done ? '✓ 已覆盤' : '○ 待覆盤') + '｜' + title);
+            reviewMethods(work,id).forEach((text,i) => line(article,(i+1) + '. ' + text));
           }
         } else if (item.hostTasks?.plan?.tasks) {
           const {plan,checked} = item.hostTasks;
@@ -2241,6 +2247,7 @@
         const source = rows.find(row => typeof row.hostWork[id] === 'string');
         plans[id] = source?.hostWork[id] ?? '';
         if (id === 'pace') plans.paceSections = source?.hostWork.paceSections;
+        else plans[id+'Methods'] = reviewMethods(source?.hostWork,id);
       }
       return plans;
     }
@@ -2371,6 +2378,135 @@
       };
     }
 
+    function reviewMethods(work,id) {
+      const saved = work?.[id+'Methods'];
+      const text = work?.[id] || '';
+      if (Array.isArray(saved) && saved.join('\n') === text) return saved.slice();
+      return text.trim() ? [text] : [];
+    }
+
+    function reviewEditor(block,person,date,id,title) {
+      const listBox = document.createElement('div');
+      const tools = document.createElement('div');
+      tools.className = 'plan-tools';
+      block.append(listBox,tools);
+      const warning = line(block,'','muted');
+      warning.hidden = true;
+      let methods = [], snapshot, active = -1, field, failed = false;
+      button(tools,'＋ 新增做法',() => {
+        if (failed) return field?.focus();
+        if (active === methods.length || (field && !field.value.trim())) return field.focus();
+        active = methods.length;
+        render();
+      });
+      const label = document.createElement('label');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.setAttribute('aria-label',title + '已覆盤');
+      label.append(check,'已覆盤');
+      tools.append(label);
+      check.onchange = () => { if (!save(methods,true)) check.checked = !check.checked; };
+      function save(nextMethods,tick = false) {
+        const ok = role === 'host' && person === $('#person').value && date === today() &&
+          change(next => {
+            const latest = personalPlans(next,person,date)[id+'Methods'];
+            if (JSON.stringify(latest) !== snapshot || (tick && failed)) return false;
+            const patch = {[id]:nextMethods.join('\n'),[id+'Methods']:nextMethods.slice()};
+            if (tick) patch[id+'Reviewed'] = check.checked;
+            writeHostDay(next,person,date,patch);
+          },tick ? '覆盤進度已儲存。' : '做法已自動儲存。');
+        if (!ok) {
+          failed = true;
+          warning.hidden = false;
+          warning.textContent = '未儲存，請先保留文字並核對日期、主播或其他裝置的更新。';
+          return false;
+        }
+        failed = false;
+        warning.hidden = true;
+        methods = nextMethods;
+        snapshot = JSON.stringify(methods);
+        const data = read();
+        renderTodayWork(data);
+        list($('#my-logs'),newest(data.logs).filter(item => item.person === person && item.role === 'host'),'目前沒有紀錄。',logCard);
+        return true;
+      }
+      function render() {
+        listBox.replaceChildren();
+        field = null;
+        const rows = active === methods.length ? [...methods,''] : methods;
+        rows.forEach((text,i) => {
+          const row = document.createElement('div');
+          row.className = 'review-method';
+          listBox.append(row);
+          const actions = document.createElement('div');
+          actions.className = 'actions';
+          const remove = button(actions,'刪除',() => {
+            if (i < methods.length) {
+              if (!confirm('刪除「' + title + '」第 ' + (i+1) + ' 筆做法？其他做法和過去紀錄會保留。')) return;
+              if (!save(methods.filter((_,n) => n !== i))) return;
+            }
+            active = -1;
+            render();
+          });
+          remove.className = 'delete-prep';
+          if (i === active) {
+            line(row,'做法 ' + (i+1),'daily-label');
+            const input = field = document.createElement('textarea');
+            input.className = 'prep-scene-input';
+            input.setAttribute('aria-label',title + '做法 ' + (i+1));
+            input.maxLength = Math.max(2000,text.length);
+            input.value = text;
+            input.placeholder = '寫下一個做法，例如具體話術或示範動作。';
+            row.append(input);
+            remove.textContent = i === methods.length ? '取消' : '刪除';
+            input.oninput = () => {
+              if (!input.value.trim()) {
+                warning.hidden = i === methods.length;
+                warning.textContent = '清空文字不會刪除原做法。如要移除，請按刪除。';
+                return;
+              }
+              const next = methods.slice();
+              next[i] = input.value;
+              if (save(next)) remove.textContent = '刪除';
+            };
+            button(actions,'完成編輯',() => {
+              if (!input.value.trim()) return input.focus();
+              if (failed || input.value !== methods[i]) {
+                const next = methods.slice();
+                next[i] = input.value;
+                if (!save(next)) return;
+              }
+              active = -1;
+              render();
+            }).className = 'primary';
+          } else {
+            line(row,(i+1) + '. ' + text,'plan-text');
+            button(actions,'編輯',() => { active = i; render(); }).disabled = active !== -1;
+            remove.disabled = active !== -1;
+          }
+          row.append(actions);
+        });
+        if (!failed) warning.hidden = true;
+        field?.focus();
+      }
+      return (next,plans,p) => {
+        check.checked = p.ready(id);
+        block.dataset.done = String(check.checked);
+        const saved = plans[id+'Methods'];
+        const version = JSON.stringify(saved);
+        if (version === snapshot) return;
+        if (active !== -1) {
+          warning.hidden = false;
+          warning.textContent = '其他裝置已修改做法，請先複製保留文字再重新載入。';
+          return;
+        }
+        methods = saved;
+        snapshot = version;
+        failed = false;
+        render();
+      };
+    }
+
     function renderHostWork(data,person,date) {
       const panel = $('#host-daily');
       panel.hidden = role !== 'host' || !person;
@@ -2403,73 +2539,7 @@
         }
         block.className += ' review';
         if (direction) line(block,direction,'muted');
-        const text = line(block,'','plan-text');
-        const field = document.createElement('textarea');
-        field.className = 'prep-scene-input';
-        field.setAttribute('aria-label',title + '的做法');
-        field.maxLength = 2000;
-        field.placeholder = '寫下自己有效的做法，之後可以繼續沿用。';
-        field.hidden = true;
-        block.append(field);
-        const tools = document.createElement('div');
-        tools.className = 'plan-tools';
-        block.append(tools);
-        const edit = button(tools,'',() => {
-          if (field.hidden) {
-            field.value = ref.value;
-            field.hidden = false;
-            text.hidden = true;
-            edit.textContent = '完成編輯';
-            field.focus();
-          } else if (!ref.unsaved) {
-            field.hidden = true;
-            text.hidden = false;
-            ref.update(read());
-          }
-        });
-        const label = document.createElement('label');
-        const check = document.createElement('input');
-        check.type = 'checkbox';
-        check.setAttribute('aria-label',title + '已覆盤');
-        label.append(check,'已覆盤');
-        tools.append(label);
-        check.onchange = () => { if (!save(true)) check.checked = !check.checked; };
-        function save(tick) {
-          if (date !== today() || role !== 'host' || person !== $('#person').value) {
-            $('#message').textContent = '日期或主播已切換，請重新選擇後再編輯。';
-            return false;
-          }
-          const ok = change(next => {
-            const value = personalPlans(next,person,date)[id];
-            if (value !== ref.value || (tick && ref.unsaved)) {
-              $('#message').textContent = '已有新版，請先複製保留文字，再重新載入。';
-              return false;
-            }
-            const patch = tick ? {[id+'Reviewed']:check.checked,[id]:value} : {[id]:field.value};
-            writeHostDay(next,person,date,patch);
-          },tick ? '覆盤進度已儲存。' : '已自動儲存。');
-          if (!tick) ref.unsaved = !ok;
-          if (!ok) return false;
-          if (!tick) ref.value = field.value;
-          const next = read();
-          renderTodayWork(next);
-          list($('#my-logs'),newest(next.logs).filter(item => item.person === person && item.role === 'host'),'目前沒有紀錄。',logCard);
-          return true;
-        }
-        field.oninput = () => save(false);
-        ref.update = (next,plans,p) => {
-          const value = (plans || personalPlans(next,person,date))[id];
-          if (field.hidden || ref.value === undefined) ref.value = value;
-          if (field.hidden) {
-            text.textContent = value.trim();
-            text.hidden = !text.textContent;
-            edit.textContent = value.trim() ? '編輯做法' : '＋ 紀錄做法';
-          }
-          if (check) {
-            check.checked = (p || hostProgress(next,person,date)).ready(id);
-            block.dataset.done = String(check.checked);
-          }
-        };
+        ref.update = reviewEditor(block,person,date,id,title);
       }
       const before = heading('直播前準備');
       line(panel,'選好互動、儲存商品變更就完成播前準備。','muted');
@@ -2477,7 +2547,7 @@
       heading('直播中的節奏');
       refs.pace = {update:rhythmEditor(panel,person,date)};
       const after = heading('直播後覆盤');
-      line(panel,'做法有效就繼續沿用。每項看完後勾選「已覆盤」，不用重寫。','muted');
+      line(panel,'每項指標可新增多筆做法，會自動儲存並沿用。覆盤後按指標勾選即可。','muted');
       hostReview.forEach(row => makeRow(...row));
       panel.updateDay = next => {
         const p = hostProgress(next,person,date);
