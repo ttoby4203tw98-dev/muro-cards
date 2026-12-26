@@ -62,6 +62,16 @@
   .manager-note{font-size:14px;color:var(--ink2);margin-bottom:8px;}
   .manager-list{margin:6px 0 10px;}
   .manager .shift-row{display:grid;grid-template-columns:minmax(74px,1fr) minmax(145px,2fr);align-items:center;gap:10px;margin:0;padding:7px 0;border-bottom:1px solid var(--line);color:var(--ink);}
+  #slotPanel{margin:12px 0;padding:12px;background:#fcf5f3;border-radius:12px;}
+  #slotPanel summary{cursor:pointer;color:var(--plum2);font-weight:700;}
+  #slotPanel .slot{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:4px;}
+  #slotPanel .slot span{overflow-wrap:anywhere;}
+  #slotPanel button{flex-shrink:0;margin-right:0;}
+  #slotForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:end;}
+  #slotForm label{margin:0;}
+  #slotForm input{min-width:0;height:42px;}
+  #slotForm button{grid-column:1/-1;}
+  #slotStatus{font-size:14px;color:var(--plum2);}
   .manager .shift-row span{overflow-wrap:anywhere;}
   .manager .shift-row select{margin:0;}
   .manager button:disabled{opacity:.55;cursor:default;}
@@ -124,6 +134,17 @@
 
 <dialog class="manager" id="attendanceManager" aria-labelledby="managerTitle">
   <h2 id="managerTitle">管理上班時間</h2>
+  <details id="slotPanel" hidden open>
+    <summary>新增／移除上班時段</summary>
+    <form id="slotForm">
+      <label>時段名稱<input id="slotName" maxlength="12" placeholder="選填"></label>
+      <label>上班時間<input type="time" id="slotTime" required></label>
+      <button class="fopt on" type="submit">＋ 新增時段</button>
+    </form>
+    <p id="slotStatus" role="status"></p>
+    <div id="slotList"></div>
+    <p class="manager-note">時段變更會立即同步。移除時段會保留已排班人員的上班時間。</p>
+  </details>
   <form id="managerEditor" hidden>
     <p class="manager-note">選「自訂時間」可調整時、分。行事曆有休假就不用打卡。</p>
     <div class="manager-list" id="managerPeople"></div>
@@ -134,14 +155,14 @@
 </dialog>
 
 <script src="muro-today-work.js?v=auto-complete"></script>
-<script src="muro-options.js?v=2"></script>
+<script src="muro-options.js?v=shifts1"></script>
 <script>
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
 var SCRIPT_URL='https://script.google.com/macros/s/AKfycbxujluuIzHbqtxJJtssliT1bOiU8Q8J0NWhAbYJzGTueqUWaEKFhzraBMapcGLBq95QMg/exec';
 var PUNCH_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('打卡');
 var MAIN_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv';
 
-var menu=MuroOptions.connect({csv:MAIN_CSV});
+var menu=MuroOptions.connect({csv:MAIN_CSV,script:SCRIPT_URL,token:'muro2026'});
 var PEOPLE=menu.ids('person');
 function personLabel(n){return menu.label('person',n);}
 var esc=MuroOptions.escape;
@@ -332,7 +353,54 @@ document.getElementById('btnIn').onclick=punch;
   var dialog=element('attendanceManager'),editor=element('managerEditor');
   var list=element('managerPeople'),status=element('managerStatus');
   var generation=0,save=element('managerSave');
-  var shifts=[['06:00','早班1・06:00'],['09:00','早班2・09:00'],['14:00','晚班1・14:00'],['15:00','下午・15:00'],['20:00','晚班2・20:00']];
+  var panel=element('slotPanel'),slotForm=element('slotForm'),slotStatus=element('slotStatus');
+  function slots(){return menu.ids('shift').sort();}
+  function populate(input,current){
+    input.replaceChildren(new Option('未設定',''));
+    slots().forEach(function(t){input.add(new Option(menu.label('shift',t),t));});
+    input.add(new Option('自訂時間','custom'));
+    input.value=current&&current!=='custom'&&!slots().includes(current)?'custom':current;
+  }
+  function drawSlots(){
+    var box=element('slotList');
+    box.replaceChildren();
+    slots().forEach(function(t){
+      var row=document.createElement('div'),name=document.createElement('span'),remove=document.createElement('button');
+      row.className='slot';name.textContent=menu.label('shift',t);
+      remove.type='button';remove.className='fopt';remove.textContent='移除';
+      remove.setAttribute('aria-label','移除 '+name.textContent);
+      remove.onclick=function(){
+        if(confirm('從共用選單移除「'+name.textContent+'」？已排班人員仍保留原時間。'))updateSlot(t,true);
+      };
+      row.append(name,remove);box.append(row);
+    });
+    list.querySelectorAll('select').forEach(function(input){
+      var previous=input.value;
+      if(previous!=='custom')input.nextElementSibling.value=previous;
+      populate(input,previous);
+      if(previous!==input.value)input.dispatchEvent(new Event('change'));
+    });
+    syncSave();
+  }
+  menu.onChange(function(){if(dialog.open&&!busy&&!panel.hidden)drawSlots();});
+  async function updateSlot(t,remove){
+    if(busy)return;
+    if(!remove&&slots().includes(t)){slotStatus.textContent='已有 '+t+' 時段。';return;}
+    busy=true;syncSave();element('managerClose').disabled=true;
+    panel.querySelectorAll('input,button').forEach(function(el){el.disabled=true;});
+    slotStatus.textContent='正在同步時段…';
+    try{
+      await menu.saveShift(t,element('slotName').value.trim(),remove);
+      if(!remove)slotForm.reset();
+      slotStatus.textContent=(remove?'已移除 ':'已新增 ')+t+'，共用選單已更新。';
+    }catch(error){slotStatus.textContent=error.message;}
+    finally{
+      busy=false;element('managerClose').disabled=false;
+      panel.querySelectorAll('input,button').forEach(function(el){el.disabled=false;});
+      drawSlots();
+    }
+  }
+  slotForm.onsubmit=function(event){event.preventDefault();updateSlot(element('slotTime').value,false);};
   var schedules=Object.create(null),members=[],session='',version=0,busy=false;
   function request(payload){
     return fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
@@ -359,15 +427,12 @@ document.getElementById('btnIn').onclick=punch;
       var row=document.createElement('div'),name=document.createElement('span'),input=document.createElement('select');
       var current=savedStart(member);
       row.className='shift-row';name.textContent=personLabel(member);input.dataset.member=member;
-      input.add(new Option('未設定',''));
-      shifts.forEach(function(shift){input.add(new Option(shift[1],shift[0]));});
+      populate(input,current);
       var controls=document.createElement('div'),time=document.createElement('input');
       controls.style.minWidth='0';
       input.setAttribute('aria-label',name.textContent+' 班別');
-      input.add(new Option('自訂時間','custom'));
       time.type='time';time.value=current;
       time.setAttribute('aria-label',name.textContent+' 自訂上班時間');
-      input.value=current&&!shifts.some(function(s){return s[0]===current;})?'custom':current;
       function showTime(){
         time.required=input.value==='custom';
         time.disabled=!time.required;
@@ -380,7 +445,7 @@ document.getElementById('btnIn').onclick=punch;
     if(!members.length)list.textContent='目前沒有可排班的人員。';
     syncSave();
   }
-  function resetEditor(){generation++;session='';schedules=Object.create(null);members=[];busy=false;list.replaceChildren();save.disabled=true;editor.hidden=true;status.textContent='';}
+  function resetEditor(){panel.hidden=true;slotForm.reset();slotStatus.textContent='';generation++;session='';schedules=Object.create(null);members=[];busy=false;list.replaceChildren();save.disabled=true;editor.hidden=true;status.textContent='';}
   element('manageAttendance').onclick=function(){resetEditor();dialog.showModal();loadSchedule(generation);};
   element('managerClose').onclick=function(){dialog.close();};
   dialog.addEventListener('cancel',function(event){if(busy)event.preventDefault();});
@@ -390,12 +455,15 @@ document.getElementById('btnIn').onclick=punch;
   list.addEventListener('change',onEdit);
   function loadSchedule(id){
     status.textContent='正在載入班表…';
-    request({action:'attendanceManagerLogin'}).then(function(data){
+    Promise.all([request({action:'attendanceManagerLogin'}),menu.load().then(function(){return true;},function(){return false;})]).then(function(result){
+      var data=result[0];
       if(!dialog.open||id!==generation)return;
       session=data.session;version=data.version;schedules=data.schedules;
       members=Array.isArray(data.members)?data.members:PEOPLE.slice();
-      editor.hidden=false;fill();status.textContent='';
-      var first=list.querySelector('select');if(first)first.focus();
+      editor.hidden=false;fill();panel.hidden=false;drawSlots();
+      if(!result[1])slotStatus.textContent='無法更新共用時段，請關閉後重試。';
+      status.textContent='';
+      dialog.scrollTop=0;
     }).catch(function(error){if(dialog.open&&id===generation)status.textContent=error.message;});
   }
   editor.addEventListener('submit',function(event){
@@ -404,7 +472,7 @@ document.getElementById('btnIn').onclick=punch;
     if(busy||!session||!updates.length)return;
     var activeSession=session;
     busy=true;syncSave();element('managerClose').disabled=true;
-    list.querySelectorAll('select,input').forEach(function(input){input.disabled=true;});
+    dialog.querySelectorAll('select,input,#slotPanel button').forEach(function(input){input.disabled=true;});
     status.textContent='儲存中…';
     request({action:'attendanceManagerSave',session:activeSession,version:version,changes:updates}).then(function(data){
       if(!dialog.open||session!==activeSession)return;
@@ -413,7 +481,7 @@ document.getElementById('btnIn').onclick=punch;
     }).catch(function(error){if(dialog.open&&session===activeSession)status.textContent=error.message;}).finally(function(){
       if(session!==activeSession)return;
       busy=false;element('managerClose').disabled=false;
-      list.querySelectorAll('select,input').forEach(function(input){input.disabled=input.type==='time'&&!input.required;});syncSave();
+      dialog.querySelectorAll('select,input,#slotPanel button').forEach(function(input){input.disabled=input.type==='time'&&!input.required;});drawSlots();
     });
   });
 })();

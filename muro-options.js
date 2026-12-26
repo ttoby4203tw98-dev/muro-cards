@@ -7,7 +7,7 @@ window.MuroOptions = (function () {
   };
   var marker = '選單設定';
   var headings = {person:'人員', event:'事項', shipping:'出貨人員'};
-  var reserved = {person:['全體','全部'], event:[], shipping:['全體','全部']};
+  var reserved = {shift:[], person:['全體','全部'], event:[], shipping:['全體','全部']};
 
   function escape(text) {
     return String(text).replace(/[&<>"']/g, function (c) {
@@ -59,8 +59,9 @@ window.MuroOptions = (function () {
     Object.keys(initial).forEach(function (group) {
       lists[group] = new Map(initial[group].map(function (id) { return [id, id]; }));
     });
+    lists.shift = new Map([['06:00','早班1・06:00'],['09:00','早班2・09:00'],['14:00','晚班1・14:00'],['15:00','下午・15:00'],['20:00','晚班2・20:00']]);
     var applied = new Set();
-    var inactive = {person:new Set(), event:new Set(), shipping:new Set()};
+    var inactive = {shift:new Set(), person:new Set(), event:new Set(), shipping:new Set()};
     rows.forEach(function (r) {
       if ((r[0] && r[0] !== marker) || !/^muro-[\da-f-]{36}$/.test(r[1]) ||
           !Object.hasOwn(lists, r[2]) || applied.has(r[1])) return;
@@ -248,7 +249,11 @@ window.MuroOptions = (function () {
     function sync() { refresh().catch(function () {}); }
     setInterval(sync, 60000);
     window.addEventListener('focus', sync);
-    return {ids:ids, label:label, attach:attach, refresh:sync, onChange:function (callback) { notices.push(callback); }};
+    function saveShift(time, caption, remove) {
+      if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error('請輸入有效的上班時間。');
+      return save('shift', time, remove ? label('shift',time) : (caption ? caption+'・' : '')+time, remove);
+    }
+    return {saveShift:saveShift, load:refresh, ids:ids, label:label, attach:attach, refresh:sync, onChange:function (callback) { notices.push(callback); }};
   }
 
   return {connect:connect, escape:escape};
