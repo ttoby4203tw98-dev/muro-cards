@@ -125,7 +125,7 @@
 <dialog class="manager" id="attendanceManager" aria-labelledby="managerTitle">
   <h2 id="managerTitle">管理上班時間</h2>
   <form id="managerEditor" hidden>
-    <p class="manager-note">出勤依行事曆。有休假就不用打卡。</p>
+    <p class="manager-note">選「自訂時間」可調整時、分。行事曆有休假就不用打卡。</p>
     <div class="manager-list" id="managerPeople"></div>
     <button type="submit" class="fopt on" id="managerSave" disabled>全部儲存</button>
   </form>
@@ -332,7 +332,7 @@ document.getElementById('btnIn').onclick=punch;
   var dialog=element('attendanceManager'),editor=element('managerEditor');
   var list=element('managerPeople'),status=element('managerStatus');
   var generation=0,save=element('managerSave');
-  var shifts=[['06:00','早班1・06:00'],['09:00','早班2・09:00'],['14:00','晚班1・14:00'],['20:00','晚班2・20:00']];
+  var shifts=[['06:00','早班1・06:00'],['09:00','早班2・09:00'],['14:00','晚班1・14:00'],['15:00','下午・15:00'],['20:00','晚班2・20:00']];
   var schedules=Object.create(null),members=[],session='',version=0,busy=false;
   function request(payload){
     return fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
@@ -342,24 +342,40 @@ document.getElementById('btnIn').onclick=punch;
       }).then(function(data){if(!data.ok)throw new Error(data.message);return data;});
   }
   function savedStart(member){return Object.hasOwn(schedules,member)?schedules[member].start:'';}
+  function startValue(input){
+    return input.value==='custom'?input.nextElementSibling.value:input.value;
+  }
   function changes(){
     return Array.from(list.querySelectorAll('select')).filter(function(input){
-      return input.value!==savedStart(input.dataset.member);
+      return startValue(input)!==savedStart(input.dataset.member);
     }).map(function(input){
-      return {member:input.dataset.member,schedule:input.value?{start:input.value}:null};
+      return {member:input.dataset.member,schedule:startValue(input)?{start:startValue(input)}:null};
     });
   }
-  function syncSave(){save.disabled=busy||changes().length===0;}
+  function syncSave(){save.disabled=busy||!!list.querySelector('input:invalid')||changes().length===0;}
   function fill(){
     list.replaceChildren();
     members.forEach(function(member){
-      var row=document.createElement('label'),name=document.createElement('span'),input=document.createElement('select');
+      var row=document.createElement('div'),name=document.createElement('span'),input=document.createElement('select');
       var current=savedStart(member);
       row.className='shift-row';name.textContent=personLabel(member);input.dataset.member=member;
       input.add(new Option('未設定',''));
       shifts.forEach(function(shift){input.add(new Option(shift[1],shift[0]));});
-      if(current&&!shifts.some(function(shift){return shift[0]===current;}))input.add(new Option('原上班時間・'+current,current));
-      input.value=current;row.append(name,input);list.append(row);
+      var controls=document.createElement('div'),time=document.createElement('input');
+      controls.style.minWidth='0';
+      input.setAttribute('aria-label',name.textContent+' 班別');
+      input.add(new Option('自訂時間','custom'));
+      time.type='time';time.value=current;
+      time.setAttribute('aria-label',name.textContent+' 自訂上班時間');
+      input.value=current&&!shifts.some(function(s){return s[0]===current;})?'custom':current;
+      function showTime(){
+        time.required=input.value==='custom';
+        time.disabled=!time.required;
+        time.style.display=time.required?'block':'none';
+      }
+      input.addEventListener('change',showTime);
+      showTime();
+      controls.append(input,time);row.append(name,controls);list.append(row);
     });
     if(!members.length)list.textContent='目前沒有可排班的人員。';
     syncSave();
@@ -369,7 +385,9 @@ document.getElementById('btnIn').onclick=punch;
   element('managerClose').onclick=function(){dialog.close();};
   dialog.addEventListener('cancel',function(event){if(busy)event.preventDefault();});
   dialog.addEventListener('close',resetEditor);
-  list.addEventListener('change',function(){syncSave();status.textContent='';});
+  function onEdit(){syncSave();status.textContent='';}
+  list.addEventListener('input',onEdit);
+  list.addEventListener('change',onEdit);
   function loadSchedule(id){
     status.textContent='正在載入班表…';
     request({action:'attendanceManagerLogin'}).then(function(data){
@@ -386,7 +404,7 @@ document.getElementById('btnIn').onclick=punch;
     if(busy||!session||!updates.length)return;
     var activeSession=session;
     busy=true;syncSave();element('managerClose').disabled=true;
-    list.querySelectorAll('select').forEach(function(input){input.disabled=true;});
+    list.querySelectorAll('select,input').forEach(function(input){input.disabled=true;});
     status.textContent='儲存中…';
     request({action:'attendanceManagerSave',session:activeSession,version:version,changes:updates}).then(function(data){
       if(!dialog.open||session!==activeSession)return;
@@ -395,7 +413,7 @@ document.getElementById('btnIn').onclick=punch;
     }).catch(function(error){if(dialog.open&&session===activeSession)status.textContent=error.message;}).finally(function(){
       if(session!==activeSession)return;
       busy=false;element('managerClose').disabled=false;
-      list.querySelectorAll('select').forEach(function(input){input.disabled=false;});syncSave();
+      list.querySelectorAll('select,input').forEach(function(input){input.disabled=input.type==='time'&&!input.required;});syncSave();
     });
   });
 })();
