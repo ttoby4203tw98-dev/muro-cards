@@ -84,7 +84,7 @@ function draw(){
  const blank=auto&&!hostBind;
  const a=blank?anonymous():current(),mgr=role==='mgr';
 
- $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.3.4 · 備播與覆盤使用日誌同步，監控明細僅存本機。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.3.5 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
  if(active&&role==='ctrl'&&!autoMode()){$('date').disabled=true;$('person').disabled=true;root.querySelectorAll('[data-do^="who:"],[data-do=reset]').forEach(b=>b.disabled=true)}
  $('date').onchange=e=>{if(e.target.value){date=e.target.value;step=0;loadDB();draw()}};$('person').onchange=e=>{if(auto){if(ref!==refFor(selectedFeed())){draw();return toast('場次已更新，請重新選擇')}hostBind=e.target.value?ref:''}if(!e.target.value){draw();return}host=e.target.value;step=0;if(role==='host'){by('person').value=idOf(host);by('person').dispatchEvent(new Event('change'))}loadDB();draw()};
 }
@@ -107,9 +107,22 @@ function review(a){
  (a.feedback?'<div class="box"><b class="green">✓ 今日工作已完成</b><p>'+esc(a.feedback.result)+'　'+esc(a.feedback.note)+'</p></div>'+btn('查看主管總覽','mgr','main'):
  '<h3 style="margin-top:15px">今天的改善方式有用上嗎？</h3><small>選一項就好，確認後會留在本場紀錄。</small><div id="results" style="margin-top:10px">'+['有，效果好','有，效果普通','有，效果不好','沒有機會使用'].map(v=>btn(v,'result:'+v,'chip')).join('')+'</div><div id="publish" hidden><small>勾選要分享的有效做法（選填）</small>'+focus(a).filter(k=>used.some(r=>r.k===k)).map(k=>'<label class="check"><input type="checkbox" value="'+k+'">'+k+'　'+esc(a.prep[k].note)+'</label>').join('')+'</div><textarea id="memo" placeholder="可選填一句心得或換款原因" maxlength="180"></textarea><div class="bar between"><small>確認後儲存至團隊日誌</small>'+btn('確認覆盤，完成今日工作','finish','main',true)+'</div>')+'</div>'
 }
+function teamResults(){
+ const data=read(),state=data.teamSync;
+ const rows=people.map(h=>[h,session(h)]).filter(([,v])=>v.live?.some(r=>r.times));
+ return '<section class="panel pad"><div class="between"><h2>團隊商品展示成效</h2>'+btn('同步 Google','sync6','')+'</div><small>'+date+'　依主播彙整，包含臨場選款</small>'+
+ (rows.map(([h,v])=>{
+ const k=JSON.stringify(['logs',hostDayId(idOf(h),date)]);
+ const status=!isTeam?'本機試用':state?.conflicts?.[k]?'同步有衝突':state?.pending?.[k]?'等待同步':state?.versions?.[k]?'已同步':'待確認';
+ const time=t=>new Date(t).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
+ const parts=Array.isArray(v.segments)?v.segments.filter(x=>Array.isArray(x)&&Number.isFinite(x[1])&&Number.isFinite(x[2])):[];
+ return '<div class="task"><div class="between"><h3>'+esc(h)+'</h3>'+tag(status,status==='已同步'?'good':'amber')+'</div>'+report(v)+
+ (parts.length?'<details><summary>逐段展示時間 · '+parts.length+' 次</summary>'+parts.map(([sku,start,end,manual])=>'<p>'+esc(sku)+'　'+time(start)+' – '+time(end)+'　'+duration((end-start)/60000)+(manual?'（手動）':'')+'</p>').join('')+'</details>':'')+'</div>'
+ }).join('')||'<p>這天尚無已儲存的商品展示。請在中控選擇主播，按「結束並儲存」，並確認 Google 同步成功。</p>')+'</section>'
+}
 function manager(a){
  const pins=Object.keys(a.pins);
- return '<div class="layout manager"><div class="stack"><section class="panel pad"><div class="between"><h2>'+host+' · '+date+'</h2>'+tag(stage(a),a.feedback?'good':'')+'</div><div class="tip">'+(pins.length?'已指定 '+pins.length+' 款。主播可以自由搭配其他商品，不能自行移除指定款。':'本場沒有指定商品，全部由主播自由選擇。')+'</div>'+
+ return '<div class="layout manager"><div class="stack">'+teamResults()+'<section class="panel pad"><div class="between"><h2>'+host+' · '+date+'</h2>'+tag(stage(a),a.feedback?'good':'')+'</div><div class="tip">'+(pins.length?'已指定 '+pins.length+' 款。主播可以自由搭配其他商品，不能自行移除指定款。':'本場沒有指定商品，全部由主播自由選擇。')+'</div>'+
  pins.map(k=>'<div class="row">'+pic(k)+'<div class="info"><b>'+k+'　'+products[k].title+'</b><small>'+esc(a.pins[k])+'</small></div><div class="actions">'+btn('編輯','pin:'+k,'',locked(a))+btn('取消指定','unpin:'+k,'link',locked(a))+'</div></div>').join('')+
  '<div class="between wrapline">'+btn('＋ 指定主推商品','assign','main',locked(a))+btn('查看主播畫面 →','host','link')+'</div><div class="field">本場銷售額目標</div><div class="flex"><input class="grow" id="goal" type="number" min="1" max="99999999" value="'+(a.goal||'')+'" placeholder="輸入目標金額">'+btn('儲存目標','goal','',locked(a))+'</div><small>修改只套用在選定日期和主播。取消指定會保留已選商品，主播可以自行移除。</small></section><section class="panel pad"><h2>備播與上場核對</h2><p class="muted">'+(a.manual?'手動覆盤 · ':'')+'展示時間依商品狀態估算，實際講解依主播回報。</p>'+
  (a.items.map(k=>{const p=a.prep[k],r=a.live?.find(r=>r.k===k);return '<div class="row"><div class="info"><b>'+k+'　'+products[k].title+'</b> '+(has(a,k)?tag('指定','company'):'')+'<small>'+esc(p?[p.way,p.question,p.note].filter(Boolean).join(' · '):'尚未準備')+'</small></div><div class="actions">'+(p?tag('備妥','good'):tag('待準備','amber'))+(r?tag(r.minutes?duration(r.minutes)+' · '+(r.orders??'—')+' 單':'未見紀錄',r.minutes?'good':'amber'):tag('待開播'))+'</div></div>'}).join('')||'<div class="box">主播尚未選款。</div>')+(a.feedback?'<p class="hint">主播回報　'+esc(a.feedback.result)+'　'+esc(a.feedback.note)+'</p>':'')+'</section></div><aside class="aside"><section class="panel pad"><h2>今日團隊進度</h2><small>點選主播可查看準備內容</small>'+people.map(h=>{const b=session(h);return '<div class="task"><div class="between">'+btn(h,'who:'+h,h===host?'main':'link')+tag(stage(b),b.feedback?'good':'')+'</div><small>指定 '+Object.keys(b.pins).length+' 款　·　備妥 '+picked(b)+' / '+b.items.length+' 款</small></div>'}).join('')+'</section><div class="panel pad"><h3>指定說明</h3><p class="muted">未開播的場次可以更改指定款。新指定會保留主播原有選款，避免覆蓋已完成的準備。</p></div></aside></div>'
@@ -245,7 +258,7 @@ function automatic(a){
  return '<div class="stack"><section class="panel pad"><div class="between"><h2>今日例行工作</h2>'+tag(!lastReply?'自動監控 · 等待擴充功能回應':Date.now()-lastReply>12000?'自動監控 · 連線中斷':'商品監控已連接 · 自動','good')+'</div><p>開播後，請打開電腦直播後台的「商品」清單，讓「顯示中」標籤和貨號出現幾秒。要看商品成效，請另開同場即時分析，商品列表選總數。</p>'+
  (ready.length>1?'<div class="actions">'+ready.map(x=>btn(clock(x.start),'feed:'+x.sid,x===f?'main':'')).join('')+'</div>':'')+
  (!f?'<div class="box">尚未收到當天直播場次。請確認直播後台與工作日誌在同一個 Chrome 設定檔。'+(feeds.length?'其他場次日期　'+[...new Set(feeds.map(x=>x.date))].join('、'):'')+'</div>':'')+
- (f?(skip?'<div class="box">已略過這場測試，不寫入任何主播日誌。擴充功能仍在本機取樣。'+btn('恢復這場','restorefeed:'+f.sid,'link')+btn('停止並清除本機測試','discard:'+f.sid,'link')+'</div>':'<div class="actions">'+(hostBind?btn('取消主播選擇','unselect',''):'<small>尚未指定主播，不會寫入日誌。</small>')+btn('略過這場測試','skipfeed:'+f.sid,'link')+'</div>'):'')+
+ (f?(skip?'<div class="box">已略過這場測試，不寫入任何主播日誌。擴充功能仍在本機取樣。'+btn('恢復這場','restorefeed:'+f.sid,'link')+btn('取消商品監控','discard:'+f.sid,'link')+'</div>':'<div class="actions">'+(hostBind?btn('取消主播選擇','unselect',''):'<small>尚未指定主播，不會寫入日誌。</small>')+btn('取消商品監控','discard:'+f.sid,'main')+'</div>'):'')+
  (skip||!hostBind?'':a.live?btn('查看已儲存的覆盤','post','main'):!f?btn('無監控，手動覆盤','manual','',date>today()):'')+'</section>'+
  (f&&!skip?'<div class="goal"><b>'+clock(f.start)+' 起 · 最後取樣 '+clock(f.last)+' · '+(stale?'已暫停':show?(seg.manual?'手動計時中':'自動監控中'):'等待辨識')+' · 已展示 '+seen+' 款</b><h2 style="margin:10px 0">'+(show?seg.k+'　'+nameOf(seg.k)+'　'+duration((seg.end-seg.start)/60000):'未偵測到正在展示的商品')+'</h2><p>'+esc(stale?'已保留這場紀錄。':show&&seg.manual?'手動計時中，換款時請切換貨號。':f.err||suggest(rows.find(x=>x.k===seg?.k)))+'</p></div>'+(!a.live&&!stale&&(!show||seg.manual)?manualControls(f):'')+'<section class="panel pad"><h2>展示紀錄 · '+(hostBind?'待儲存給 '+host:'尚未歸屬主播')+'</h2>'+report({...a,live:rows})+'<p>上方選擇主播後，結束時才會儲存至該主播的團隊日誌。展示時間不等於實際講解時間。</p>'+(a.live?'<p>這位主播當天已有覆盤，請先核對主播與日期。</p>':btn(hostBind?'結束並儲存給 '+host:'請先選擇主播','savefeed:'+f.sid,'main',!seen||!hostBind))+'</section>':'')+'</div>'
 }
@@ -281,7 +294,7 @@ mount.addEventListener('muro-connected',()=>{useAutomatic();if(role==='ctrl'){lo
 setInterval(sample,3000);
 function endLive(a){
  if(!active||!active.monitor.log.length){active=null;checkpoint();mount.dispatchEvent(new Event('muro-stop'));draw();return toast('無展示紀錄，已停止監控。可使用手動覆盤。')}
- a.live=aggregate({...a,monitor:active.monitor});a.operator=by('person').value;
+ a.live=aggregate({...a,monitor:active.monitor});a.segments=active.monitor.log.map(x=>[x.k,x.start,x.end,0]);a.operator=by('person').value;
  if(save()){legacyView=false;active=null;checkpoint();mount.dispatchEvent(new Event('muro-stop'));switchTo('host');step=1;draw()}
 }
 function handle(cmd,el){
@@ -321,13 +334,14 @@ function handle(cmd,el){
  if(op==='resume'){resume=false;sample();draw();return}
  if(op==='oldview'&&active){legacyView=true;host=active.h;date=active.date;resume=true;loadDB();draw();return}
  if(op==='autoview'){legacyView=false;useAutomatic();loadDB();draw();return}
+ if(op==='sync6'){by('team-retry').click();toast('正在同步 Google');return}
  if(op==='discard'){
- const f=selectedFeed();if(!f||k!==f.sid||localStorage.getItem(skipKey(f))!=='1')return;
- return pop('停止並清除本機測試','<p>'+f.date+'　'+new Date(f.start).toLocaleTimeString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'})+' 開始 · '+[...new Set(f.monitor.log.map(x=>x.k))].join('、')+'</p><p>這台電腦將停止追蹤此場，並清除這場未儲存的展示明細。同場無法在本機重新啟動。其他電腦、蝦皮直播及團隊日誌不受影響。</p>',btn('確認清除此場','discardok:'+k,'main'))
+ const f=selectedFeed();if(!f||k!==f.sid)return;
+ return pop('取消商品監控','<p>'+f.date+'　'+new Date(f.start).toLocaleTimeString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'})+' 開始 · '+[...new Set(f.monitor.log.map(x=>x.k))].join('、')+'</p><p>這台電腦將停止追蹤此場，並清除這場未儲存的展示明細。同場無法在本機重新啟動。其他電腦、蝦皮直播及團隊日誌不受影響。</p>',btn('保留監控','close','')+btn('確認取消監控','discardok:'+k,'main'))
  }
  if(op==='discardok'){
- const f=selectedFeed();close();if(!f||k!==f.sid||localStorage.getItem(skipKey(f))!=='1')return;
- localStorage.removeItem(fallbackKey(f));mount.dispatchEvent(new CustomEvent('muro-finish',{detail:k}));hostBind='';toast('已送出本機清除要求');return
+ const f=selectedFeed();close();if(!f||k!==f.sid)return;
+ localStorage.removeItem(fallbackKey(f));mount.dispatchEvent(new CustomEvent('muro-finish',{detail:k}));hostBind='';toast('已送出取消要求，場次消失後即停止取樣');return
  }
  if(op==='unselect'){hostBind='';draw();return}
  if(op==='skipfeed'||op==='restorefeed'){
@@ -351,7 +365,7 @@ function handle(cmd,el){
  if(op==='savefeed'){
  const f=selectedFeed();if(!f||k!==f.sid||hostBind!==refFor(f)||localStorage.getItem(skipKey(f))==='1'||a.live||!f.monitor.log.length)return;
  if(!confirm('結束這場監控，將 '+date+' 的商品展示成效儲存給 '+host+'？'))return;
- a.live=aggregate({...a,monitor:f.monitor});a.operator=by('person').value;
+ a.live=aggregate({...a,monitor:f.monitor});a.segments=f.monitor.log.map(x=>[x.k,x.start,x.end,x.manual?1:0]);a.operator=by('person').value;
  if(save()){feeds=feeds.filter(x=>x.sid!==k);mount.dispatchEvent(new CustomEvent('muro-finish',{detail:k}));switchTo('host');step=1;draw()}
  return
  }
@@ -372,6 +386,7 @@ const css=document.createElement('style');
 css.textContent='body.v6simple #staff>:is(#routine-form,#today-work,#ai-improvement,#livestream-kpi,#person-bar,#muro-shift,#muro-v4){display:none!important}body.v6simple:has(#control-tab[aria-pressed=true]) #person-bar{display:block!important} #team-panel{padding:6px;background:none;border:none;font-size:12px} #team-retry{font-size:12px;min-height:30px;padding:4px 10px} #team-panel .actions{justify-content:flex-end} #muro-journal6[hidden]{display:none!important}';
 document.head.append(css);
 by('staff').before(mount);by('manager').after(by('team-panel'));by('team-retry').textContent='同步 Google';
+new MutationObserver(()=>{if(role==='mgr'&&!mount.hidden&&!$('modal').open&&!root.activeElement?.matches('input,textarea,select')){loadDB();draw()}}).observe(by('team-state'),{subtree:true,childList:true,characterData:true});
 const ob=new MutationObserver(()=>refresh());
 for(const b of document.querySelectorAll('[data-page]'))ob.observe(b,{attributes:true,attributeFilter:['aria-pressed']});
 by('person').addEventListener('change',()=>refresh(true));
