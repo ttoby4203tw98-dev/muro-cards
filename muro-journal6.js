@@ -77,7 +77,7 @@ const close=()=>$('modal').close();
 function draw(){
  const a=current(),mgr=role==='mgr';
 
- $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+host+'　·　'+stage(a))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+people.map(p=>'<option '+(p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.3.1 · 備播與覆盤使用日誌同步，監控明細僅存本機。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+host+'　·　'+stage(a))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+people.map(p=>'<option '+(p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.3.2 · 備播與覆盤使用日誌同步，監控明細僅存本機。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
  if(active&&role==='ctrl'&&!autoMode()){$('date').disabled=true;$('person').disabled=true;root.querySelectorAll('[data-do^="who:"],[data-do=reset]').forEach(b=>b.disabled=true)}
  $('date').onchange=e=>{if(e.target.value){date=e.target.value;step=0;loadDB();draw()}};$('person').onchange=e=>{host=e.target.value;step=0;if(role==='host'){by('person').value=idOf(host);by('person').dispatchEvent(new Event('change'))}loadDB();draw()};
 }
@@ -197,9 +197,29 @@ function oldLink(){
  if(!active?.monitor?.log?.length)return '';
  return '<div class="box">保留舊版監控紀錄 · '+esc(active.h)+' · '+esc(active.date)+'　'+btn('查看舊紀錄','oldview','link')+'</div>'
 }
+const fallbackKey=f=>cacheKey+'-manual-'+f.sid+'-'+f.start;
+function combined(f){
+ if(!f)return;
+ let manual=[];try{manual=JSON.parse(localStorage.getItem(fallbackKey(f))||'[]')}catch{}
+ const auto=f.monitor.log,tail=auto.at(-1);
+ const log=manual.filter(x=>/^[A-Z]{2,5}[0-9]{4,8}[A-Z0-9-]*$/.test(x.k)&&Number.isFinite(x.start)&&Number.isFinite(x.end));
+ const x=log.at(-1);
+ if(x&&!x.closed){
+ const next=auto.find(y=>y.start>=x.start||y.end>=x.start);
+ if(next){x.end=Math.max(x.start,next.start);x.closed=true}
+ else if(f.last-x.end>16000){x.closed=true}
+ else x.end=Math.max(x.end,f.last);
+ try{localStorage.setItem(fallbackKey(f),JSON.stringify(log))}catch{}
+ }
+ return {...f,manual:log,monitor:{...f.monitor,log:[...auto,...log.filter(x=>!x.closed||x.end>x.start)].sort((a,b)=>a.start-b.start)}}
+}
+function manualControls(f){
+ const x=f.manual.at(-1),on=x&&!x.closed;
+ return '<section class="panel pad"><div class="between"><b>未辨識時可手動計時</b>'+btn(on?'切換貨號':'輸入貨號計時','skuentry:'+f.sid,'main')+(on?btn('停止手動計時','skustop:'+f.sid):'')+'</div><small>只記展示時間，換款時請切換貨號。自動辨識成功後會停止手動計時。</small></section>'
+}
 function selectedFeed(){
  const matches=feeds.filter(f=>f.date===date);
- return matches.find(f=>f.sid===chosenSid)||matches[0]
+ return combined(matches.find(f=>f.sid===chosenSid)||matches[0])
 }
 mount.addEventListener('muro-sessions',e=>{
  const items=JSON.parse(e.detail);
@@ -207,6 +227,7 @@ mount.addEventListener('muro-sessions',e=>{
  const reconnect=!lastReply||Date.now()-lastReply>12000;lastReply=Date.now();
  const before=JSON.stringify(feeds);
  feeds=items.filter(f=>/^[-a-zA-Z0-9_]{1,96}$/.test(f.sid)&&/^\d{4}-\d{2}-\d{2}$/.test(f.date)&&Array.isArray(f.monitor?.log)&&f.monitor.log.every(x=>/^[A-Z]{2,5}\d{4,8}[A-Z0-9-]*$/.test(x.k)&&Number.isFinite(x.start)&&Number.isFinite(x.end)));
+ for(const f of feeds)combined(f);
  if(role==='ctrl'&&!mount.hidden&&(reconnect||before!==JSON.stringify(feeds))&&!root.activeElement?.matches('input,select'))draw()
 });
 function automatic(a){
@@ -217,8 +238,8 @@ function automatic(a){
  return '<div class="stack"><section class="panel pad"><div class="between"><h2>今日例行工作</h2>'+tag(!lastReply?'自動監控 · 等待擴充功能回應':Date.now()-lastReply>12000?'自動監控 · 連線中斷':'商品監控已連接 · 自動','good')+'</div><p>開播後，請打開電腦直播後台的「商品」清單，讓「顯示中」標籤和貨號出現幾秒。要看商品成效，請另開同場即時分析，商品列表選總數。</p>'+
  (ready.length>1?'<div class="actions">'+ready.map(x=>btn(clock(x.start),'feed:'+x.sid,x===f?'main':'')).join('')+'</div>':'')+
  (!f?'<div class="box">尚未收到當天直播場次。請確認直播後台與工作日誌在同一個 Chrome 設定檔。'+(feeds.length?'其他場次日期　'+[...new Set(feeds.map(x=>x.date))].join('、'):'')+'</div>':'')+
- (a.live?btn('查看已儲存的覆盤','post','main'):!f||!seen?btn('無監控，手動覆盤','manual','',date>today()):'')+'</section>'+
- (f?'<div class="goal"><b>'+clock(f.start)+' 起 · 最後取樣 '+clock(f.last)+' · '+(stale?'已暫停':show?'自動監控中':'等待辨識')+' · 已展示 '+seen+' 款</b><h2 style="margin:10px 0">'+(show?seg.k+'　'+nameOf(seg.k)+'　'+duration((seg.end-seg.start)/60000):'未偵測到正在展示的商品')+'</h2><p>'+esc(stale?'已保留這場紀錄。':f.err||suggest(rows.find(x=>x.k===seg?.k)))+'</p></div><section class="panel pad"><h2>展示紀錄 · 尚未歸屬主播</h2>'+report({...a,live:rows})+'<p>上方選擇主播後，結束時才會儲存至該主播的團隊日誌。展示時間不等於實際講解時間。</p>'+(a.live?'<p>這位主播當天已有覆盤，請先核對主播與日期。</p>':btn('結束並儲存給 '+host,'savefeed:'+f.sid,'main',!seen))+'</section>':'')+'</div>'
+ (a.live?btn('查看已儲存的覆盤','post','main'):!f?btn('無監控，手動覆盤','manual','',date>today()):'')+'</section>'+
+ (f?'<div class="goal"><b>'+clock(f.start)+' 起 · 最後取樣 '+clock(f.last)+' · '+(stale?'已暫停':show?(seg.manual?'手動計時中':'自動監控中'):'等待辨識')+' · 已展示 '+seen+' 款</b><h2 style="margin:10px 0">'+(show?seg.k+'　'+nameOf(seg.k)+'　'+duration((seg.end-seg.start)/60000):'未偵測到正在展示的商品')+'</h2><p>'+esc(stale?'已保留這場紀錄。':show&&seg.manual?'手動計時中，換款時請切換貨號。':f.err||suggest(rows.find(x=>x.k===seg?.k)))+'</p></div>'+(!a.live&&!stale&&(!show||seg.manual)?manualControls(f):'')+'<section class="panel pad"><h2>展示紀錄 · 尚未歸屬主播</h2>'+report({...a,live:rows})+'<p>上方選擇主播後，結束時才會儲存至該主播的團隊日誌。展示時間不等於實際講解時間。</p>'+(a.live?'<p>這位主播當天已有覆盤，請先核對主播與日期。</p>':btn('結束並儲存給 '+host,'savefeed:'+f.sid,'main',!seen))+'</section>':'')+'</div>'
 }
 function control(a){
  if(autoMode())return automatic(a)+oldLink();
@@ -293,6 +314,19 @@ function handle(cmd,el){
  if(op==='oldview'&&active){legacyView=true;host=active.h;date=active.date;resume=true;loadDB();draw();return}
  if(op==='autoview'){legacyView=false;useAutomatic();loadDB();draw();return}
  if(op==='feed'){chosenSid=k;draw();return}
+ if(['skuentry','skustop','skuset'].includes(op)){
+ const f=selectedFeed();if(!f||f.sid!==k||a.live)return;
+ if(op==='skuentry')return pop('手動計時','<label>展示貨號<input id="manualSku" maxlength="32" placeholder="例如 EX1001"></label><p>只記錄本場商品時間，不會操作蝦皮。</p>',btn('開始計時','skuset:'+k,'main'));
+ const code=op==='skuset'?$('manualSku').value.trim().toUpperCase():null;
+ if(code!==null&&!/^[A-Z]{2,5}[0-9]{4,8}[A-Z0-9-]*$/.test(code)){$('err').textContent='請輸入完整貨號';return}
+ const lastSeg=f.monitor.log.at(-1);
+ if(Date.now()-f.last>12000||lastSeg&&!lastSeg.closed&&!lastSeg.manual){close();draw();return toast('場次狀態已更新，請核對最新取樣')}
+ const t=Date.now(),prev=f.manual.at(-1);
+ if(prev&&!prev.closed){prev.end=t;prev.closed=true}
+ if(code)f.manual.push({k:code,start:t,end:t,manual:true,partial:true,diff:null});
+ try{localStorage.setItem(fallbackKey(f),JSON.stringify(f.manual))}catch{return toast('本機無法儲存，請檢查儲存空間')}
+ close();draw();return
+ }
  if(op==='savefeed'){
  const f=selectedFeed();if(!f||k!==f.sid||a.live||!f.monitor.log.length)return;
  if(!confirm('結束這場監控，將 '+date+' 的商品展示成效儲存給 '+host+'？'))return;
@@ -326,6 +360,6 @@ setInterval(()=>{
  if($('modal').open||root.activeElement?.matches('input,textarea,select')||mount.hidden)return;
  if((role==='ctrl'||role==='host')&&$('results')&&result)return;
  const snapshot=()=>JSON.stringify(Object.entries(db.sessions).filter(([k,v])=>v.items.length||v.goal||v.live).sort());const before=snapshot();loadDB();
- if(before!==snapshot()||role==='ctrl'&&autoMode()&&lastReply&&Date.now()-lastReply>12000)draw()
+ if(before!==snapshot()||role==='ctrl'&&autoMode()&&lastReply&&(Date.now()-lastReply>12000||selectedFeed()&&Date.now()-selectedFeed().last>12000))draw()
 },2500)
 })();
