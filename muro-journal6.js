@@ -1,0 +1,288 @@
+(()=>{
+const by=id=>document.getElementById(id),mount=document.createElement('div');
+mount.id='muro-journal6';
+const root=mount.attachShadow({mode:'open'});
+root.innerHTML="<style>\n*{box-sizing:border-box}:host{display:block;margin:0;color:#372c33;font:15px/1.6 \"Microsoft JhengHei\",system-ui,sans-serif;background:#f8f6f3;--plum:#522f40;--line:#e9e1de;--dim:#776d70;--green:#256350}button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ded3d3;background:white;border-radius:9px;padding:8px 13px;max-width:100%}button,select,summary{cursor:pointer}button{font-weight:600;font-size:14px;white-space:nowrap;transition:background .15s}button:hover{background:#f6eeee;border-color:#b9a4ad}button:disabled{cursor:default;opacity:.48}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #b990a5;outline-offset:2px}button.main{color:white;background:var(--plum);border-color:transparent}button.main:hover{background:#754659}button.link{color:#724256;border:0;background:transparent;padding:6px 4px}button.link:hover{text-decoration:underline}button.icon{border:0;background:transparent;font-size:20px;padding:3px 9px;color:#85767a}button.icon:hover{background:#f7efef}\nheader{background:#fff;border-bottom:1px solid var(--line)}.wrap{max-width:1160px;margin:auto;padding:0 32px}header .wrap,.flex,.between,.row,.tag,.line{display:flex;align-items:center;gap:10px}.between,header .wrap{justify-content:space-between}header .wrap{min-height:78px}.brand{font: bold 25px Georgia;letter-spacing:3px;color:var(--plum)}.brand span{font:600 14px system-ui;letter-spacing:2px;padding-left:12px;border-left:1px solid #dbcfd0}\nnav{display:flex;background:#f5f2f1;padding:4px;border-radius:12px;gap:2px}nav button{padding:8px 20px;color:var(--dim);background:none;border:0}nav .on{background:white;color:var(--plum);box-shadow:0 1px 5px #44233319}\nsmall,.muted{color:var(--dim);font-size:13px}small{display:block}h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:.5px;color:var(--plum)}h2{font-size:18px}h3{font-size:16px}.heading{margin:28px 0 20px}.heading select{font-weight:600}.heading input{font-size:14px}.heading .flex{gap:8px}\n.layout{display:grid;grid-template-columns:minmax(0,1fr) 322px;gap:20px;align-items:start}.panel,.goal{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 3px 9px #36212c03;overflow:hidden}.pad{padding:20px 22px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;background:#fcfaf9;border-bottom:1px solid var(--line)}.steps button{position:relative;border:0;background:none;border-radius:0;padding:18px 0;color:var(--dim)}.steps button.on{background:#fff;color:var(--plum);box-shadow:inset 0 -3px var(--plum)}.num{display:inline-grid;place-items:center;width:23px;height:23px;background:#eee9e8;color:#786a6f;border-radius:50%;margin-right:8px;font:600 13px system-ui}.on .num{background:var(--plum);color:white}.num.ok{background:#e6f3eb;color:var(--green)}\n.track{height:6px;background:#f0ebea;border-radius:8px;overflow:hidden;margin:13px 0 3px}.track div{background:#508672;height:100%;border-radius:8px}.list{padding:0 22px}.row{gap:14px;border-top:1px solid #eee8e5;padding:14px 0;min-width:0}.row img,.photo{width:58px;height:68px;border-radius:9px;object-fit:cover;background:#f6efea}.info{flex:1;min-width:0;overflow-wrap:anywhere}.info strong{font-size:16px}.sku{font:600 12px/1.6 system-ui;letter-spacing:.6px;color:#84727b}.tag{display:inline-flex;font-size:12px;line-height:1.6;gap:4px;padding:2px 8px;border-radius:6px;font-weight:600;white-space:nowrap;background:#f1eeed;color:#756d70;vertical-align:middle}.company{color:#82465e;background:#f6e6ed}.amber{color:#91601e;background:#fff2dc}.good{color:var(--green);background:#e7f4ed}.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bar{background:#fdfbf9;padding:16px 22px;border-top:1px solid var(--line)}.aside{display:grid;gap:16px}.goal{background:radial-gradient(ellipse at top right,#805267 0%,transparent 70%),#4a2939;color:white;padding:21px 23px;border:0}.goal small{color:#eedbe2}.goal .value{font:bold 34px/1.5 Georgia;letter-spacing:.5px}.goal .value span{font:14px system-ui}.goal hr{border:0;border-top:1px solid #ffffff38;margin:14px 0}.goal p{font-size:14px;color:#fceff2;margin-top:5px}.tip{border:1px solid #eadfd5;background:#fcf5ed;color:#704c37;padding:12px 14px;border-radius:11px;margin:14px 0;font-size:14px;overflow-wrap:anywhere}.task{padding-top:14px}.task+.task{border-top:1px solid var(--line);margin-top:14px}.task p{margin:5px 0;font-size:14px}.count{color:#86556a;font-weight:bold}.bottom{padding:21px 0 35px}.bottom small{max-width:85%}dialog{width:min(570px,96vw);border:0;border-radius:18px;padding:0;color:inherit;max-height:90dvh;box-shadow:0 18px 60px #30152542}dialog::backdrop{background:#2c172565;backdrop-filter:blur(2px)}dialog .head,dialog .bar{position:sticky;top:0;background:white;z-index:1}dialog .head{border-bottom:1px solid var(--line);padding:14px 20px}dialog .bar{bottom:0}.field{display:block;font-weight:600;margin:15px 0 7px}textarea{display:block;width:100%;resize:vertical}.chip{margin:0 6px 7px 0;font-weight:500;white-space:normal}.chip.selected{border-color:#906079;color:#6a334d;background:#faedf3}.grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.grid button{white-space:normal;text-align:left;display:flex;align-items:center;gap:10px}.grid img{width:48px;height:57px;object-fit:cover;border-radius:6px}.check{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0;cursor:pointer}.check input{width:21px;height:21px;accent-color:var(--plum)}.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.stat>div{padding:15px;background:#f8f5f3;border-radius:10px}.stat b{font-size:20px}.box{background:#f7f5f3;border-radius:10px;padding:14px;margin:12px 0}.error{color:#a33639;font-size:14px}.nudge{color:#774a61;font-weight:600}.pick{background:#f9f3f6;border-color:#b2849a}.grow{flex:1}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#392633;border-radius:10px;color:white;max-width:92vw;width:max-content;padding:10px 20px;z-index:4}summary{font-weight:600}.mini{font-size:13px}.row .link{font-size:13px}.stack{display:grid;gap:16px}.manager .row{flex-wrap:wrap}.itemnote{font-size:13px;overflow-wrap:anywhere}.green{color:var(--green)}.hint{background:#edf5f0;color:var(--green);border-radius:11px;padding:13px;margin:12px 0}.wrapline{flex-wrap:wrap}\n@media(max-width:930px){.layout{grid-template-columns:1fr}.aside{grid-template-columns:1fr 1fr}.wrap{padding:0 20px}.heading{flex-wrap:wrap}.brand span{display:none}}\n@media(max-width:620px){body{font-size:14px}.wrap{padding:0 12px}.brand{font-size:19px}header .wrap{min-height:62px;gap:4px}nav button{padding:7px 9px;font-size:13px}header small{display:none}.heading{margin:18px 0 12px}.heading .flex{width:100%}.heading input{min-width:0;flex:1}.heading select{max-width:36%}h1{font-size:23px}h2{font-size:16px}.aside{grid-template-columns:1fr}.steps button{font-size:13px;padding:14px 0}.num{margin-right:4px;width:18px;height:18px}.pad,.bar{padding:14px}.list{padding:0 14px}.row{gap:8px;flex-wrap:wrap}.row img{width:48px;height:57px}.row .info{flex-basis:calc(100% - 65px)}.row .actions{width:100%;justify-content:flex-end}.row .actions .tag{margin-right:auto}.info strong{font-size:15px}.stat>div{padding:9px}.stat b{font-size:16px}.grid{grid-template-columns:1fr}.between{flex-wrap:wrap}.tag{padding:2px 6px}.actions button{padding:7px 10px}.bottom small{max-width:100%}.bottom button{margin-left:auto}.goal{padding:16px}.heading small{font-size:12px}}\n.goal button{color:var(--plum)}.goal .between{flex-wrap:wrap}.goal h2{color:white}.stack{display:grid;gap:16px;align-content:start;min-width:0}@media(max-width:650px){header .wrap{flex-wrap:wrap;height:auto;padding:8px 0}nav button{padding:6px 8px!important;font-size:13px}header .brand{font-size:17px}header .brand span{display:none}}.wrap{max-width:none;width:100%;padding:0}.heading{margin:8px 0 14px}.heading h1{font-size:21px}.layout{grid-template-columns:minmax(0,1fr);gap:14px}.heading,.flex,.actions,.between{flex-wrap:wrap}.aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}.aside>*{align-self:start}.goal b,.goal h2{color:white}.panel{min-width:0} .bottom{margin:8px 0 16px}#toast{z-index:9999}</style>\n<div id=\"nav\" hidden></div>\n<main class=\"wrap\" id=\"app\"></main><dialog id=\"modal\"></dialog><div id=\"toast\" hidden role=\"status\"></div>\n";
+const roster6=()=>peopleFor('host'),idOf=h=>roster6().find(x=>x[1]===h)?.[0]||h;
+const people=roster6().map(x=>x[1]),products={};
+const titles={"AU1003":"高腰塑身褲 2.0","AT1006":"帶杯保暖塑身背心","CT1004":"保暖打底上衣","AT1002":"塑形背心","BT1007":"全罩杯內衣","AU1002":"短版塑身褲","AU1008":"長版塑身褲","AF1001":"連身塑身衣","CT2001":"休閒外套","CT1002":"罩衫","CU1002":"長褲","BT2005":"長袖 BraTop","AU2001":"壓力襪","CT2002":"風衣大衣","BT2003":"背心 BraTop","CU1001":"短褲"},ideas={"AU1003":"坐下再起身，近拍腰頭，說明自己的穿著感受。","AT1006":"穿上外套再脫下，讓觀眾看領口與側邊。","CT1004":"示範單穿和內搭，對比領口與袖口。","AT1002":"正面、側面各停三秒，讓觀眾看腰線。","BT1007":"近拍肩帶和背扣，示範怎麼調整。","AU1002":"搭短裙，示範坐下時的褲腳位置。","AU1008":"和短版並排，比較褲長。","AF1001":"展示穿脫方式與尺寸選擇。","CT2001":"示範敞開與拉上後的版型。","CT1002":"搭兩種內搭，近拍布料透光度。","CU1002":"報身高與實穿尺碼，展示褲腳落點。","BT2005":"抬手再放下，展示下襬位置。","AU2001":"展示襪口及穿法。","CT2002":"穿上厚內搭展示肩寬與活動空間。","BT2003":"比較兩種下身搭配。","CU1001":"側面展示褲長和坐下後的版型。"};
+const catalog=window.MuroPrepCatalog;
+for(const [k,[code]] of Object.entries(catalog.goods)){
+ if(!/^[A-Z0-9-]+$/.test(k))continue;
+ products[k]={title:titles[k]||catalog.classifications[code]?.[3]||k,img:catalog.photos[k]||'',idea:ideas[k]||'示範一次實際使用方式，回答顧客最常問的問題。'}
+}
+const $=id=>root.getElementById(id),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"),money=n=>'NT$'+Number(n).toLocaleString('zh-TW');
+let role='host',date=today(),host=people[0],step=0,db={},temp,timer,offset=0;
+let resume=false,active=null,last='',recorded='',legacy=false;
+const cacheKey=isTeam?'muro-live-v6':'muro-demo-live-v6';
+function loadDB(){
+ const data=read();db={sessions:{},shared:{}};
+ for(const row of Object.values(data.logs)){
+ const v=row.hostWork?.journal6,h=roster6().find(x=>x[0]===row.person)?.[1];
+ if(v?.goal&&!Number.isFinite(v.goal))continue;
+ if(!v||!h||!v.pins||!v.prep||!Array.isArray(v.items)||v.items.some(k=>!Object.hasOwn(products,k))||!/^\d{4}-\d\d-\d\d$/.test(row.date))continue;
+ if(Object.keys(v.pins).some(k=>!v.items.includes(k))||v.live?.some(x=>!/^[-A-Z0-9]+$/.test(x.k)||['minutes','times','gmv','clicks','orders','cart'].some(f=>x[f]!=null&&!Number.isFinite(x[f]))))continue;
+ db.sessions[row.date+'|'+h]=v;
+ for(const k of v.shared||[])if(Object.hasOwn(products,k)&&v.prep[k]?.note)(db.shared[k]??=[]).push({date:row.date,h,note:v.prep[k].note})
+ }
+ recorded=JSON.stringify(db.sessions[date+'|'+host]||null)
+}
+function save(){
+ const a=current(),id=idOf(host);
+ const ok=change(next=>{
+ const old=next.logs[hostDayId(id,date)]?.hostWork?.journal6;
+ if(JSON.stringify(old||null)!==recorded)return false;
+ writeHostDay(next,id,date,{journal6:a});
+ },'已儲存 '+host+' 的工作日誌。');
+ if(!ok){loadDB();draw();toast('未儲存，資料可能剛更新，請核對後再試。');return false}
+ recorded=JSON.stringify(a);return true
+}
+function prev(){
+ const older=Object.keys(db.sessions).filter(k=>k.endsWith('|'+host)&&k.slice(0,10)<date&&db.sessions[k].items.length).sort().pop();
+ return older?db.sessions[older]:{items:[],prep:{}}
+}
+function session(h=host,d=date){return db.sessions[d+'|'+h]??={items:[],pins:{},prep:{},goal:0,confirmed:false,live:null,feedback:null}}
+function refresh(force=false){
+ const page=document.querySelector('[data-page][aria-pressed=true]')?.dataset.page;
+ mount.hidden=!page||page==='assistant'||by('staff').hidden&&by('manager').hidden;
+ document.body.classList.toggle('v6simple',!mount.hidden&&!legacy&&page!=='manager');
+ if(mount.hidden)return;
+ const nextRole=page==='manager'?'mgr':page==='control'?'ctrl':'host';
+ const selected=roster6().find(x=>x[0]===by('person').value)?.[1];
+ const context=page+'|'+by('person').value;
+ if(context!==last||force){
+ role=nextRole;last=context;step=0;result='';
+ if(role==='host'&&selected)host=selected;
+ if(role==='ctrl'&&active){host=active.h;date=active.date}
+ loadDB();draw()
+ }
+}
+function switchTo(r){
+ const tab=by(({ctrl:'control',host:'host',mgr:'manager'})[r]+'-tab'),h=host,d=date;
+ tab.click();if(r==='host'&&by('person').value!==idOf(h)){by('person').value=idOf(h);by('person').dispatchEvent(new Event('change'))}
+ date=d;host=h;refresh(true)
+}
+function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3000)}
+const btn=(txt,cmd,cls='',dis=false)=>'<button type="button" class="'+cls+'" data-do="'+cmd+'" '+(dis?'disabled':'')+'>'+txt+'</button>';
+const tag=(txt,cls='')=>'<span class="tag '+cls+'">'+txt+'</span>',pic=k=>'<img src="'+products[k].img+'" alt="'+products[k].title+'">',has=(a,k)=>Object.hasOwn(a.pins,k);
+const picked=a=>a.items.filter(k=>a.prep[k]).length,locked=a=>!!a.live||!!active&&active.h===host&&active.date===date;
+const focus=a=>[...new Set([...Object.keys(a.pins),...(a.items.includes('CT1004')?['CT1004']:[]),...a.items.filter(k=>!prev().prep[k]),...a.items])].slice(0,2);
+const plan=(k,a)=>a.pins[k]||(k==='CT1004'?'試穿後講清楚選碼方式，帶觀眾走一次結帳流程。':!prev().prep[k]?'第一次準備，記下實穿感受和展示動作。':'換一個展示方式，觀察商品點擊有沒有增加。');
+const current=()=>session(),stage=a=>a.feedback?'已完成':a.live?'待覆盤':active&&active.h===host&&active.date===date?'監控中':a.confirmed?'已就緒':a.items.length?'備播中':'尚未選款';
+function pop(title,body,foot=''){
+ const m=$('modal');m.innerHTML='<div class="head between"><h2>'+title+'</h2>'+btn('×','close','icon')+'</div><div class="pad">'+body+'</div>'+(foot?'<div class="bar between"><span class="error" id="err"></span>'+foot+'</div>':'');
+ if(!m.open)m.showModal();m.scrollTop=0
+}
+const close=()=>$('modal').close();
+function draw(){
+ const a=current(),mgr=role==='mgr';
+
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+host+'　·　'+stage(a))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+people.map(p=>'<option '+(p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.0 · 備播與覆盤使用日誌同步，監控明細僅存本機。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ if(active&&role==='ctrl'){$('date').disabled=true;$('person').disabled=true;root.querySelectorAll('[data-do^="who:"],[data-do=reset]').forEach(b=>b.disabled=true)}
+ $('date').onchange=e=>{if(e.target.value){date=e.target.value;step=0;loadDB();draw()}};$('person').onchange=e=>{host=e.target.value;step=0;if(role==='host'){by('person').value=idOf(host);by('person').dispatchEvent(new Event('change'))}loadDB();draw()};
+}
+
+function journal(a){
+ const count=picked(a),n=a.items.length,done=n>0&&n===count,go=a.goal||0;
+ return '<div class="layout"><section class="panel"><div class="steps">'+['商品備播','開播確認','播後覆盤'].map((x,i)=>{let ok=[done,a.confirmed,a.feedback][i];return btn('<span class="num '+(ok?'ok':'')+'">'+(ok?'✓':i+1)+'</span>'+x,'s:'+i,step===i?'on':'')}).join('')+'</div>'+
+ (step===0?'<div class="pad"><div class="between"><h2>本場商品　<span class="count">'+count+' / '+n+'</span></h2><div class="actions">'+btn('沿用上場','reuse','',locked(a))+btn('＋ 選商品','add','main',locked(a))+'</div></div><div class="track"><div style="width:'+(n?count/n*100:0)+'%"></div></div><small>'+ (Object.keys(a.pins).length?'公司指定 '+Object.keys(a.pins).length+' 款 · 主播自選 '+(n-Object.keys(a.pins).length)+' 款':'今天沒有指定款，全部由你自選。')+'　建議約 5 款</small></div><div class="list">'+
+ (a.items.map(k=>{const p=a.prep[k],pin=has(a,k);
+ return '<div class="row">'+pic(k)+'<div class="info"><div class="sku">'+k+'　'+(pin?tag('★ 公司指定','company'):!prev().prep[k]?tag('首次備播','amber'):'')+'</div><strong>'+products[k].title+'</strong><small>'+esc(pin?a.pins[k]:p?p.way+' · '+p.question:plan(k,a))+'</small></div><div class="actions">'+(p?tag('✓ 已備妥','good'):tag('待準備','amber'))+btn(p?'查看':'備播','edit:'+k,p?'':'main')+(pin||locked(a)?'':btn('移除','del:'+k,'link'))+'</div></div>'}).join('')||'<div class="box">先沿用上場的五款，或從商品庫挑選。</div>')+'</div><div class="bar between"><small>'+(done?'商品已備妥，確認流程就能開播。':n?'剩 '+(n-count)+' 款待準備':'本場尚未選款')+'</small>'+btn('下一步 · 開播確認 →','s:1','main',!done)+'</div>':
+ step===1?confirmPanel(a,done):review(a))+'</section><aside class="aside"><div class="goal"><div class="between"><b>單場銷售目標</b><small>'+(a.goal?'主管設定':'待設定')+'</small></div><div class="value"><span>NT$</span> '+(go?go.toLocaleString('zh-TW'):'—')+'</div><small>以客單 $1,700 估算，約需 '+(go?Math.ceil(go/1700):'—')+' 單</small><hr><b>本場策略</b><p>'+ (Object.keys(a.pins).length?'優先示範 '+Object.keys(a.pins).join('、')+'，請中控同步掛品。依觀眾反應決定要不要繼續講。':'先講最熟悉的主推款，觀察點擊和提問，再決定下一款。')+'</p></div><section class="panel pad"><div class="between"><h2>今日改善任務</h2><span class="count">'+focus(a).filter(k=>a.prep[k]?.note).length+' / '+focus(a).length+'</span></div>'+
+ (focus(a).map(k=>'<div class="task"><b>'+k+'　'+products[k].title+'</b><p>'+esc(plan(k,a))+'</p>'+(a.prep[k]?.note?tag('✓ 已有展示計畫','good'):btn('準備這款 →','edit:'+k,'link'))+'</div>').join('')||'<small>選款後帶出 1–2 個準備重點。</small>')+'</section><div class="panel pad"><h3>共用商品心得</h3><small>查看其他主播留下的有效做法。</small>'+btn('開啟商品庫 →','library','link')+'</div></aside></div>'
+}
+function confirmPanel(a,done){
+ return '<div class="pad"><h2>和中控對好本場安排</h2><p class="muted">不限制每款講解時間，賣得好就繼續講。</p>'+a.items.map(k=>'<div class="row">'+pic(k)+'<div class="info"><b>'+k+' '+products[k].title+'</b><small>'+esc(a.prep[k]?.note||a.prep[k]?.way||'待準備')+'</small></div>'+(has(a,k)?tag('公司指定','company'):'')+'</div>').join('')+
+ (!done?'<div class="tip">請先完成商品備播。</div>'+btn('返回備播','s:0','main'):'<label class="check"><input type="checkbox" id="ready" '+(a.confirmed?'checked':'')+(locked(a)?' disabled':'')+'>已和中控確認商品、優惠及直播安排</label><p class="muted">實播時主播不用填寫日誌。請中控開啟商品監控。</p><div style="margin-top:12px">'+btn(a.live?'查看本場覆盤 →':'前往中控 →',a.live?'post':'ctrl','main',!a.confirmed)+'</div>')+'</div>'
+}
+function review(a){
+ if(!a.live)return '<div class="pad"><h2>等待本場直播紀錄</h2><p class="box">請到中控頁開始展示，結束後即可查看覆盤。</p>'+btn('前往開播確認','s:1','main')+'</div>';
+ const rows=a.live,used=rows.filter(r=>r.times||r.minutes),weak=used.find(x=>!x.partial&&x.cart&&!x.orders),sum=used.reduce((s,r)=>s+r.gmv,0);
+ return '<div class="pad"><div class="between"><h2>本場數據覆盤</h2>'+tag(a.manual?'手動覆盤':'展示取樣 · 規則分析','company')+'</div><div class="stat"><div><small>展示期間銷售額</small><b>'+(used.some(r=>r.gmv!=null)?(used.some(r=>r.partial)?'部分 ':'')+money(sum):'—')+'</b></div><div><small>占單場目標</small><b>'+(!a.goal||!used.length||used.some(r=>r.partial)?'—':Math.round(sum/(a.goal||1)*100)+'%')+'</b></div><div><small>有展示紀錄</small><b>'+used.filter(x=>a.items.includes(x.k)).length+' / '+a.items.length+'</b></div></div>'+
+ report(a)+
+ '<div class="hint"><b>下場試一件事</b><p>'+ (used.every(r=>r.partial)?'數據不足，請先核對展示紀錄。':weak?weak.k+' 有加購但尚未成交。下次試穿後立刻回答尺寸疑慮，再示範領券結帳，觀察 6 分鐘新增訂單。':'保留表現好的展示方式，下一場先講主推款，對照 6 分鐘的新增點擊。')+'</p></div><small>有商品紀錄不代表已執行展示。做法由主播回報，主管可抽查。</small>'+
+ (a.feedback?'<div class="box"><b class="green">✓ 今日工作已完成</b><p>'+esc(a.feedback.result)+'　'+esc(a.feedback.note)+'</p></div>'+btn('查看主管總覽','mgr','main'):
+ '<h3 style="margin-top:15px">今天的改善方式有用上嗎？</h3><small>選一項就好，確認後會留在本場紀錄。</small><div id="results" style="margin-top:10px">'+['有，效果好','有，效果普通','有，效果不好','沒有機會使用'].map(v=>btn(v,'result:'+v,'chip')).join('')+'</div><div id="publish" hidden><small>勾選要分享的有效做法（選填）</small>'+focus(a).filter(k=>used.some(r=>r.k===k)).map(k=>'<label class="check"><input type="checkbox" value="'+k+'">'+k+'　'+esc(a.prep[k].note)+'</label>').join('')+'</div><textarea id="memo" placeholder="可選填一句心得或換款原因" maxlength="180"></textarea><div class="bar between"><small>確認後儲存至團隊日誌</small>'+btn('確認覆盤，完成今日工作','finish','main',true)+'</div>')+'</div>'
+}
+function manager(a){
+ const pins=Object.keys(a.pins);
+ return '<div class="layout manager"><div class="stack"><section class="panel pad"><div class="between"><h2>'+host+' · '+date+'</h2>'+tag(stage(a),a.feedback?'good':'')+'</div><div class="tip">'+(pins.length?'已指定 '+pins.length+' 款。主播可以自由搭配其他商品，不能自行移除指定款。':'本場沒有指定商品，全部由主播自由選擇。')+'</div>'+
+ pins.map(k=>'<div class="row">'+pic(k)+'<div class="info"><b>'+k+'　'+products[k].title+'</b><small>'+esc(a.pins[k])+'</small></div><div class="actions">'+btn('編輯','pin:'+k,'',locked(a))+btn('取消指定','unpin:'+k,'link',locked(a))+'</div></div>').join('')+
+ '<div class="between wrapline">'+btn('＋ 指定主推商品','assign','main',locked(a))+btn('查看主播畫面 →','host','link')+'</div><div class="field">本場銷售額目標</div><div class="flex"><input class="grow" id="goal" type="number" min="1" max="99999999" value="'+(a.goal||'')+'" placeholder="輸入目標金額">'+btn('儲存目標','goal','',locked(a))+'</div><small>修改只套用在選定日期和主播。取消指定會保留已選商品，主播可以自行移除。</small></section><section class="panel pad"><h2>備播與上場核對</h2><p class="muted">'+(a.manual?'手動覆盤 · ':'')+'展示時間依商品狀態估算，實際講解依主播回報。</p>'+
+ (a.items.map(k=>{const p=a.prep[k],r=a.live?.find(r=>r.k===k);return '<div class="row"><div class="info"><b>'+k+'　'+products[k].title+'</b> '+(has(a,k)?tag('指定','company'):'')+'<small>'+esc(p?[p.way,p.question,p.note].filter(Boolean).join(' · '):'尚未準備')+'</small></div><div class="actions">'+(p?tag('備妥','good'):tag('待準備','amber'))+(r?tag(r.minutes?duration(r.minutes)+' · '+(r.orders??'—')+' 單':'未見紀錄',r.minutes?'good':'amber'):tag('待開播'))+'</div></div>'}).join('')||'<div class="box">主播尚未選款。</div>')+(a.feedback?'<p class="hint">主播回報　'+esc(a.feedback.result)+'　'+esc(a.feedback.note)+'</p>':'')+'</section></div><aside class="aside"><section class="panel pad"><h2>今日團隊進度</h2><small>點選主播可查看準備內容</small>'+people.map(h=>{const b=session(h);return '<div class="task"><div class="between">'+btn(h,'who:'+h,h===host?'main':'link')+tag(stage(b),b.feedback?'good':'')+'</div><small>指定 '+Object.keys(b.pins).length+' 款　·　備妥 '+picked(b)+' / '+b.items.length+' 款</small></div>'}).join('')+'</section><div class="panel pad"><h3>指定說明</h3><p class="muted">未開播的場次可以更改指定款。新指定會保留主播原有選款，避免覆蓋已完成的準備。</p></div></aside></div>'
+}
+
+function choose(mode){
+ pop(({add:'選擇本場商品',assign:'選擇公司主推款',library:'共用商品心得'})[mode],'<input id="query" style="width:100%;margin-bottom:14px" placeholder="搜尋貨號或品名"><div id="choices" class="grid"></div>');
+ const a=current();
+ function filter(){
+ const q=$('query').value.trim().toUpperCase();
+ $('choices').innerHTML=Object.keys(products).filter(k=>(k+products[k].title).toUpperCase().includes(q)).map(k=>{const chosen=mode==='add'?a.items.includes(k):mode==='assign'?has(a,k):false;
+ return btn(pic(k)+'<span><small>'+k+'</small>'+products[k].title+(chosen?'<small>已選擇</small>':'')+'</span>',({add:'pick',assign:'pin',library:'lib'})[mode]+':'+k,'',chosen)}).join('')||'<p>商品庫沒有此款。</p>'
+ }$('query').oninput=filter;filter()
+}
+function library(k){
+ const extra=(db.shared[k]||[]).map(x=>'<div class="box"><small>'+esc(x.h)+'　'+esc(x.date)+' · 主播自評有效</small>'+esc(x.note)+'</div>').join('');
+ return '<div class="box"><small>展示靈感 · 試用範例</small>'+products[k].idea+'</div>'+extra
+}
+function edit(k){
+ const a=current(),last=prev().prep[k],p=a.prep[k],need=focus(a).includes(k);
+ temp={k,way:p?.way||'',question:p?.question||last?.question||'',need};
+ const chips=(arr,field)=>arr.map(x=>btn(x,field+':'+x,'chip '+(temp[field]===x?'selected':''))).join('');
+ pop('商品備播','<div class="flex">'+pic(k)+'<div><small>'+k+'</small><h2>'+products[k].title+'</h2></div></div>'+
+ (has(a,k)?'<div class="tip"><b>公司指定</b>　'+esc(a.pins[k])+'</div>':'')+
+ (last?'<div class="box"><small>上場方式</small>'+esc([last.way,last.question,last.note].filter(Boolean).join(' · '))+'</div>':'<p class="tip">首次準備這款，請留下實穿觀察和展示方法。</p>')+
+ '<details><summary>查看商品庫展示靈感</summary>'+library(k)+'</details>'+
+ (locked(a)?'<div class="hint">'+esc([p?.way,p?.question,p?.note].filter(Boolean).join(' · '))+'</div>':'<div class="field">今天準備怎麼展示？</div><div>'+chips([...(last?['沿用上次']:[]),'實穿對比','搭配展示','細節近拍','尺寸示範','價格與優惠'],'way')+'</div><div class="field">主要回答哪個疑問？</div><div>'+chips(['尺寸怎麼挑','怎麼搭配','活動價格','穿起來舒服嗎','材質與洗護'],'question')+'</div><label class="field" for="note">'+(need?'今天要做的具體動作或實穿觀察':'補充心得（選填）')+'</label><textarea id="note" rows="2" maxlength="180" placeholder="例如：坐下再起身，近拍腰頭有沒有往下捲。">'+esc(p?.note||'')+'</textarea><small>'+(need?'本款需留一句具體做法，方便播後核對。':'熟悉的款式可直接沿用。')+'</small>'),
+ locked(a)?btn('返回','close','main'):btn('確認備播','commit','main'));
+}
+function pin(k){
+ const a=current();temp={k};
+ pop('公司指定主推商品','<div class="row">'+pic(k)+'<div><small>'+k+'</small><h2>'+products[k].title+'</h2></div></div><p>'+date+'　／　'+host+'</p><label class="field" for="reason">希望主播怎麼介紹？</label><textarea id="reason" maxlength="150" rows="3" placeholder="選填，例如：先展示背心單穿，再示範外搭。">'+esc(a.pins[k]||'')+'</textarea><small>只會指定給這位主播當天的場次。</small>',btn('確認指定','pinok','main'))
+}
+function markChanged(a){
+ a.confirmed=false;
+ for(const k of focus(a))if(a.prep[k]&&!a.prep[k].note)delete a.prep[k]
+}
+let result='';
+const fields=['clicks','cart','orders','gmv'],blank=()=>[0,0,0,0];let warning='';
+function track(a,k,t,totals){
+ const m=a.monitor,old=m.log.at(-1);
+ if(old&&!old.closed){
+ if(m.real&&t-old.end>12000)old.closed=true;
+ else{
+ old.end=t;
+ const now=totals[old.k];
+ if(now&&old.base&&now.every((v,i)=>v>=old.base[i]))old.diff=now.map((v,i)=>Math.round((v-old.base[i])*100)/100);
+ else if(!old.base&&now)old.base=now;
+ else if(!now||!old.base)old.partial=true;
+ else {old.partial=true;old.base=null;old.diff=null}
+ if(old.k!==k)old.closed=true
+ }}
+ if(k&&(!old||old.closed))m.log.push({k,start:t,end:t,base:totals[k],partial:!totals[k],diff:totals[k]?blank():null});
+ checkpoint()
+}
+function aggregate(a){
+ const m=a.monitor;
+ return [...new Set([...a.items,...m.log.map(x=>x.k)])].map(k=>{
+ const list=m.log.filter(x=>x.k===k),seconds=list.reduce((s,x)=>s+(x.end-x.start)/1000,0);
+ const r={k,times:list.length,minutes:seconds/60,partial:list.some(x=>x.partial||!x.diff)};
+ fields.forEach((f,i)=>r[f]=list.some(x=>x.diff)?Math.round(list.reduce((s,x)=>s+(x.diff?.[i]||0),0)*100)/100:null);
+ return r})
+}
+const duration=n=>Math.floor(n)+' 分 '+String(Math.floor(n*60+.001)%60).padStart(2,'0')+' 秒';
+function suggest(r){
+ if(!r||!r.times)return '等待辨識到展示商品。';
+ if(r.partial||r.clicks==null)return '商品數據不完整，請確認即時分析已切到總數，並顯示商品與銷售額等欄位。';
+ if(r.orders>0)return '已有成交，可再示範另一種搭配，觀察是否持續出單。';
+ if(r.cart>=2)return '有加購還沒成交，試著說明尺寸、優惠與結帳方式。';
+ if(r.clicks>=5)return '有點擊，先補充材質和實穿細節。';
+ return r.minutes>=6?'反應較少，試換展示角度或換款。':'樣本還少，先觀察觀眾反應。'
+}
+const nameOf=k=>products[k]?.title||'臨場商品';
+function metric(r){
+ return r.times?duration(r.minutes)+' · '+Number(r.times)+' 次<br>點擊 '+(r.clicks??'—')+'　加購 '+(r.cart??'—')+'　訂單 '+(r.orders??'—')+(r.partial?' · 部分缺值':''):'未見展示紀錄'
+}
+function report(a){
+ const rows=a.live||aggregate(a);
+ return rows.map(r=>'<div class="row"><div class="info"><b>'+r.k+'　'+nameOf(r.k)+'</b> '+(has(a,r.k)?tag('公司指定','company'):!a.items.includes(r.k)?tag('臨場選款','amber'):'')+'<small>'+metric(r)+'</small></div><div>'+(r.times?(r.gmv==null?'—':money(r.gmv))+(r.minutes&&!r.partial&&r.gmv!=null?'<small>每分鐘 '+money(Math.round(r.gmv/r.minutes))+'</small>':''):tag('待確認','amber'))+'</div></div>').join('')
+}
+function control(a){
+ const running=active&&active.h===host&&active.date===date,ext=mount.dataset.reader==='6',m=running?active.monitor:null;
+ const rows=a.live||(m?aggregate({...a,monitor:m}):[]),cur=m?.log.at(-1),k=cur&&!cur.closed?cur.k:null,r=rows.find(x=>x.k===k);
+ const todo=Object.keys(a.pins).filter(id=>!rows.some(x=>x.k===id&&x.times));
+ return '<div class="layout"><div class="stack"><section class="panel pad"><h2>今日例行工作</h2><div class="task">①　'+(a.confirmed?'✓ 已確認本場安排':'和主播確認商品與優惠')+'　'+btn('查看備播','host','link')+'</div><div class="task">②　'+(a.live?'已結束':running?'商品監控中':ext?'商品監控已連接':'本機未連接 V6 擴充功能')+'</div><div class="task">③　'+(a.live?btn('查看主播覆盤 →','post','main'):'播後核對展示成效')+'</div>'+
+ (!a.live&&!running?'<p class="muted">請先完成主播開播確認，再開啟蝦皮直播後台及同場即時分析，商品列表切到總數。展示時間僅供估算。</p>'+btn('開啟商品監控','real','main',!ext||!a.confirmed||date!==today()||!!active)+' '+btn('無監控，手動覆盤','manual','',!a.confirmed||!!active||date>today()):'')+'</section>'+
+ (running?'<div class="goal"><div class="between"><b>即時展示 · 試測</b>'+(resume?btn('繼續監控','resume','',!ext):'')+btn('結束並覆盤','endshow','')+'</div><h2 style="margin:16px 0">'+(k?k+'　'+nameOf(k):'尚未辨識商品')+'</h2><p>'+(k?'本次 '+duration((cur.end-cur.start)/60000)+'　累計 '+metric(r)+'　'+(r.gmv==null?'—':money(r.gmv)):'')+'</p><hr>'+esc(warning||suggest(r))+'</div>':'')+
+ (rows.length?'<section class="panel pad"><h2>各款展示成效</h2>'+report({...a,live:rows})+'<small>只統計展示區間內同款新增數據，不代表實際口述或成交原因。</small></section>':'')+'</div><aside class="aside"><section class="panel pad"><h2>備播核對</h2><p class="muted">'+a.items.length+' 款備播 · '+rows.filter(x=>x.times&&a.items.includes(x.k)).length+' 款已展示</p>'+ (todo.length?'<p class="tip">指定款待展示　'+todo.join('、')+'</p>':'')+a.items.map(id=>'<div class="row">'+pic(id)+'<div class="info"><b>'+id+'</b><small>'+nameOf(id)+'</small></div>'+tag(rows.some(x=>x.k===id&&x.times)?'已展示':'待確認',rows.some(x=>x.k===id&&x.times)?'good':'')+'</div>').join('')+'</section></aside></div>'
+}
+function checkpoint(){
+ try{localStorage.setItem(cacheKey,JSON.stringify(active))}catch{warning='本機儲存空間不足，請保持此頁開啟。'}
+}
+function sample(){
+ if(!active||resume)return;
+ if(!active.last||Date.now()-active.last>12000){warning='等待讀取，請保持中控分頁開啟。';const x=active.monitor.log.at(-1);if(x)x.closed=true}
+ mount.dispatchEvent(new Event('muro-read'))
+}
+mount.addEventListener('muro-frame',e=>{
+ if(!active)return;
+ const {sku,totals,sid,err}=JSON.parse(e.detail);
+ const same=sid&&(!active.sid||active.sid===sid);
+ if(same)active.sid=sid;
+ const k=same&&/^[A-Z]{2,5}\d{4,8}[A-Z0-9-]*$/.test(sku)?sku:null;
+ warning=err||(!same?'請核對場次，已暫停計時。':!k?'讀不到唯一貨號，已暫停計時。':'');
+ active.last=Date.now();track(active,k,active.last,same?totals||{}:{});
+ if(role==='ctrl'&&!$('modal').open)draw()
+});
+mount.addEventListener('muro-connected',()=>{if(role==='ctrl')draw()});
+setInterval(sample,3000);
+function endLive(a){
+ if(!active||!active.monitor.log.length){active=null;checkpoint();mount.dispatchEvent(new Event('muro-stop'));draw();return toast('無展示紀錄，已停止監控。可使用手動覆盤。')}
+ a.live=aggregate({...a,monitor:active.monitor});a.operator=by('person').value;
+ if(save()){active=null;checkpoint();mount.dispatchEvent(new Event('muro-stop'));switchTo('host');step=2;draw()}
+}
+function handle(cmd,el){
+ const [op,k]=cmd.split(':'),a=current();
+ if(op==='close')return close();
+ if(['host','mgr','ctrl','post'].includes(op)){switchTo(op==='post'?'host':op);if(op==='post'){step=2;draw()}return}
+ if(op==='who'){host=k;loadDB()}if(op==='legacy'){legacy=!legacy;refresh(true);return}
+ if(op==='s')step=+k;
+ if(['assign','add','library'].includes(op))return choose(op);
+ if(op==='lib')return pop(k+'　'+products[k].title,library(k),btn('返回商品庫','library','main'));
+ if(op==='edit')return edit(k);
+ if(op==='pin')return pin(k);
+ if(op==='pinok'){
+ const id=temp.k;
+ a.pins[id]=$('reason').value.trim()||'本場優先展示，依觀眾反應調整講解時間。';
+ a.items=[...Object.keys(a.pins),...a.items.filter(x=>!has(a,x))];delete a.prep[id];markChanged(a);close();toast('已指定給 '+host+'，請主播確認備播')
+ }
+ if(op==='unpin'){delete a.pins[k];markChanged(a);toast('已取消指定，商品改為自選')}
+ if(op==='pick'){if(!a.items.includes(k))a.items.push(k);markChanged(a);close();toast('已加入 '+k)}
+ if(op==='del'&&!has(a,k)&&!locked(a)){a.items=a.items.filter(x=>x!==k);delete a.prep[k];markChanged(a)}
+ if(op==='reuse'){if(!prev().items.length)return toast('尚無上一場商品紀錄');
+ const prior=prev(),items=[...new Set([...Object.keys(a.pins),...prior.items])];
+ temp={items};return pop('沿用上場商品','<p>保留公司指定款及相同商品已完成的備播，其他自選款會換成上場清單。</p><div class="box">'+items.map(k=>k+'　'+products[k].title).join('<br>')+'</div><small>建議約 5 款，加入指定款後可以自行移除其他商品。</small>',btn('套用清單','apply','main'))
+ }
+ if(op==='apply'){a.items=temp.items;a.prep=Object.fromEntries(Object.entries(a.prep).filter(([k])=>a.items.includes(k)));markChanged(a);close()}
+ if(op==='way'||op==='question'){
+ temp[op]=k;for(const b of el.parentElement.children)b.classList.toggle('selected',b===el);
+ if(op==='way'&&k==='沿用上次'&&!$('note').value)$('note').value=prev().prep[temp.k]?.note||'';
+ return
+ }
+ if(op==='commit'){
+ const {k:id,way,question,need}=temp,note=$('note').value.trim();
+ if(!way||!question||(need&&note.length<4)){ $('err').textContent=!way?'請選擇展示方式':!question?'請選擇客人疑問':'請寫下具體做法（至少 4 字）';return}
+ a.prep[id]={way:way==='沿用上次'?prev().prep[id].way:way,question,note};a.confirmed=false;close();toast('已儲存 '+id+' 的備播')
+ }
+ if(op==='goal'){const v=Number($('goal').value);if(!Number.isInteger(v)||v<1||v>99999999)return toast('請填入正整數目標');a.goal=v;toast('已儲存 '+host+' 的單場目標')}
+ if(op==='resume'){resume=false;sample();draw();return}
+ if(op==='real'){resume=false;active={h:host,date,monitor:{real:true,log:[]}};warning='等待蝦皮資料';checkpoint();sample();draw();return}
+ if(op==='manual'){if(!confirm('確認本場無監控資料？將保留備播並轉到手動覆盤。'))return;a.manual=true;a.live=aggregate({...a,monitor:{log:[]}});a.operator=by('person').value;if(save()){switchTo('host');step=2;draw()}return}
+ if(op==='endshow'){if(confirm('停止監控並將各款展示成效儲存到團隊工作日誌？'))endLive(a);return}
+ if(op==='result'){result=k;$('publish').hidden=k!=='有，效果好';for(const b of $('results').children)b.classList.toggle('selected',b===el);root.querySelector('[data-do=finish]').disabled=false;return}
+ if(op==='finish'&&a.live&&result){
+ a.feedback={result,note:$('memo').value.trim()};
+ a.shared=result==='有，效果好'?[...root.querySelectorAll('#publish input:checked')].map(i=>i.value):[];for(const k of a.shared)if(a.prep[k]?.note&&a.live.some(x=>x.k===k&&x.minutes))(db.shared[k]??=[]).push({date,h:host,note:a.prep[k].note});
+ result='';toast('已完成本場日誌')
+ }
+ if(!['s','who'].includes(op))save();draw()
+}
+root.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)handle(b.dataset.do,b)});
+root.addEventListener('change',e=>{if(e.target.id==='ready'){current().confirmed=e.target.checked;save();draw()}});
+
+const css=document.createElement('style');
+css.textContent='body.v6simple #staff>:is(#routine-form,#today-work,#ai-improvement,#livestream-kpi,#person-bar,#muro-shift,#muro-v4){display:none!important}body.v6simple:has(#control-tab[aria-pressed=true]) #person-bar{display:block!important} #team-panel{padding:6px;background:none;border:none;font-size:12px} #team-retry{font-size:12px;min-height:30px;padding:4px 10px} #team-panel .actions{justify-content:flex-end} #muro-journal6[hidden]{display:none!important}';
+document.head.append(css);
+by('staff').before(mount);by('manager').after(by('team-panel'));by('team-retry').textContent='同步 Google';
+const ob=new MutationObserver(()=>refresh());
+for(const b of document.querySelectorAll('[data-page]'))ob.observe(b,{attributes:true,attributeFilter:['aria-pressed']});
+by('person').addEventListener('change',()=>refresh(true));
+try{active=JSON.parse(localStorage.getItem(cacheKey));resume=!!active;if(active?.monitor.log.length)active.monitor.log.at(-1).closed=true}catch{}
+refresh(true);
+setInterval(()=>{
+ if($('modal').open||root.activeElement?.matches('input,textarea,select')||mount.hidden)return;
+ if((role==='ctrl'||role==='host')&&$('results')&&result)return;
+ const snapshot=()=>JSON.stringify(Object.entries(db.sessions).filter(([k,v])=>v.items.length||v.goal||v.live).sort());const before=snapshot();loadDB();
+ if(before!==snapshot())draw()
+},2500)
+})();

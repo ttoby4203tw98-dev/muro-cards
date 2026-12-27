@@ -2564,6 +2564,14 @@
     }
 
     function dailyWork(data,person,workRole,date) {
+      if(workRole==='host'){
+        const v=data.logs[hostDayId(person,date)]?.hostWork?.journal6;
+        if(v)return {recorded:true,done:!!v.feedback,tasks:['備播 '+v.items.filter(k=>v.prep[k]).length+'/'+v.items.length,v.confirmed?'已確認開播':'待確認開播',v.feedback?'已覆盤':'待覆盤']};
+      }
+      if(workRole==='control'){
+        const rows=Object.values(data.logs).filter(r=>r.date===date&&r.hostWork?.journal6?.operator===person);
+        if(rows.length)return {recorded:true,done:rows.every(r=>r.hostWork.journal6.live),tasks:rows.map(r=>r.hostWork.journal6.manual?'已交接手動覆盤':'已完成展示核對')};
+      }
       const entries = Object.values(data.logs).filter(item => item.person === person && item.date === date && item.role === workRole);
       if (workRole === 'host') {
         const {before,after,ready} = hostProgress(data,person,date);
@@ -3546,6 +3554,7 @@
       $('nav').hidden = true;
     }
   </script>
+  <script src="muro-journal6.js?v=601"></script>
 </body>
 </html>
 
