@@ -84,7 +84,7 @@ function draw(){
  const blank=auto&&!hostBind;
  const a=blank?anonymous():current(),mgr=role==='mgr';
 
- $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.3.3 · 備播與覆盤使用日誌同步，監控明細僅存本機。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.3.4 · 備播與覆盤使用日誌同步，監控明細僅存本機。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
  if(active&&role==='ctrl'&&!autoMode()){$('date').disabled=true;$('person').disabled=true;root.querySelectorAll('[data-do^="who:"],[data-do=reset]').forEach(b=>b.disabled=true)}
  $('date').onchange=e=>{if(e.target.value){date=e.target.value;step=0;loadDB();draw()}};$('person').onchange=e=>{if(auto){if(ref!==refFor(selectedFeed())){draw();return toast('場次已更新，請重新選擇')}hostBind=e.target.value?ref:''}if(!e.target.value){draw();return}host=e.target.value;step=0;if(role==='host'){by('person').value=idOf(host);by('person').dispatchEvent(new Event('change'))}loadDB();draw()};
 }
@@ -245,7 +245,7 @@ function automatic(a){
  return '<div class="stack"><section class="panel pad"><div class="between"><h2>今日例行工作</h2>'+tag(!lastReply?'自動監控 · 等待擴充功能回應':Date.now()-lastReply>12000?'自動監控 · 連線中斷':'商品監控已連接 · 自動','good')+'</div><p>開播後，請打開電腦直播後台的「商品」清單，讓「顯示中」標籤和貨號出現幾秒。要看商品成效，請另開同場即時分析，商品列表選總數。</p>'+
  (ready.length>1?'<div class="actions">'+ready.map(x=>btn(clock(x.start),'feed:'+x.sid,x===f?'main':'')).join('')+'</div>':'')+
  (!f?'<div class="box">尚未收到當天直播場次。請確認直播後台與工作日誌在同一個 Chrome 設定檔。'+(feeds.length?'其他場次日期　'+[...new Set(feeds.map(x=>x.date))].join('、'):'')+'</div>':'')+
- (f?(skip?'<div class="box">已略過這場測試，不寫入任何主播日誌。擴充功能仍在本機取樣。'+btn('恢復這場','restorefeed:'+f.sid,'link')+'</div>':'<div class="actions">'+(hostBind?btn('取消主播選擇','unselect',''):'<small>尚未指定主播，不會寫入日誌。</small>')+btn('略過這場測試','skipfeed:'+f.sid,'link')+'</div>'):'')+
+ (f?(skip?'<div class="box">已略過這場測試，不寫入任何主播日誌。擴充功能仍在本機取樣。'+btn('恢復這場','restorefeed:'+f.sid,'link')+btn('停止並清除本機測試','discard:'+f.sid,'link')+'</div>':'<div class="actions">'+(hostBind?btn('取消主播選擇','unselect',''):'<small>尚未指定主播，不會寫入日誌。</small>')+btn('略過這場測試','skipfeed:'+f.sid,'link')+'</div>'):'')+
  (skip||!hostBind?'':a.live?btn('查看已儲存的覆盤','post','main'):!f?btn('無監控，手動覆盤','manual','',date>today()):'')+'</section>'+
  (f&&!skip?'<div class="goal"><b>'+clock(f.start)+' 起 · 最後取樣 '+clock(f.last)+' · '+(stale?'已暫停':show?(seg.manual?'手動計時中':'自動監控中'):'等待辨識')+' · 已展示 '+seen+' 款</b><h2 style="margin:10px 0">'+(show?seg.k+'　'+nameOf(seg.k)+'　'+duration((seg.end-seg.start)/60000):'未偵測到正在展示的商品')+'</h2><p>'+esc(stale?'已保留這場紀錄。':show&&seg.manual?'手動計時中，換款時請切換貨號。':f.err||suggest(rows.find(x=>x.k===seg?.k)))+'</p></div>'+(!a.live&&!stale&&(!show||seg.manual)?manualControls(f):'')+'<section class="panel pad"><h2>展示紀錄 · '+(hostBind?'待儲存給 '+host:'尚未歸屬主播')+'</h2>'+report({...a,live:rows})+'<p>上方選擇主播後，結束時才會儲存至該主播的團隊日誌。展示時間不等於實際講解時間。</p>'+(a.live?'<p>這位主播當天已有覆盤，請先核對主播與日期。</p>':btn(hostBind?'結束並儲存給 '+host:'請先選擇主播','savefeed:'+f.sid,'main',!seen||!hostBind))+'</section>':'')+'</div>'
 }
@@ -321,6 +321,14 @@ function handle(cmd,el){
  if(op==='resume'){resume=false;sample();draw();return}
  if(op==='oldview'&&active){legacyView=true;host=active.h;date=active.date;resume=true;loadDB();draw();return}
  if(op==='autoview'){legacyView=false;useAutomatic();loadDB();draw();return}
+ if(op==='discard'){
+ const f=selectedFeed();if(!f||k!==f.sid||localStorage.getItem(skipKey(f))!=='1')return;
+ return pop('停止並清除本機測試','<p>'+f.date+'　'+new Date(f.start).toLocaleTimeString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'})+' 開始 · '+[...new Set(f.monitor.log.map(x=>x.k))].join('、')+'</p><p>這台電腦將停止追蹤此場，並清除這場未儲存的展示明細。同場無法在本機重新啟動。其他電腦、蝦皮直播及團隊日誌不受影響。</p>',btn('確認清除此場','discardok:'+k,'main'))
+ }
+ if(op==='discardok'){
+ const f=selectedFeed();close();if(!f||k!==f.sid||localStorage.getItem(skipKey(f))!=='1')return;
+ localStorage.removeItem(fallbackKey(f));mount.dispatchEvent(new CustomEvent('muro-finish',{detail:k}));hostBind='';toast('已送出本機清除要求');return
+ }
  if(op==='unselect'){hostBind='';draw();return}
  if(op==='skipfeed'||op==='restorefeed'){
  const f=selectedFeed();if(!f||f.sid!==k)return;
