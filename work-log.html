@@ -657,6 +657,9 @@
       return item.pain || item.solution || item.value ? [{pain:item.pain,solution:item.solution,value:item.value}] : [];
     }
 
+    function savedGroups68(groups){
+      return groups.filter(g=>[g.solution,g.pain,g.value,...(g.benefits||[]).map(b=>b.text),...(g.sceneDetails||[]).flatMap(r=>[r.scene,r.pain])].some(t=>t?.trim())||g.problems?.length).length;
+    }
     function completeGroups(groups) {
       return groups.filter(group => (group.problems == null || group.problems.length > 0) &&
         hostFields.every(([name]) => group[name]?.trim()) &&
@@ -1648,7 +1651,7 @@
       const savedGroups = draft?.groups || groupsFor(item);
       const groups = !managerView && !savedGroups.length ? [{}] : savedGroups;
       const count = completeGroups(groups);
-      const status = managerView ? productProgress(groups) + '%' : groupStatus(count,groups.length);
+      const status = managerView ? productProgress(groups) + '%' : '已儲存 '+savedGroups68(groups)+'/'+groups.length+' 組 · 完整 '+count+' 組';
       const article = card(parent,item.product,status);
       if (!managerView) {
         article.dataset.draftId = draftId;
@@ -1947,7 +1950,7 @@
           check.checked = record.tried;
           data.assignments[id] = record;
 
-        },'已儲存，備播完成 ' + finished + '/' + values.length + ' 組。')) {
+        },'已儲存 '+savedGroups68(values)+'/'+values.length+' 組，備播完成 ' + finished + '/' + values.length + ' 組。')) {
           team?.resetPrep();
           dirty = false;
           baseline = storedProduct = JSON.stringify(values);
@@ -1956,7 +1959,7 @@
           localStorage.removeItem(draftId);
           notice.textContent = '已儲存備播內容。';
           savedSnapshot = JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
-          progress.textContent = groupStatus(finished,values.length);
+          progress.textContent = '已儲存 '+savedGroups68(values)+'/'+values.length+' 組 · 完整 '+finished+' 組';
           if (finished < values.length) showGroup(values.findIndex(group => completeGroups([group]) === 0));
           renderTodayWork();
           list($('#my-logs'),newest(read().logs).filter(entry => entry.person === item.person && entry.role === 'host'),'目前沒有紀錄。',logCard);
@@ -2044,6 +2047,13 @@
       if (item.role === 'host') {
         if (item.hostWork) {
           const work = item.hostWork;
+          if(work.journal6?.items){
+            const j=work.journal6,saved=j.items.filter(k=>j.prep?.[k]);
+            line(article,'商品備播 · 已儲存 '+saved.length+'/'+Math.max(5,j.items.length)+' 款','daily-label');
+            if(saved.length)line(article,saved.join('、'));
+            line(article,'互動環節｜'+(work.interaction||'尚未選擇'));
+            line(article,j.feedback?'已覆盤 · '+j.feedback.result:'待覆盤');
+          }else{
           line(article,'直播前準備','daily-label');
           for (const [id,title] of hostPreparation) {
             const text = id === 'product' ? work.products?.join('、') : work[id];
@@ -2055,6 +2065,7 @@
             const done = work[id+'Reviewed'] === true;
             line(article,(done ? '✓ 已覆盤' : '○ 待覆盤') + '｜' + title);
             reviewMethods(work,id).forEach((text,i) => line(article,(i+1) + '. ' + text));
+          }
           }
         } else if (item.hostTasks?.plan?.tasks) {
           const {plan,checked} = item.hostTasks;
@@ -2283,6 +2294,9 @@
         hostWork:{...old?.hostWork,...patch}};
     }
 
+    function refreshHistory68(person){
+      if($('#person').value===person&&role==='host')list($('#my-logs'),newest(read().logs).filter(row=>row.person===person&&row.role==='host'),'目前沒有紀錄。',logCard);
+    }
     function hostProgress(data,person,date) {
       const work = data.logs[hostDayId(person,date)]?.hostWork || {};
       const products = [...new Set([...(work.products || []),...Object.values(data.assignments)
@@ -2304,7 +2318,7 @@
       '下一款接龍｜下一件想看短版還是長版？請中控統計，換款時回應選擇。'
     ];
 
-    function interactionEditor(parent,person,date) {
+    function interactionEditor(parent,person,date,journal=false) {
       const id = hostDayId(person,date);
       line(parent,'點選今天要用的互動，可複選。新增或修改後可留到下次使用。','muted');
       const choices = document.createElement('div');
@@ -2334,7 +2348,7 @@
         return {bank:[...new Set([...(work.interactionBank || recent?.hostWork.interactionBank || interactionExamples),...picked])],selected:picked};
       }
       function commit(nextBank,nextSelected) {
-        if (date !== today() || person !== $('#person').value || role !== 'host') return;
+        if ((!journal && (date !== today() || person !== $('#person').value)) || role !== 'host') return;
         if (!change(next => {
           if (JSON.stringify(getPlan(next)) !== snapshot) {
             $('#message').textContent = '互動內容剛有更新，請先核對再修改。';
@@ -2342,6 +2356,7 @@
           }
           writeHostDay(next,person,date,{interactionBank:nextBank,interactionItems:nextSelected,interaction:nextSelected.join('\n')});
         },'互動環節已儲存。')) return;
+        if(journal){editor.hidden=true;update(read());refreshHistory68(person);return;}
         editor.hidden = true;
         const next = read();
         renderTodayWork(next);
@@ -2380,7 +2395,8 @@
           commit(bank.filter(v => v !== editing),selected.filter(v => v !== editing));
       });
       button(editor,'關閉',() => { editor.hidden = true; });
-      return data => {
+      return update;
+      function update(data) {
         const plan = getPlan(data);
         const version = JSON.stringify(plan);
         if (version === snapshot) return;
@@ -2391,6 +2407,7 @@
         snapshot = version;
         bank = plan.bank;
         selected = plan.selected;
+        if(journal)parent.previousElementSibling.textContent='互動環節 · '+(selected.length?'已選 '+selected.length+' 項':'點選即可儲存');
         modify.disabled = !bank.length;
         choices.replaceChildren();
         bank.forEach(value => {
@@ -2589,7 +2606,7 @@
     function dailyWork(data,person,workRole,date) {
       if(workRole==='host'){
         const v=data.logs[hostDayId(person,date)]?.hostWork?.journal6;
-        if(v)return {recorded:true,done:!!v.feedback,tasks:['備播 '+v.items.filter(k=>v.prep[k]).length+'/'+v.items.length,v.feedback?'已覆盤':'待覆盤']};
+        if(v)return {recorded:true,done:!!v.feedback,tasks:['備播 '+v.items.filter(k=>v.prep[k]).length+'/'+Math.max(5,v.items.length),data.logs[hostDayId(person,date)].hostWork.interaction?'已選互動':'未選互動',v.feedback?'已覆盤':'待覆盤']};
       }
       if(workRole==='control'){
         const rows=Object.values(data.logs).filter(r=>r.date===date&&r.hostWork?.journal6?.operator===person);
@@ -3584,7 +3601,7 @@
     }
   </script>
   <script src="journal-products.js?v=670"></script>
-  <script src="muro-journal6.js?v=670"></script>
+  <script src="muro-journal6.js?v=680"></script>
 </body>
 </html>
 

@@ -81,6 +81,7 @@ function save(){
  writeHostDay(next,id,date,{journal6:a});
  },'已儲存 '+host+' 的工作日誌。');
  if(!ok){loadDB();draw();toast('未儲存，資料可能剛更新，請核對後再試。');return false}
+ if(role==="host")refreshHistory68(id);
  recorded=JSON.stringify(a);return true
 }
 function prev(){
@@ -115,7 +116,7 @@ const tag=(txt,cls='')=>'<span class="tag '+cls+'">'+txt+'</span>',pic=k=>produc
 const picked=a=>a.items.filter(k=>a.prep[k]).length,locked=a=>!!a.live||!!active&&!autoMode()&&active.h===host&&active.date===date;
 const focus=a=>[...new Set([...Object.keys(a.pins),...(a.items.includes('CT1004')?['CT1004']:[]),...a.items.filter(k=>!prev().prep[k]),...a.items])].slice(0,2);
 const plan=(k,a)=>a.pins[k]||(k==='CT1004'?'試穿後講清楚選碼方式，帶觀眾走一次結帳流程。':!prev().prep[k]?'第一次準備，記下實穿感受和展示動作。':'換一個展示方式，觀察商品點擊有沒有增加。');
-const current=()=>session(),stage=a=>a.feedback?'已完成':a.live?'待覆盤':active&&!autoMode()&&active.h===host&&active.date===date?'監控中':a.items.length&&picked(a)===a.items.length?'已備妥':a.items.length?'備播中':'尚未選款';
+const current=()=>session(),stage=a=>a.feedback?'已完成':a.live?'待覆盤':active&&!autoMode()&&active.h===host&&active.date===date?'監控中':a.items.length>=5&&picked(a)===a.items.length?'已備妥':a.items.length?'備播中':'尚未選款';
 function pop(title,body,foot=''){
  const m=$('modal');m.innerHTML='<div class="head between"><h2>'+title+'</h2>'+btn('×','close','icon')+'</div><div class="pad">'+body+'</div>'+(foot?'<div class="bar between"><span class="error" id="err"></span>'+foot+'</div>':'');
  if(!m.open)m.showModal();m.scrollTop=0
@@ -131,18 +132,23 @@ function draw(){
  const blank=auto&&!hostBind;
  const a=blank?anonymous():current(),mgr=role==='mgr';
 
- $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.7 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.8 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ if($('interact68')){
+  const el=$('interact68');
+  el.update=interactionEditor(el,idOf(host),date,true);
+  el.update(read());
+ }
  if(auto&&run)$('date').disabled=true;
  if(active&&role==='ctrl'&&!autoMode()){$('date').disabled=true;$('person').disabled=true;root.querySelectorAll('[data-do^="who:"],[data-do=reset]').forEach(b=>b.disabled=true)}
  $('date').onchange=e=>{if(e.target.value){date=e.target.value;step=0;loadDB();draw()}};$('person').onchange=e=>{if(auto){if(ref!==refFor(selectedFeed())){draw();return toast('場次已更新，請重新選擇')}hostBind=e.target.value?ref:''}if(!e.target.value){draw();return}host=e.target.value;step=0;if(role==='host'){by('person').value=idOf(host);by('person').dispatchEvent(new Event('change'))}loadDB();draw()};
 }
 
 function journal(a){
- const count=picked(a),n=a.items.length,done=n>0&&n===count,go=a.goal||0;
+ const count=picked(a),n=a.items.length,target=Math.max(5,n),done=count===target,go=a.goal||0;
  return '<div class="layout"><section class="panel"><div class="steps">'+['商品備播','播後覆盤'].map((x,i)=>{let ok=[done,a.feedback][i];return btn('<span class="num '+(ok?'ok':'')+'">'+(ok?'✓':i+1)+'</span>'+x,'s:'+i,step===i?'on':'')}).join('')+'</div>'+
- (step===0?'<div class="pad"><div class="between"><h2>本場商品　<span class="count">'+count+' / '+n+'</span></h2><div class="actions">'+btn('沿用上場','reuse','',locked(a))+btn('＋ 選商品','add','main',locked(a))+'</div></div><div class="track"><div style="width:'+(n?count/n*100:0)+'%"></div></div><small>'+ (Object.keys(a.pins).length?'公司指定 '+Object.keys(a.pins).length+' 款 · 主播自選 '+(n-Object.keys(a.pins).length)+' 款':'今天沒有指定款，全部由你自選。')+'　建議約 5 款</small></div><div class="list">'+
+ (step===0?'<div class="pad"><div class="between"><h2>本場商品　<span class="count">已儲存 '+count+'/'+target+' 款</span></h2><div class="actions">'+btn('沿用上場','reuse','',locked(a))+btn('＋ 選商品','add','main',locked(a))+'</div></div><div class="track"><div style="width:'+(count/target*100)+'%"></div></div><small>'+ (Object.keys(a.pins).length?'公司指定 '+Object.keys(a.pins).length+' 款 · 主播自選 '+(n-Object.keys(a.pins).length)+' 款':'今天沒有指定款，全部由你自選。')+'　建議約 5 款</small></div><div class="list">'+
  (a.items.map(k=>{const p=a.prep[k],pin=has(a,k);
- return '<div class="row">'+pic(k)+'<div class="info"><div class="sku">'+k+'　'+(pin?tag('★ 公司指定','company'):!prev().prep[k]?tag('首次備播','amber'):'')+'</div><strong>'+products[k].title+'</strong><small>'+esc(pin?a.pins[k]:p?p.way+' · '+p.question:plan(k,a))+'</small></div><div class="actions">'+(p?tag('✓ 已備妥','good'):tag('待準備','amber'))+btn(p?'查看':'備播','edit:'+k,p?'':'main')+(pin||locked(a)?'':btn('移除','del:'+k,'link'))+'</div></div>'}).join('')||'<div class="box">可沿用上場或選商品，未選款也能直接監控。</div>')+'</div><div class="bar between"><small>'+(done?'商品已備妥。':n?'剩 '+(n-count)+' 款待準備':'本場尚未選款')+'</small>'+btn('查看中控 →','ctrl','main')+'</div>':
+ return '<div class="row">'+pic(k)+'<div class="info"><div class="sku">'+k+'　'+(pin?tag('★ 公司指定','company'):!prev().prep[k]?tag('首次備播','amber'):'')+'</div><strong>'+products[k].title+'</strong><small>'+esc(pin?a.pins[k]:p?p.way+' · '+p.question:plan(k,a))+'</small></div><div class="actions">'+(p?tag('✓ 已備妥','good'):tag('待準備','amber'))+btn(p?'查看':'備播','edit:'+k,p?'':'main')+(pin||locked(a)?'':btn('移除','del:'+k,'link'))+'</div></div>'}).join('')||'<div class="box">可沿用上場或選商品，未選款也能直接監控。</div>')+'</div><div class="pad"><h2>互動環節</h2><div id="interact68"></div></div><div class="bar between"><small>'+(done?'商品已備妥。':'已選 '+n+' 款 · 距備播目標還差 '+(target-count)+' 款')+'</small>'+btn('查看中控 →','ctrl','main')+'</div>':
  review(a))+'</section><aside class="aside"><div class="goal"><div class="between"><b>單場銷售目標</b><small>'+(a.goal?'主管設定':'待設定')+'</small></div><div class="value"><span>NT$</span> '+(go?go.toLocaleString('zh-TW'):'—')+'</div><small>以客單 $1,700 估算，約需 '+(go?Math.ceil(go/1700):'—')+' 單</small><hr><b>本場策略</b><p>'+ (Object.keys(a.pins).length?'優先示範 '+Object.keys(a.pins).join('、')+'，請中控同步掛品。依觀眾反應決定要不要繼續講。':'先講最熟悉的主推款，觀察點擊和提問，再決定下一款。')+'</p></div><section class="panel pad"><div class="between"><h2>今日改善任務</h2><span class="count">'+focus(a).filter(k=>a.prep[k]?.note).length+' / '+focus(a).length+'</span></div>'+
  (focus(a).map(k=>'<div class="task"><b>'+k+'　'+products[k].title+'</b><p>'+esc(plan(k,a))+'</p>'+(a.prep[k]?.note?tag('✓ 已有展示計畫','good'):btn('準備這款 →','edit:'+k,'link'))+'</div>').join('')||'<small>選款後帶出 1–2 個準備重點。</small>')+'</section><div class="panel pad"><h3>共用商品心得</h3><small>查看其他主播留下的有效做法。</small>'+btn('開啟商品庫 →','library','link')+'</div></aside></div>'
 }
@@ -439,7 +445,7 @@ function handle(cmd,el){
  if(op==='commit'){
  const {k:id,way,question,need}=temp,note=$('note').value.trim();
  if(!way||!question||(need&&note.length<4)){ $('err').textContent=!way?'請選擇展示方式':!question?'請選擇客人疑問':'請寫下具體做法（至少 4 字）';return}
- a.prep[id]={way:way==='沿用上次'?prev().prep[id].way:way,question,note};a.confirmed=false;close();toast('已儲存 '+id+' 的備播')
+ a.prep[id]={way:way==='沿用上次'?prev().prep[id].way:way,question,note};a.confirmed=false;close();if(save()){draw();toast(id+' 已儲存 '+picked(a)+'/'+Math.max(5,a.items.length)+' 款')}return
  }
  if(op==='goal'){const v=Number($('goal').value);if(!Number.isInteger(v)||v<1||v>99999999)return toast('請填入正整數目標');a.goal=v;toast('已儲存 '+host+' 的單場目標')}
  if(op==='resume'){resume=false;sample();draw();return}
@@ -483,6 +489,9 @@ function handle(cmd,el){
 }
 root.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)handle(b.dataset.do,b)});
 
+const look=document.createElement('style');
+look.textContent='#interact68 .interaction-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:7px;margin:10px 0}#interact68 .interaction-choices button{white-space:normal;text-align:left;font-size:13px;font-weight:400;overflow-wrap:anywhere}#interact68 button[aria-pressed=true]{background:#e5f4ec;border-color:#528472;color:#215740}#interact68 button[aria-pressed=true]::before{content:"✓ "}#interact68 textarea{width:100%}#interact68 .muted{font-size:13px;color:#776d70}';
+root.append(look);
 const css=document.createElement('style');
 css.textContent='body.v6simple #staff>:is(#routine-form,#today-work,#ai-improvement,#livestream-kpi,#person-bar,#muro-shift,#muro-v4){display:none!important}body.v6simple:has(#control-tab[aria-pressed=true]) #person-bar{display:block!important} #team-panel{padding:6px;background:none;border:none;font-size:12px} #team-retry{font-size:12px;min-height:30px;padding:4px 10px} #team-panel .actions{justify-content:flex-end} #muro-journal6[hidden]{display:none!important}';
 document.head.append(css);
@@ -562,6 +571,7 @@ useAutomatic();refresh(true);installPresence();
 setInterval(()=>{
  if($('modal').open||root.activeElement?.matches('input,textarea,select')||mount.hidden)return;
  if((role==='ctrl'||role==='host')&&$('results')&&result)return;
+ $('interact68')?.update(read());
  const snapshot=()=>JSON.stringify(Object.entries(db.sessions).filter(([k,v])=>v.items.length||v.goal||v.live).sort());const before=snapshot();loadDB();
  if(before!==snapshot()||role==='ctrl'&&autoMode()&&lastReply&&(Date.now()-lastReply>12000||selectedFeed()&&Date.now()-selectedFeed().last>12000))draw()
 },2500)
