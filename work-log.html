@@ -208,6 +208,13 @@
       <div class="actions"><span id="team-state" role="status"></span><button type="button" id="team-retry">立即同步</button></div>
       <div id="team-conflicts"></div>
     </section>
+    <section style="padding:10px 14px;font-size:13px">
+      <div style="display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap">
+        <button type="button" id="now67">立即同步</button>
+        <div role="status"><div id="live67">直播場次表 · 等待同步</div><div id="goods67">商品庫 · 載入中</div></div>
+      </div>
+      <div id="remote67" hidden style="margin-top:9px;border-top:1px solid #eadeda;padding-top:8px;white-space:pre-line"></div>
+    </section>
     <div id="staff">
       <section id="person-bar" aria-label="填寫人員">
         <label id="choose-person">填寫人員<select id="person"></select></label>
@@ -453,6 +460,9 @@
             const [table,id] = JSON.parse(k);
             return {k,uid,rev:base.versions[k] || 0,value:before[table][id] ?? null};
           });
+          // Send only the latest status per installation, never queue a history of heartbeats.
+          const pulse=window.journalPresence?.outgoing();
+          if(pulse&&writes.length<20)writes.push({...pulse,rev:base.versions[pulse.k]||0});
           const response = await fetch(endpoint,{method:'POST',credentials:'omit',
             headers:{'Content-Type':'text/plain;charset=utf-8'},
             body:encode({token,password,cursor:base.cursor,writes}),signal:AbortSignal.timeout(45000)});
@@ -464,6 +474,9 @@
             return;
           }
           if (result.error === 'size' || result.error === 'format') {
+            if(pulse&&writes.some(w=>w.k===pulse.k)){
+              window.journalPresence.reject();again=true;return;
+            }
             status.textContent = result.error === 'size' ? '有一筆紀錄過長，尚未同步。請精簡後重試。' : '有紀錄格式不符，尚未同步。請保留本機資料。';
             return;
           }
@@ -478,6 +491,14 @@
             const {k,uid,rev,value} = row;
             const [table,id] = JSON.parse(k);
             if (rev <= (state.versions[k] || 0)) continue;
+            if(table==='logs'&&id.startsWith('["monitor67","')){
+              state.versions[k]=rev;
+              state.presence ||= {};
+              if(value?.pulse)state.presence[id]=value.pulse;
+              else delete state.presence[id];
+              delete data.logs[id];
+              continue;
+            }
             const sent = writes.find(w => w.k === k);
             const own = sent && (sent.uid === uid || encode(sent.value) === encode(value));
             if (state.pending[k] && !own && encode(data[table][id] ?? null) !== encode(value)) {
@@ -495,6 +516,7 @@
           }
           state.cursor = result.cursor;
           localStorage.setItem(key,encode(data));
+          window.journalPresence?.received(state);
           showConflicts(data);
           if (changed) refresh(data);
           if (Object.keys(state.pending).some(k => !state.conflicts[k])) again = true;
@@ -502,6 +524,7 @@
             again ? '同步中…' : '已同步 Google · ' + Object.keys(data.assignments).length + ' 筆備播、' +
             Object.keys(data.logs).length + ' 筆日誌 · ' + new Date().toLocaleTimeString('zh-TW');
         } catch {
+          window.journalPresence?.offline();
           status.textContent = 'Google 未同步成功，資料保留在本機。請檢查網路並重試。';
         } finally {
           running = false;
@@ -515,7 +538,7 @@
       document.addEventListener('visibilitychange',() => { if (!document.hidden) schedule(); });
       setInterval(() => { if (!document.hidden && window.muroWorkLogin?.()) sync(); },90000);
       schedule();
-      return {track,schedule,resetPrep:() => prepDirty = false};
+      return {track,schedule,sync,resetPrep:() => prepDirty = false};
     }
 
     function change(update, message) {
@@ -3238,13 +3261,17 @@
     };
 
     let kpiLoading = false, kpiError = '';
-    async function syncGoogleKpis() {
+    let flight67;
+    function syncGoogleKpis(){
+      return flight67 ||= fetchSessions67().finally(()=>flight67=null);
+    }
+    async function fetchSessions67() {
       if (kpiLoading) return;
       const token = localStorage.getItem(key + '-session-v2');
-      if (!token) { team?.schedule(); return; }
+      if (!token) { $('#live67').textContent='直播場次表 · 等待團隊登入，請稍後再試'; team?.schedule(); return; }
       kpiLoading = true;
       kpiError = '';
-      $('#kpi-feed').textContent = '讀取直播數據中…';
+      $('#live67').textContent = $('#kpi-feed').textContent = '讀取直播數據中…';
       $('#kpi-refresh').disabled = $('#kpi-google-sync').disabled = true;
       try {
         const response = await fetch(teamEndpoint,{method:'POST',credentials:'omit',
@@ -3262,8 +3289,10 @@
         for (const row of rows) data.kpiSessions[row.id] = {...row,fromLiveSheet:true};
         data.kpiLastSync = Date.now();
         localStorage.setItem(key,JSON.stringify(data));
+        $('#live67').textContent='直播場次表 · '+rows.length+' 場 · 最新 '+rows.map(r=>r.date).sort().at(-1)+' · '+new Date().toLocaleTimeString('zh-TW',{hour12:false})+' 更新';
         $('#kpi-feed').textContent = '已讀取 ' + rows.length + ' 筆場次。' + (skipped.length ? '另有 ' + skipped.length + ' 筆格式不完整。' : '');
       } catch {
+        $('#live67').textContent='直播場次表 · 同步失敗，保留原資料';
         kpiError = '直播數據更新失敗，請稍後重試。';
         $('#kpi-feed').textContent = kpiError;
       } finally {
@@ -3554,8 +3583,8 @@
       $('nav').hidden = true;
     }
   </script>
-  <script src="journal-products.js?v=66"></script>
-  <script src="muro-journal6.js?v=660"></script>
+  <script src="journal-products.js?v=670"></script>
+  <script src="muro-journal6.js?v=670"></script>
 </body>
 </html>
 

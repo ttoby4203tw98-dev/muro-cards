@@ -19,13 +19,38 @@ function ensureProduct(k){
  if(!skuFormat.test(k))return;
  products[k]??={title:'待補品名',img:'',idea:'展示實品，回答顧客常見疑問。'}
 }
-for(const [k,day,category,style] of window.MuroJournalProducts||[]){
+function applyCatalog(rows){
+listed.clear();
+for(const [k,day,category,style] of rows){
  if(!skuFormat.test(k)||listed.has(k))continue;
  listed.add(k);
  const known=products[k],kind=String(category||''),part=String(style||'');
  const name=kind==='外套'&&part?part+'外套':kind==='BraTop'&&part?part+' BraTop':[kind,part].filter(Boolean).join(' · ');
- products[k]={title:titles[k]||esc(name||k),day:/^\d{4}-\d\d-\d\d$/.test(day)?day:'',keywords:kind+part,img:'img/'+k+'.jpg',fallback:known?.img,idea:known?.idea||'示範穿搭和細節，說明尺寸選擇。'}
+ products[k]={title:titles[k]||esc(name||k),day:/^\d{4}-\d\d-\d\d$/.test(day)?day:'',keywords:kind+part,img:'img/'+k+'.jpg',fallback:known?.fallback||catalog.photos[k],idea:known?.idea||'示範穿搭和細節，說明尺寸選擇。'}
 }
+}
+function goodsStatus(stamp){
+ by('goods67').textContent='APP 商品庫 · '+listed.size+' 款'+(stamp?' · '+stamp+' 更新':'');
+}
+applyCatalog(window.MuroJournalProducts||[]);
+goodsStatus();
+const time67=t=>new Date(t).toLocaleTimeString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'});
+async function syncProducts(){
+ by('goods67').textContent='APP 商品庫 · 讀取中…';
+ try{
+  const res=await fetch('journal-products.js?refresh='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(20000)});
+  if(!res.ok)throw Error();
+  const match=(await res.text()).trim().match(/^window\.MuroJournalProducts\s*=\s*(\[[\s\S]*\])\s*;?$/);
+  const rows=JSON.parse(match[1]);
+  if(!Array.isArray(rows)||!rows.length||!rows.every(r=>Array.isArray(r)&&r.length===4&&r.every(v=>typeof v==='string')&&skuFormat.test(r[0]))||new Set(rows.map(r=>r[0])).size!==rows.length)throw Error();
+  applyCatalog(rows);window.MuroJournalProducts=rows;goodsStatus(time67(Date.now()));
+ }catch{by('goods67').textContent='APP 商品庫 · 同步失敗，保留原有 '+listed.size+' 款'}
+}
+by('now67').onclick=async e=>{
+ const button=e.currentTarget;button.disabled=true;button.textContent='同步中…';
+ try{await Promise.allSettled([syncProducts(),syncGoogleKpis(),team?.sync()])}
+ finally{button.disabled=false;button.textContent='立即同步'}
+};
 const emptyPhoto=()=>'<span class="no-img">暫無圖</span>';
 root.addEventListener('error',e=>{
  if(e.target.tagName!=='IMG'||!e.target.hasAttribute('data-product-photo'))return;
@@ -106,7 +131,7 @@ function draw(){
  const blank=auto&&!hostBind;
  const a=blank?anonymous():current(),mgr=role==='mgr';
 
- $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.6 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.7 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
  if(auto&&run)$('date').disabled=true;
  if(active&&role==='ctrl'&&!autoMode()){$('date').disabled=true;$('person').disabled=true;root.querySelectorAll('[data-do^="who:"],[data-do=reset]').forEach(b=>b.disabled=true)}
  $('date').onchange=e=>{if(e.target.value){date=e.target.value;step=0;loadDB();draw()}};$('person').onchange=e=>{if(auto){if(ref!==refFor(selectedFeed())){draw();return toast('場次已更新，請重新選擇')}hostBind=e.target.value?ref:''}if(!e.target.value){draw();return}host=e.target.value;step=0;if(role==='host'){by('person').value=idOf(host);by('person').dispatchEvent(new Event('change'))}loadDB();draw()};
@@ -133,7 +158,7 @@ function review(a){
 function teamResults(){
  const data=read(),state=data.teamSync;
  const rows=people.map(h=>[h,session(h)]).filter(([,v])=>v.live?.some(r=>r.times));
- return '<section class="panel pad"><div class="between"><h2>團隊商品展示成效</h2>'+btn('同步 Google','sync6','')+'</div><small>'+date+'　依主播彙整，包含臨場選款</small>'+
+ return '<section class="panel pad"><div class="between"><h2>團隊商品展示成效</h2>'+btn('同步備播與日誌','sync6','')+'</div><small>'+date+'　依主播彙整，包含臨場選款</small>'+
  (rows.map(([h,v])=>{
  const k=JSON.stringify(['logs',hostDayId(idOf(h),date)]);
  const status=!isTeam?'本機試用':state?.conflicts?.[k]?'同步有衝突':state?.pending?.[k]?'等待同步':state?.versions?.[k]?'已同步':'待確認';
@@ -420,7 +445,7 @@ function handle(cmd,el){
  if(op==='resume'){resume=false;sample();draw();return}
  if(op==='oldview'&&active){legacyView=true;host=active.h;date=active.date;resume=true;loadDB();draw();return}
  if(op==='autoview'){legacyView=false;useAutomatic();loadDB();draw();return}
- if(op==='sync6'){by('team-retry').click();toast('正在同步 Google');return}
+ if(op==='sync6'){by('team-retry').click();toast('正在同步備播與日誌');return}
  if(op==='begin65'||op==='cancel65'){switchMonitor(op==='begin65');return}
  if(op==='unselect'){hostBind='';draw();return}
  if(op==='feed'){chosenSid=k;draw();return}
@@ -461,13 +486,79 @@ root.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b
 const css=document.createElement('style');
 css.textContent='body.v6simple #staff>:is(#routine-form,#today-work,#ai-improvement,#livestream-kpi,#person-bar,#muro-shift,#muro-v4){display:none!important}body.v6simple:has(#control-tab[aria-pressed=true]) #person-bar{display:block!important} #team-panel{padding:6px;background:none;border:none;font-size:12px} #team-retry{font-size:12px;min-height:30px;padding:4px 10px} #team-panel .actions{justify-content:flex-end} #muro-journal6[hidden]{display:none!important}';
 document.head.append(css);
-by('staff').before(mount);by('manager').after(by('team-panel'));by('team-retry').textContent='同步 Google';
+by('staff').before(mount);by('manager').after(by('team-panel'));by('team-retry').textContent='同步備播與日誌';
 new MutationObserver(()=>{if(role==='mgr'&&!mount.hidden&&!$('modal').open&&!root.activeElement?.matches('input,textarea,select')){loadDB();draw()}}).observe(by('team-state'),{subtree:true,childList:true,characterData:true});
 const ob=new MutationObserver(()=>refresh());
 for(const b of document.querySelectorAll('[data-page]'))ob.observe(b,{attributes:true,attributeFilter:['aria-pressed']});
 by('person').addEventListener('change',()=>refresh(true));
 try{active=JSON.parse(localStorage.getItem(cacheKey));resume=!!active;if(active?.monitor.log.length)active.monitor.log.at(-1).closed=true}catch{}
-useAutomatic();refresh(true);
+// Separate from saved work logs. A silent or stale browser is never labelled active.
+function installPresence(){
+ const storage='muro-monitor-device67';
+ const device=localStorage.getItem(storage)||crypto.randomUUID();
+ localStorage.setItem(storage,device);
+ const id=JSON.stringify(['monitor67',device]),k=JSON.stringify(['logs',id]);
+ let pending=null,failed=false,unreachable=false,checked=0,prior='',sent=0,wasOn=false,lastPoll=0;
+ const panel=by('remote67');
+ const viewing=()=>['control-tab','manager-tab'].some(i=>by(i).getAttribute('aria-pressed')==='true');
+ function show(){
+  panel.hidden=!viewing();
+  if(panel.hidden)return;
+  const now=Date.now(),lines=[];
+  for(const [name,p] of Object.entries(read().teamSync?.presence||{})){
+   if(!Number.isFinite(p?.at)||now-p.at>86400000)continue;
+   const local=name===id,age=now-p.at;
+   const fresh=!unreachable&&age>=-15000&&age<=105000&&checked&&now-checked<105000;
+   const label=unreachable?'同步失敗，狀態未知':!fresh?'回報逾時，狀態未知':p.state==='off'?'已停止':p.state==='wait'?'已開始，等待直播':p.state==='lost'?'取樣中斷':now-p.sample>105000||!Number.isFinite(p.sample)?'取樣逾時':p.state==='item'?'監控中 · '+p.sku:'等待商品辨識';
+   lines.push((local?'本機':'其他電腦')+' · '+label+(p.host?' · '+p.host:'')+' · 最後回報 '+time67(p.at));
+  }
+  if(!lines.some(x=>x.startsWith('其他電腦')))lines.push('其他電腦 · '+(checked?'尚未收到監控回報':'等待團隊同步'));
+  if(checked&&!unreachable)lines.push('團隊狀態更新於 '+time67(checked)+' · 每 30 秒查詢');
+  if(unreachable)lines.push('團隊同步失敗，請按立即同步重試');
+  if(failed||pending&&now-checked>60000)lines.push('本機監控狀態尚未同步，請檢查團隊連線');
+  const summary=lines.join('\n');
+  if(panel.textContent!==summary)panel.textContent=summary;
+ }
+ window.journalPresence={
+  outgoing:()=>failed?null:pending,
+  reject(){failed=true;show()},
+  offline(){unreachable=true;show()},
+  received(state){
+   checked=Date.now();unreachable=false;
+   if(pending&&state.presence?.[id]?.at===pending.value.pulse.at)pending=null;
+   show();
+  }
+ };
+ function tick(){
+  const now=Date.now();
+  if(autoMode()&&(run||wasOn)){
+   const f=feeds[0],seg=f?.monitor.log.at(-1);
+   const status=!run?'off':!lastReply?'wait':now-lastReply>15000?'lost':!f?'wait':!Number.isFinite(f.last)||now-f.last>15000?'lost':seg&&!seg.closed?'item':'empty';
+   const p={state:status,sku:status==='item'?seg.k:'',host:run&&f&&hostBind===refFor(f)?host:''};
+   const sig=JSON.stringify(p);
+   if(!failed&&(now-sent>=30000||sig!==prior&&(!run||now-sent>4500))){
+    prior=sig;sent=now;lastPoll=now;
+    pending={k,uid:crypto.randomUUID(),value:{role:'monitor',person:'monitor67',date:today(),updated:new Date().toISOString(),pulse:{...p,at:now,sample:f?.last||0}}};
+    team?.schedule();
+   }
+   wasOn=!!run;
+  }
+  if(!document.hidden&&viewing()&&now-lastPoll>=30000){lastPoll=now;team?.schedule()}
+  show();
+ }
+ window.addEventListener('storage',e=>{
+  if(e.key===runKey&&!direct()){
+   run=JSON.parse(e.newValue||'null');hostBind='';applyRun();
+   if(role==='ctrl')draw();
+  }
+ });
+ setInterval(tick,2500);
+ for(const i of ['control-tab','manager-tab','host-tab','assistant-tab'])by(i).addEventListener('click',()=>setTimeout(tick,0));
+ mount.addEventListener('muro-state',()=>setTimeout(tick,0));
+ root.addEventListener('click',()=>setTimeout(tick,0));
+ tick();
+}
+useAutomatic();refresh(true);installPresence();
 setInterval(()=>{
  if($('modal').open||root.activeElement?.matches('input,textarea,select')||mount.hidden)return;
  if((role==='ctrl'||role==='host')&&$('results')&&result)return;
