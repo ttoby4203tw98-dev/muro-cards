@@ -149,7 +149,7 @@ function draw(){
  const blank=auto&&!hostBind;
  const a=blank?anonymous():current(),mgr=role==='mgr';
 
- $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.22 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.23 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
  if($('interact68')){
   const el=$('interact68');
   el.update=interactionEditor(el,idOf(host),date,true);
@@ -407,8 +407,8 @@ mount.addEventListener('muro-state',e=>{
  if(data.reply)busy65=false;
  if(data.error){notice=data.error;if(role==='ctrl')draw();return}
  otherOwner=!!data.otherOwner;
- if(data.run&&!requested68&&!['6.8.0','7.0.0','7.1.0','7.2.0'].includes(mount.dataset.muroVersion)){
-  notice='舊版擴充功能保有先前的場次。請更新至 7.2.0 後手動開始。';
+ if(data.run&&!requested68&&!['6.8.0','7.0.0','7.1.0','7.2.0','7.3.0'].includes(mount.dataset.muroVersion)){
+  notice='舊版擴充功能保有先前的場次。請更新至 7.3.0。';
   if(role==='ctrl'&&prior!==notice)draw();
   return
  }
@@ -431,30 +431,9 @@ function oldLink(){
  if(!active?.monitor?.log?.length)return '';
  return '<div class="box">保留舊版監控紀錄 · '+esc(active.h)+' · '+esc(active.date)+'　'+btn('查看舊紀錄','oldview','link')+'</div>'
 }
-const fallbackKey=f=>cacheKey+'-manual-'+f.sid+'-'+f.start;
-function combined(f){
- if(!f)return;
- let manual=[];try{manual=JSON.parse(localStorage.getItem(fallbackKey(f))||'[]')}catch{}
- const auto=f.monitor.log,tail=auto.at(-1);
- const log=manual.filter(x=>/^[A-Z]{2,5}[0-9]{4,8}[A-Z0-9-]*$/.test(x.k)&&Number.isFinite(x.start)&&Number.isFinite(x.end));
- const x=log.at(-1);
- if(x&&!x.closed){
- const next=auto.find(y=>y.start>=x.start||y.end>=x.start);
- if(next){x.end=Math.max(x.start,next.start);x.closed=true}
- else if(f.last-x.end>16000){x.closed=true}
- else x.end=Math.max(x.end,f.last);
- try{localStorage.setItem(fallbackKey(f),JSON.stringify(log))}catch{}
- }
- return {...f,manual:log,monitor:{...f.monitor,log:[...auto,...log.filter(x=>!x.closed||x.end>x.start)].sort((a,b)=>a.start-b.start)}}
-}
-function manualControls(f){
- const suggestion=!f.choices?.some(r=>r.k===f.candidate)&&f.candidate&&/^[A-Z]{2,5}\d{4,8}[A-Z0-9-]*$/.test(f.candidate)&&!f.manual.some(x=>!x.closed)?btn('確認展示 '+f.candidate+' 並計時','confirm70:'+f.candidate,'main'):'';
- const x=f.manual.at(-1),on=x&&!x.closed;
- return '<section class="panel pad"><div class="between">'+suggestion+'<b>手動計時</b>'+btn(on?'切換貨號':'輸入貨號計時','skuentry:'+f.sid,'main')+(on?btn('停止手動計時','skustop:'+f.sid):'')+'</div><small>只記展示時間，換款時請切換貨號。自動辨識成功後會停止手動計時。</small></section>'
-}
 function selectedFeed(){
  const matches=feeds.filter(f=>f.date===date);
- return combined(matches.find(f=>f.sid===chosenSid)||matches[0])
+ return matches.find(f=>f.sid===chosenSid)||matches[0]
 }
 mount.addEventListener('muro-sessions',e=>{
  const items=JSON.parse(e.detail);
@@ -462,22 +441,15 @@ mount.addEventListener('muro-sessions',e=>{
  const reconnect=!lastReply||Date.now()-lastReply>12000;lastReply=Date.now();
  const before=JSON.stringify(feeds);
  sourceList=items.filter(f=>/^[-a-zA-Z0-9_]{1,96}$/.test(f.sid)&&/^\d{4}-\d{2}-\d{2}$/.test(f.date)&&Array.isArray(f.monitor?.log)&&f.monitor.log.every(x=>/^[A-Z]{2,5}\d{4,8}[A-Z0-9-]*$/.test(x.k)&&Number.isFinite(x.start)&&Number.isFinite(x.end)));
- applyRun();for(const f of feeds)combined(f);
+ applyRun();
  if(role==='ctrl'&&!mount.hidden&&(reconnect||before!==JSON.stringify(feeds))&&!root.activeElement?.matches('input,select'))draw()
 });
 function connections71(f,stale){
- if(!['7.1.0','7.2.0'].includes(mount.dataset.muroVersion))return '<small>更新至 7.2.0 可查看兩個後台的連線狀態。</small>';
+ if(!['7.1.0','7.2.0','7.3.0'].includes(mount.dataset.muroVersion))return '<small>更新至 7.3.0 可查看兩個後台的連線狀態。</small>';
  const line=(name,text)=>'<span>'+name+'　<b style="color:'+(/已連接|已讀到/.test(text)?'#19664e':'#865129')+'">'+esc(text||'檢查中')+'</b></span>';
  const v=f?.values;
  return '<div class="between" style="gap:6px;flex-wrap:wrap;font-size:14px;margin-top:10px">'+line('蝦皮直播後台',links71?.live)+line('即時分析中心',links71?.dash)+'</div>'+
  (!stale&&f?.lastSku&&links71?.ok&&Array.isArray(v)&&v.length===4&&v.every(Number.isFinite)?'<p style="font-size:14px">'+esc(f.lastSku)+' 本場累計　點擊 '+v[0]+'　加購 '+v[1]+'　訂單 '+v[2]+'　NT$'+v[3].toLocaleString('zh-TW')+'</p>':'')
-}
-function choices72(f,stale){
- if(!f||stale||f.lastSku&&!f.picked||f.manual?.some(x=>!x.closed))return '';
- if(mount.dataset.muroVersion==='7.1.0')return '<p>更新擴充功能至 7.2.0 可直接從即時分析選款。</p>';
- if(!f.choices?.length&&!f.picked)return '';
- const buttons=f.choices.filter(r=>/^[A-Z]{2,5}\d{4,8}[A-Z0-9-]*$/.test(r.k)).map(r=>btn(r.k+' '+nameOf(r.k),'pick72:'+r.k,r.k===f.picked?'main':'',busy65||r.k===f.picked)).join('');
- return '<section class="panel pad"><b>'+(f.picked?'手動確認中 · 換款請點下一款':'請點選目前展示的商品')+'</b><p>來自同場即時分析，點選後才計時，不會更改蝦皮商品。</p><div class="actions" style="display:flex;flex-wrap:wrap;gap:6px">'+buttons+(f.picked?btn('停止手動計時','pick72:','',busy65):'')+'</div></section>'
 }
 function automatic(a){
  const f=selectedFeed(),m=f?.monitor,stale=f&&(f.live===false||Date.now()-f.last>12000),log=m?.log||[],seg=log.at(-1),show=seg&&!seg.closed&&!stale;
@@ -485,21 +457,22 @@ function automatic(a){
  const clock=t=>new Date(t).toLocaleTimeString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'});
  const connected=lastReply&&Date.now()-lastReply<12000;
  const blocked=/只保留一個.*直播後台/.test((f?.err||'')+notice);
- const info=blocked?'舊版擴充功能無法選擇分頁，請更新至 7.2.0。':notice||(run?(!connected?'等待擴充功能回應，請確認同一個 Chrome 設定檔。':!f?'已開始，等待蝦皮直播場次。請確認後台正在直播。':stale?'取樣已中斷，請確認蝦皮直播頁。':!show?(f?.err||'已收到直播場次，等待辨識商品。'):'正在記錄 '+seg.k):'只查看不會啟動監控。'+(['6.8.0','7.0.0','7.1.0','7.2.0'].includes(mount.dataset.muroVersion)?'先切到要記錄的直播，再回來按「開始監控」。'+(['7.1.0','7.2.0'].includes(mount.dataset.muroVersion)?'會連接兩個後台，只有一個場次時會在背景補開缺少的分頁。':'請更新至 7.2.0 以讀取商品資料。')+'':'多開後台請先更新擴充功能至 7.2.0。')+'');
- return '<div class="stack"><section class="panel pad"><div class="between"><h2>商品監控</h2>'+tag(busy65?'處理中':!run?'尚未開始':!f?'等待直播場次':stale?'已暫停':show?'監控中':'等待商品',run&&show?'good':'')+'</div>'+connections71(f,stale)+'<div class="actions" style="margin:14px 0">'+(run?'<strong>✓ 已啟動</strong>':btn('開始監控','begin65','main',busy65||otherOwner))+(run&&['6.7.0','6.8.0','7.0.0','7.1.0','7.2.0'].includes(mount.dataset.muroVersion)?btn('重新偵測','probe67','',busy65):'')+btn('取消監控','cancel65','',busy65||!run)+'</div><p role="status">'+esc(info)+'</p>'+'<small>取消不會寫入日誌，同場可以再測。'+(direct()?'':'已連接舊版，請保留中控分頁。按鈕控制日誌記錄，背景仍會取樣。')+'</small>'+
+ const waiting=/多款|多個貨號/.test(f?.err||'')?'偵測到多款商品，暫停計時。系統會自動重試。':/顯示 0 款|已取消展示/.test(f?.err||'')?'目前沒有商品展示。下一款出現時會自動辨識。':'系統辨識到展示貨號後會自動計時。';
+ const info=run&&f&&!stale&&!show?"正在自動辨識展示商品…":blocked?'舊版擴充功能無法選擇分頁，請更新至 7.3.0。':notice||(run?(!connected?'等待擴充功能回應，請確認同一個 Chrome 設定檔。':!f?'已開始，等待蝦皮直播場次。':stale?'取樣中斷，系統正在重新連線。':!show?(f?.err||'已收到直播場次，等待辨識商品。'):'正在記錄 '+seg.k):'只查看不會啟動監控。'+(['6.8.0','7.0.0','7.1.0','7.2.0','7.3.0'].includes(mount.dataset.muroVersion)?'先切到要記錄的直播，再回來按「開始監控」。'+(['7.1.0','7.2.0','7.3.0'].includes(mount.dataset.muroVersion)?'會連接兩個後台，只有一個場次時會在背景補開缺少的分頁。':'請更新至 7.3.0 以讀取商品資料。')+'':'多開後台請先更新擴充功能至 7.3.0。')+'');
+ return '<div class="stack"><section class="panel pad"><div class="between"><h2>商品監控</h2>'+tag(busy65?'處理中':!run?'尚未開始':!f?'等待直播場次':stale?'已暫停':show?'監控中':'等待商品',run&&show?'good':'')+'</div>'+connections71(f,stale)+'<div class="actions" style="margin:14px 0">'+(run?'<strong>✓ 已啟動</strong>':btn('開始監控','begin65','main',busy65||otherOwner))+btn('取消監控','cancel65','',busy65||!run)+'</div><p role="status">'+esc(info)+'</p>'+'<small>取消不會寫入日誌，同場可以再測。'+(direct()?'':'已連接舊版，請保留中控分頁。按鈕控制日誌記錄，背景仍會取樣。')+'</small>'+
  (hostBind?btn('取消主播選擇','unselect','link'):'')+
- (!run&&hostBind?(a.live?btn('查看已儲存的覆盤','post','main'):btn('無監控，手動覆盤','manual','',date>today())):'')+'</section>'+
- (f?'<div class="goal"><b>'+esc(f.sid)+' 場次 · '+clock(f.start)+' 起 · 最後取樣 '+clock(f.last)+' · '+(stale?'已暫停':show?(seg.manual||f.picked?'手動計時中':'監控中'):'等待辨識')+' · 已展示 '+seen+' 款</b><h2 style="margin:10px 0">'+(show?seg.k+'　'+nameOf(seg.k)+'　'+duration((seg.end-seg.start)/60000):'未偵測到正在展示的商品')+'</h2><p>'+esc(stale?'已保留這場紀錄。':show&&seg.manual?'手動計時中，換款時請切換貨號。':f.err||suggest(rows.find(x=>x.k===seg?.k)))+'</p></div>'+choices72(f,stale)+(!a.live&&!stale&&(!show||seg.manual)?manualControls(f):'')+'<section class="panel pad"><h2>展示期間新增 · '+(hostBind?'待儲存給 '+host:'尚未歸屬主播')+'</h2>'+report({...a,live:rows})+'<p>上方選擇主播後，結束時才會儲存至該主播的團隊日誌。展示時間不等於實際講解時間。</p>'+(a.live?'<p>這位主播當天已有覆盤，請先核對主播與日期。</p>':btn(hostBind?'結束並儲存給 '+host:'請先選擇主播','savefeed:'+f.sid,'main',!seen||!hostBind))+'</section>':'')+'</div>'
+ (!run&&hostBind&&a.live?btn('查看已儲存的覆盤','post','main'):'')+'</section>'+
+ (f?'<div class="goal"><b>'+esc(f.sid)+' 場次 · '+clock(f.start)+' 起 · 最後取樣 '+clock(f.last)+' · '+(stale?'已暫停':show?'監控中':'等待辨識')+' · 已展示 '+seen+' 款</b><h2 style="margin:10px 0">'+(show?seg.k+'　'+nameOf(seg.k)+'　'+duration((seg.end-seg.start)/60000):'等待展示商品')+'</h2><p>'+esc(stale?'已保留這場紀錄。':!show?waiting:(!f.err||/請|手動/.test(f.err)?'已自動記錄展示時間。':f.err))+'</p></div>'+'<section class="panel pad"><h2>展示期間新增 · '+(hostBind?'待儲存給 '+host:'尚未歸屬主播')+'</h2>'+report({...a,live:rows})+'<p>上方選擇主播後，結束時才會儲存至該主播的團隊日誌。展示時間不等於實際講解時間。</p>'+(a.live?'<p>這位主播當天已有覆盤，請先核對主播與日期。</p>':btn(hostBind?'結束並儲存給 '+host:'請先選擇主播','savefeed:'+f.sid,'main',!seen||!hostBind))+'</section>':'')+'</div>'
 }
 function control(a){
- if(!mount.dataset.reader&&!active)return '<section class="panel pad"><h2>連接這台中控電腦</h2><p>工作日誌尚未收到擴充功能回應。若已安裝，先按下方按鈕重新載入工作日誌。蝦皮直播頁會保持開啟。</p>'+btn('重新連接擴充功能','relink69','main')+'<p>仍未連上？請在直播用的 Chrome 設定檔開啟 chrome://extensions/，確認 MURO 已啟用且允許存取本網站，按擴充功能卡片的圓形箭頭，再重新連接。</p>'+btn('手動覆盤','manual','',date>today())+'</section>';
+ if(!mount.dataset.reader&&!active)return '<section class="panel pad"><h2>連接這台中控電腦</h2><p>工作日誌尚未收到擴充功能回應。若已安裝，先按下方按鈕重新載入工作日誌。蝦皮直播頁會保持開啟。</p>'+btn('重新連接擴充功能','relink69','main')+'<p>仍未連上？請在直播用的 Chrome 設定檔開啟 chrome://extensions/，確認 MURO 已啟用且允許存取本網站，按擴充功能卡片的圓形箭頭，再重新連接。</p>'+'</section>';
  if(autoMode())return automatic(a)+oldLink();
  const running=active&&active.h===host&&active.date===date,ext=mount.dataset.reader==='6',m=running?active.monitor:null;
  const rows=a.live||(m?aggregate({...a,monitor:m}):[]),cur=m?.log.at(-1),k=cur&&!cur.closed?cur.k:null,r=rows.find(x=>x.k===k);
  const todo=Object.keys(a.pins).filter(id=>!rows.some(x=>x.k===id&&x.times));
  return '<div class="layout"><div class="stack"><section class="panel pad"><h2>今日例行工作</h2><div class="task">①　商品備播（選填）　'+btn('查看備播','host','link')+'</div><div class="task">②　'+(a.live?'已結束':running?'商品監控中':ext?'商品監控已連接':'本機未連接 V6 擴充功能')+'</div><div class="task">③　'+(a.live?btn('查看主播覆盤 →','post','main'):'播後核對展示成效')+'</div>'+
- (!a.live&&!running?'<p class="muted">可直接開啟監控，不需選款。要查看成效，請另開同場即時分析，商品列表選總數。</p>'+btn('開始監控','real','main',!ext||date!==today()||!!active)+' '+btn('無監控，手動覆盤','manual','',!!active||date>today()):'')+'</section>'+
- (running?'<div class="goal"><div class="between"><b>手動監控 · 舊版</b>'+(legacyView?btn('返回自動監控','autoview',''):resume?btn('繼續監控','resume','',!ext):'') +btn('取消監控','cancelOld','')+btn('結束並覆盤','endshow','')+'</div><h2 style="margin:16px 0">'+(k?k+'　'+nameOf(k):'尚未辨識商品')+'</h2><p>'+(k?'本次 '+duration((cur.end-cur.start)/60000)+'　累計 '+metric(r)+'　'+(r.gmv==null?'—':money(r.gmv)):'')+'</p><hr>'+esc(warning||suggest(r))+'</div>':'')+
+ (!a.live&&!running?'<p class="muted">可直接開啟監控，不需選款。要查看成效，請另開同場即時分析，商品列表選總數。</p>'+btn('開始監控','real','main',!ext||date!==today()||!!active):'')+'</section>'+
+ (running?'<div class="goal"><div class="between"><b>舊版監控紀錄</b>'+(legacyView?btn('返回自動監控','autoview',''):resume?btn('繼續監控','resume','',!ext):'') +btn('取消監控','cancelOld','')+btn('結束並覆盤','endshow','')+'</div><h2 style="margin:16px 0">'+(k?k+'　'+nameOf(k):'尚未辨識商品')+'</h2><p>'+(k?'本次 '+duration((cur.end-cur.start)/60000)+'　累計 '+metric(r)+'　'+(r.gmv==null?'—':money(r.gmv)):'')+'</p><hr>'+esc(warning||suggest(r))+'</div>':'')+
  (rows.length?'<section class="panel pad"><h2>各款展示成效</h2>'+report({...a,live:rows})+'<small>只統計展示區間內同款新增數據，不代表實際口述或成交原因。</small></section>':'')+'</div><aside class="aside"><section class="panel pad"><h2>備播核對</h2><p class="muted">'+a.items.length+' 款備播 · '+rows.filter(x=>x.times&&a.items.includes(x.k)).length+' 款已展示</p>'+ (todo.length?'<p class="tip">指定款待展示　'+todo.join('、')+'</p>':'')+a.items.map(id=>'<div class="row">'+pic(id)+'<div class="info"><b>'+id+'</b><small>'+nameOf(id)+'</small></div>'+tag(rows.some(x=>x.k===id&&x.times)?'已展示':'待確認',rows.some(x=>x.k===id&&x.times)?'good':'')+'</div>').join('')+'</section></aside></div>'
 }
 function checkpoint(){
@@ -571,31 +544,9 @@ function handle(cmd,el){
  if(op==='autoview'){legacyView=false;useAutomatic();loadDB();draw();return}
  if(op==='sync6'){by('team-retry').click();toast('正在全部同步');return}
  if(op==='relink69'){const url=new URL(location.href);url.searchParams.set('monitor','control');url.searchParams.set('reload',Date.now());location.replace(url);return}
- if(op==='pick72'&&run&&!busy65){
-   busy65=true;draw();mount.dispatchEvent(new CustomEvent('muro-command',{detail:cmd}));return
- }
- if(op==='probe67'&&run&&!busy65){
-  busy65=true;notice='正在重新讀取直播後台…';draw();
-  mount.dispatchEvent(new CustomEvent('muro-command',{detail:'probe'}));
-  setTimeout(()=>{if(busy65){busy65=false;notice='擴充功能未回應，請切回直播後台再試。';if(role==='ctrl')draw()}},6500);
-  return
- }
  if(op==='begin65'||op==='cancel65'){switchMonitor(op==='begin65');return}
  if(op==='unselect'){hostBind='';draw();return}
  if(op==='feed'){chosenSid=k;draw();return}
- if(['skuentry','skustop','skuset','confirm70'].includes(op)){
- const f=selectedFeed();if(!f||(op==='confirm70'?f.candidate!==k:f.sid!==k)||hostBind&&a.live)return;
- if(op==='skuentry')return pop('手動計時','<label>展示貨號<input id="manualSku" maxlength="32" placeholder="例如 EX1001"></label><p>只記錄本場商品時間，不會操作蝦皮。</p>',btn('開始計時','skuset:'+k,'main'));
- const code=op==='confirm70'?k:op==='skuset'?$('manualSku').value.trim().toUpperCase():null;
- if(code!==null&&!/^[A-Z]{2,5}[0-9]{4,8}[A-Z0-9-]*$/.test(code)){$('err').textContent='請輸入完整貨號';return}
- const lastSeg=f.monitor.log.at(-1);
- if(Date.now()-f.last>12000||lastSeg&&!lastSeg.closed&&!lastSeg.manual){close();draw();return toast('場次狀態已更新，請核對最新取樣')}
- const t=Date.now(),prev=f.manual.at(-1);
- if(prev&&!prev.closed){prev.end=t;prev.closed=true}
- if(code)f.manual.push({k:code,start:t,end:t,manual:true,partial:true,diff:null});
- try{localStorage.setItem(fallbackKey(f),JSON.stringify(f.manual))}catch{return toast('本機無法儲存，請檢查儲存空間')}
- close();draw();return
- }
  if(op==='savefeed'){
  const f=selectedFeed();if(!f||k!==f.sid||hostBind!==refFor(f)||a.live||!f.monitor.log.length)return;
  if(!confirm('結束這場監控，將 '+date+' 的商品展示成效儲存給 '+host+'？'))return;
@@ -604,7 +555,6 @@ function handle(cmd,el){
  return
  }
  if(op==='real'){resume=false;active={h:host,date,monitor:{real:true,log:[]}};warning='等待蝦皮資料';checkpoint();sample();draw();return}
- if(op==='manual'){if(autoMode()&&hostBind!==refFor(selectedFeed()))return;if(!confirm('確認本場無監控資料？將保留備播並轉到手動覆盤。'))return;a.manual=true;a.live=aggregate({...a,monitor:{log:[]}});a.operator=by('person').value;if(save()){switchTo('host');step=1;draw()}return}
  if(op==='cancelOld'){active=null;resume=false;legacyView=false;checkpoint();mount.dispatchEvent(new Event('muro-stop'));draw();return}
  if(op==='endshow'){if(confirm('停止監控並將各款展示成效儲存到團隊工作日誌？'))endLive(a);return}
  if(op==='result'){result=k;$('publish').hidden=k!=='有，效果好';for(const b of $('results').children)b.classList.toggle('selected',b===el);root.querySelector('[data-do=finish]').disabled=false;return}
@@ -707,12 +657,12 @@ function installPresence(){
   if(autoMode()&&(run||wasOn)){
    const f=feeds[0],seg=f?.monitor.log.at(-1);
    const status=!run?'off':!lastReply?(now-run.at>15000?'lost':'wait'):now-lastReply>15000?'lost':/只保留一個.*直播後台|多個直播分頁/.test(notice+(f?.err||''))?'tabs':!f?'wait':f.live===false||!Number.isFinite(f.last)||now-f.last>15000?'lost':seg&&!seg.closed?'item':'empty';
-   const issue=status==='lost'?(now-lastReply>15000?'工作日誌未收到擴充功能回應，請在直播電腦開啟中控頁。':'直播頁停止取樣，請在直播電腦按「重新偵測」。'):status==='empty'?'請在直播後台打開商品清單，確認「顯示中」與貨號。':status==='tabs'?'請在直播後台點 MURO 擴充功能指定分頁。':'';
+   const issue=status==='lost'?(now-lastReply>15000?'工作日誌未收到擴充功能回應，請在直播電腦開啟中控頁。':'直播頁取樣中斷，等待重新連線。'):status==='empty'?'系統正在自動辨識商品。':status==='tabs'?'請在直播後台點 MURO 擴充功能指定分頁。':'';
    const p={state:status,issue,sku:status==='item'?seg.k:'',host:run&&f&&hostBind===refFor(f)?host:''};
    const sig=JSON.stringify(p);
    if(!failed&&(now-sent>=30000||sig!==prior&&(!run||now-sent>4500))){
     prior=sig;sent=now;lastPoll=now;
-    pending={k,since:pending?.since||now,uid:crypto.randomUUID(),value:{id,role:'monitor',person:'monitor67',date:today(),updated:new Date().toISOString(),pulse:{...p,at:now,sample:f?.last||0,elapsed:status==='item'?Math.max(0,seg.end-seg.start):null,manual:!!(seg?.manual||f?.picked),count:new Set(f?.monitor.log.map(x=>x.k)||[]).size}}};
+    pending={k,since:pending?.since||now,uid:crypto.randomUUID(),value:{id,role:'monitor',person:'monitor67',date:today(),updated:new Date().toISOString(),pulse:{...p,at:now,sample:f?.last||0,elapsed:status==='item'?Math.max(0,seg.end-seg.start):null,manual:false,count:new Set(f?.monitor.log.map(x=>x.k)||[]).size}}};
     team?.schedule();
    }
    wasOn=!!run;
