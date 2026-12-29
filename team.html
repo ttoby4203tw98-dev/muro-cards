@@ -525,10 +525,12 @@ async function showReport(parent){
   main.replaceChildren();
   const issues=d.cards.filter(c=>c.gaps.length);
   stamp.textContent='資料核對至 '+d.date+' · 檢查時間 '+d.time.slice(0,16).replace('T',' ')+'（台灣）';
-  if(issues.length||d.otp){
+  const pending=d.cards.filter(c=>c.revision&&!c.confirmed);
+  if(issues.length||d.otp||pending.length){
    const alerts=el(main,'section','','report-head');
    el(alerts,'h2','需要處理');
    if(d.otp)el(alerts,'p','蝦皮需要本人驗證。請執行「07_蝦皮本人驗證下載」，完成後再更新營運與直播。','report-alert');
+   for(const c of pending)el(alerts,'div',c.title+' · 待補 '+c.manual.filter(x=>x.required).length+' 項，尚未人工確認');
    for(const c of issues)el(alerts,'div',c.title+' · '+c.gaps[0]+(c.gaps.length>1?'，另有 '+(c.gaps.length-1)+' 項':''));
   }
   for(const c of d.cards){
@@ -536,7 +538,7 @@ async function showReport(parent){
    const row=el(block,'div','','sys-row'),left=el(row,'div');
    const head=el(left,'div','','table-heading');
    el(head,'b',c.title);
-   el(head,'span',c.gaps.length?'待核對':'檢查通過','sys-pill '+(c.gaps.length?'warn':'good'));
+   el(head,'span',c.gaps.length?'自動核對有異常':'自動檢查通過','sys-pill '+(c.gaps.length?'warn':'good'));
    el(left,'div',descriptions[c.key],'muted');
    const button=el(row,'button','更新','table-run');button.onclick=()=>request(c.key);
    button.setAttribute('aria-label','更新'+c.title);
@@ -547,6 +549,28 @@ async function showReport(parent){
     details.open=opened.has(c.key);
     el(details,'summary','查看 '+c.gaps.length+' 項待核對內容');
     const list=el(details,'ul');for(const g of c.gaps)el(list,'li',g);
+   }
+   if(c.revision){
+    const manual=c.manual||[],needed=manual.filter(x=>x.required).length;
+    const panel=el(block,'details');panel.dataset.id='review-'+c.key;
+    panel.open=opened.has(panel.dataset.id);
+    el(panel,'summary','手動補填 '+needed+' 項 · 人工核對 '+(manual.length-needed)+' 項');
+    const list=el(panel,'ol');
+    list.style.cssText='max-height:320px;overflow:auto;padding-left:2em;overflow-wrap:anywhere';
+    for(const x of [...manual].sort((a,b)=>Number(b.required)-Number(a.required))){
+     const li=el(list,'li');li.style.marginBottom='10px';
+     el(li,'div',(x.required?'補填 · ':'核對 · ')+x.label);
+     if(x.url.startsWith('https://docs.google.com/spreadsheets/d/')){
+      const a=el(li,'a',x.place+' ↗');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';
+     }
+    }
+    const review=el(block,'div','','between table-foot');
+    el(review,'small',c.confirmed?'手動項目已確認 · '+c.confirmed:needed?'原表補填後請重查，必填項目清空後可確認。':'核對完請按確認，系統會再讀一次原表。');
+    if(!c.confirmed){
+     const ok=el(review,'button',needed?'補填後重查':'確認已核對');
+     ok.setAttribute('aria-label',c.title+(needed?'補填後重查':'確認已核對'));
+     ok.onclick=()=>request(needed?'check':'confirm-'+c.key+'-'+c.revision);
+    }
    }
    const foot=el(block,'div','','between table-foot');
    el(foot,'small',c.last?'上次手動執行 '+c.last:'尚無手動執行紀錄');
@@ -559,19 +583,19 @@ async function showReport(parent){
  async function request(action){
   if(busy||!enabled())return;
   clearTimeout(poll);busy=true;disable(true);
-  if(action!=='status')status.textContent=action==='check'?'正在讀取四張原表…':'正在啟動'+labels[action]+'更新…';
+  if(action!=='status')status.textContent=action.startsWith('confirm-')?'正在重讀資料，核對手填項目…':action==='check'?'正在讀取四張原表…':'正在啟動'+labels[action]+'更新…';
   try{
    const d=await tableRequest(action);
    if(!enabled())return;
    if(d.error)throw Error(d.error);
    if(d.cards&&(!d.running||!main.childElementCount))paint(d);
    if(d.running){
-    status.textContent=d.running.key==='check'?'正在核對四張原表…':(labels[d.running.key]||'資料')+'更新中 · '+d.running.time+' 開始，請勿重複操作';
+    status.textContent=d.running.key==='confirm'?'正在核對手填項目…':d.running.key==='check'?'正在核對四張原表…':(labels[d.running.key]||'資料')+'更新中 · '+d.running.time+' 開始，請勿重複操作';
     if(main.childElementCount)stamp.textContent='下方為上一次檢查結果';
     disable(true);poll=setTimeout(()=>request('status'),3500);
    }else if(d.cards){
     const n=d.cards.filter(c=>!c.gaps.length).length;
-    status.textContent=n+' / 4 項檢查通過'+(n<4?' · '+(4-n)+' 項待核對':'');
+    status.textContent=(d.notice?d.notice+' ':'')+n+' / 4 項自動檢查通過'+(n<4?' · '+(4-n)+' 項待核對':'');
     disable(false);
    }else throw Error('請確認本機服務已更新');
   }catch{
@@ -581,7 +605,6 @@ async function showReport(parent){
  }
  await request('check');
 }
-
 async function refresh(){
  const turn=++screen;
  clearInterval(timer);
