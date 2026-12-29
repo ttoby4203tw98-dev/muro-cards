@@ -144,7 +144,7 @@ function draw(){
  const blank=auto&&!hostBind;
  const a=blank?anonymous():current(),mgr=role==='mgr';
 
- $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.17 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.18 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
  if($('interact68')){
   const el=$('interact68');
   el.update=interactionEditor(el,idOf(host),date,true);
@@ -401,8 +401,8 @@ mount.addEventListener('muro-state',e=>{
  if(data.reply)busy65=false;
  if(data.error){notice=data.error;if(role==='ctrl')draw();return}
  otherOwner=!!data.otherOwner;
- if(data.run&&!requested68&&mount.dataset.muroVersion!=='6.8.0'){
-  notice='舊版擴充功能保有先前的場次。請更新至 6.8.0 後手動開始。';
+ if(data.run&&!requested68&&!['6.8.0','7.0.0'].includes(mount.dataset.muroVersion)){
+  notice='舊版擴充功能保有先前的場次。請更新至 7.0.0 後手動開始。';
   if(role==='ctrl'&&prior!==notice)draw();
   return
  }
@@ -442,8 +442,9 @@ function combined(f){
  return {...f,manual:log,monitor:{...f.monitor,log:[...auto,...log.filter(x=>!x.closed||x.end>x.start)].sort((a,b)=>a.start-b.start)}}
 }
 function manualControls(f){
+ const suggestion=f.candidate&&/^[A-Z]{2,5}\d{4,8}[A-Z0-9-]*$/.test(f.candidate)&&!f.manual.some(x=>!x.closed)?btn('確認展示 '+f.candidate+' 並計時','confirm70:'+f.candidate,'main'):'';
  const x=f.manual.at(-1),on=x&&!x.closed;
- return '<section class="panel pad"><div class="between"><b>未辨識時可手動計時</b>'+btn(on?'切換貨號':'輸入貨號計時','skuentry:'+f.sid,'main')+(on?btn('停止手動計時','skustop:'+f.sid):'')+'</div><small>只記展示時間，換款時請切換貨號。自動辨識成功後會停止手動計時。</small></section>'
+ return '<section class="panel pad"><div class="between">'+suggestion+'<b>手動計時</b>'+btn(on?'切換貨號':'輸入貨號計時','skuentry:'+f.sid,'main')+(on?btn('停止手動計時','skustop:'+f.sid):'')+'</div><small>只記展示時間，換款時請切換貨號。自動辨識成功後會停止手動計時。</small></section>'
 }
 function selectedFeed(){
  const matches=feeds.filter(f=>f.date===date);
@@ -464,8 +465,8 @@ function automatic(a){
  const clock=t=>new Date(t).toLocaleTimeString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'});
  const connected=lastReply&&Date.now()-lastReply<12000;
  const blocked=/只保留一個.*直播後台/.test((f?.err||'')+notice);
- const info=blocked?'舊版擴充功能無法選擇分頁，請更新至 6.8.0。':notice||(run?(!connected?'等待擴充功能回應，請確認同一個 Chrome 設定檔。':!f?'已開始，等待蝦皮直播場次。請確認後台正在直播，並開啟商品清單。':stale?'取樣已中斷，請確認蝦皮直播頁。':!show?(f?.err||'已收到直播場次，等待辨識商品。'):'正在記錄 '+seg.k):'只查看不會啟動監控。'+(mount.dataset.muroVersion==='6.8.0'?'多個後台時，先切到要記錄的直播，再回來按「開始監控」。':'多開後台請先更新擴充功能至 6.8.0。')+'');
- return '<div class="stack"><section class="panel pad"><div class="between"><h2>商品監控</h2>'+tag(busy65?'處理中':!run?'尚未開始':!f?'等待直播場次':stale?'已暫停':show?'監控中':'等待商品',run&&show?'good':'')+'</div><div class="actions" style="margin:14px 0">'+(run?'<strong>✓ 已啟動</strong>':btn('開始監控','begin65','main',busy65||otherOwner))+(run&&['6.7.0','6.8.0'].includes(mount.dataset.muroVersion)?btn('重新偵測','probe67','',busy65):'')+btn('取消監控','cancel65','',busy65||!run)+'</div><p role="status">'+esc(info)+'</p>'+'<small>取消不會寫入日誌，同場可以再測。'+(direct()?'':'已連接舊版，請保留中控分頁。按鈕控制日誌記錄，背景仍會取樣。')+'</small>'+
+ const info=blocked?'舊版擴充功能無法選擇分頁，請更新至 7.0.0。':notice||(run?(!connected?'等待擴充功能回應，請確認同一個 Chrome 設定檔。':!f?'已開始，等待蝦皮直播場次。請確認後台正在直播。':stale?'取樣已中斷，請確認蝦皮直播頁。':!show?(f?.err||'已收到直播場次，等待辨識商品。'):'正在記錄 '+seg.k):'只查看不會啟動監控。'+(['6.8.0','7.0.0'].includes(mount.dataset.muroVersion)?'先切到要記錄的直播，再回來按「開始監控」。'+(mount.dataset.muroVersion==='7.0.0'?'會讀取同場商品資料。':'請更新至 7.0.0 以讀取商品資料。')+'':'多開後台請先更新擴充功能至 7.0.0。')+'');
+ return '<div class="stack"><section class="panel pad"><div class="between"><h2>商品監控</h2>'+tag(busy65?'處理中':!run?'尚未開始':!f?'等待直播場次':stale?'已暫停':show?'監控中':'等待商品',run&&show?'good':'')+'</div><div class="actions" style="margin:14px 0">'+(run?'<strong>✓ 已啟動</strong>':btn('開始監控','begin65','main',busy65||otherOwner))+(run&&['6.7.0','6.8.0','7.0.0'].includes(mount.dataset.muroVersion)?btn('重新偵測','probe67','',busy65):'')+btn('取消監控','cancel65','',busy65||!run)+'</div><p role="status">'+esc(info)+'</p>'+'<small>取消不會寫入日誌，同場可以再測。'+(direct()?'':'已連接舊版，請保留中控分頁。按鈕控制日誌記錄，背景仍會取樣。')+'</small>'+
  (hostBind?btn('取消主播選擇','unselect','link'):'')+
  (!run&&hostBind?(a.live?btn('查看已儲存的覆盤','post','main'):btn('無監控，手動覆盤','manual','',date>today())):'')+'</section>'+
  (f?'<div class="goal"><b>'+esc(f.sid)+' 場次 · '+clock(f.start)+' 起 · 最後取樣 '+clock(f.last)+' · '+(stale?'已暫停':show?(seg.manual?'手動計時中':'監控中'):'等待辨識')+' · 已展示 '+seen+' 款</b><h2 style="margin:10px 0">'+(show?seg.k+'　'+nameOf(seg.k)+'　'+duration((seg.end-seg.start)/60000):'未偵測到正在展示的商品')+'</h2><p>'+esc(stale?'已保留這場紀錄。':show&&seg.manual?'手動計時中，換款時請切換貨號。':f.err||suggest(rows.find(x=>x.k===seg?.k)))+'</p></div>'+(!a.live&&!stale&&(!show||seg.manual)?manualControls(f):'')+'<section class="panel pad"><h2>展示紀錄 · '+(hostBind?'待儲存給 '+host:'尚未歸屬主播')+'</h2>'+report({...a,live:rows})+'<p>上方選擇主播後，結束時才會儲存至該主播的團隊日誌。展示時間不等於實際講解時間。</p>'+(a.live?'<p>這位主播當天已有覆盤，請先核對主播與日期。</p>':btn(hostBind?'結束並儲存給 '+host:'請先選擇主播','savefeed:'+f.sid,'main',!seen||!hostBind))+'</section>':'')+'</div>'
@@ -556,10 +557,10 @@ function handle(cmd,el){
  if(op==='begin65'||op==='cancel65'){switchMonitor(op==='begin65');return}
  if(op==='unselect'){hostBind='';draw();return}
  if(op==='feed'){chosenSid=k;draw();return}
- if(['skuentry','skustop','skuset'].includes(op)){
- const f=selectedFeed();if(!f||f.sid!==k||hostBind&&a.live)return;
+ if(['skuentry','skustop','skuset','confirm70'].includes(op)){
+ const f=selectedFeed();if(!f||(op==='confirm70'?f.candidate!==k:f.sid!==k)||hostBind&&a.live)return;
  if(op==='skuentry')return pop('手動計時','<label>展示貨號<input id="manualSku" maxlength="32" placeholder="例如 EX1001"></label><p>只記錄本場商品時間，不會操作蝦皮。</p>',btn('開始計時','skuset:'+k,'main'));
- const code=op==='skuset'?$('manualSku').value.trim().toUpperCase():null;
+ const code=op==='confirm70'?k:op==='skuset'?$('manualSku').value.trim().toUpperCase():null;
  if(code!==null&&!/^[A-Z]{2,5}[0-9]{4,8}[A-Z0-9-]*$/.test(code)){$('err').textContent='請輸入完整貨號';return}
  const lastSeg=f.monitor.log.at(-1);
  if(Date.now()-f.last>12000||lastSeg&&!lastSeg.closed&&!lastSeg.manual){close();draw();return toast('場次狀態已更新，請核對最新取樣')}
