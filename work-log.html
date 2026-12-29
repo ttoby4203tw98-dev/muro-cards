@@ -206,6 +206,7 @@
     <p id="message" class="status" role="status" aria-live="polite"></p>
     <section id="team-panel" hidden>
       <div class="actions"><span id="team-state" role="status"></span><button type="button" id="team-retry">立即同步</button></div>
+      <div id="sync-summary" role="status" style="text-align:right;line-height:1.8"></div>
       <div id="team-conflicts"></div>
     </section>
     <section style="padding:10px 14px;font-size:13px">
@@ -688,13 +689,30 @@
       return candidates.find(item => item.product === product) || candidates[0];
     }
 
+    let latestGoods=new Map();
+    function updateLookupCatalog(rows){
+      latestGoods=new Map();
+      for(const [sku,day,category,style] of rows){
+        if(!/^[A-Z]{1,5}\d{3,9}(?:-[A-Z0-9]+)?$/.test(sku))continue;
+        const code=prepCodes.goods[sku]?.[0]||sku.match(/^[A-Z]+\d/)[0];
+        if(!prepCodes.classifications[code]){
+          const layer=Object.values(prepCodes.classifications).find(c=>c[0].startsWith(code[0]))?.[0]||code[0];
+          const body={T:'T 上半身',U:'U 下半身',F:'F 全身',X:'X 其他'}[code[1]]||'X 其他';
+          prepCodes.classifications[code]=[layer,body,code.slice(-1),category||'其他'];
+        }
+        latestGoods.set(sku,{code,day,category,style});
+      }
+      if(role==='host')fillPrepProducts($('#product-choice'),read(),$('#person').value);
+    }
     function catalogPrepItems() {
       const live = Object.entries(window.CARD_GOODS?.goods || {}).filter(([sku]) => /^[A-E][TUFX]\d{4}$/.test(sku) && Object.hasOwn(prepCodes.classifications,sku.slice(0,3)));
-      return {...prepCodes.goods,...Object.fromEntries(live.map(([sku,item]) => [sku,[sku.slice(0,3),item.style || '']]))};
+      const items={...prepCodes.goods,...Object.fromEntries(live.map(([sku,item])=>[sku,[sku.slice(0,3),item.style||'']]))};
+      for(const [sku,item] of latestGoods)items[sku]=[item.code,item.style||items[sku]?.[1]||''];
+      return items;
     }
 
     function prepThumbnail(sku) {
-      const source = prepCodes.photos?.[sku] || window.CARD_GOODS?.goods?.[sku]?.img;
+      const source = prepCodes.photos?.[sku] || window.CARD_GOODS?.goods?.[sku]?.img || (latestGoods.has(sku)?'img/'+sku+'.jpg':'');
       const fallback = document.createElement('span');
       fallback.className = 'prep-thumb prep-thumb-empty';
       fallback.textContent = '暫無圖片';
@@ -721,11 +739,11 @@
 
     function lookupMatches(query) {
       const cards = window.CARD_GOODS?.goods || {};
-      const items = {...prepCodes.goods,...cards};
+      const items = {...catalogPrepItems(),...cards};
       if (Object.hasOwn(items,query) || Object.hasOwn(prepCodes.aliases,query)) return [query];
       if (/^\d{4}$/.test(query)) {
-        return [...new Set([...Object.keys(prepCodes.aliases),...Object.keys(cards)])]
-          .filter(code => /^[A-Z]\d{4}$/.test(code) && code.slice(1) === query);
+        return [...new Set([...Object.keys(prepCodes.aliases),...Object.keys(items)])]
+          .filter(code => /^[A-Z]{1,5}\d{4}$/.test(code) && code.endsWith(query));
       }
       return [];
     }
@@ -736,13 +754,13 @@
       const cardCode = [query,sku,...Object.keys(prepCodes.aliases).filter(code => prepCodes.aliases[code] === sku)]
         .find(code => Object.hasOwn(cards,code));
       const product = cards[cardCode] || {};
-      const [category,style] = prepCodes.goods[sku] || [];
+      const [category,style] = catalogPrepItems()[sku] || [];
       const result = document.createElement('div');
       result.className = 'lookup-result';
       const photo = prepThumbnail(Object.hasOwn(prepCodes.photos || {},sku) ? sku : cardCode || sku);
       const copy = document.createElement('div');
       const title = document.createElement('h3');
-      const productName = [product.main || prepCodes.classifications[category]?.[3] || product.tab,product.style || style].filter(Boolean).join('・');
+      const productName = [latestGoods.get(sku)?.category || product.main || prepCodes.classifications[category]?.[3] || product.tab,latestGoods.get(sku)?.style || product.style || style].filter(Boolean).join('・');
       title.textContent = [sku,productName].filter(Boolean).join('｜');
       copy.append(title);
       if (cardCode && cardCode !== sku) line(copy,'舊貨號 ' + cardCode,'muted');
@@ -831,7 +849,7 @@
       const items = selectedPart ? [...saved,...Object.keys(catalog).filter(visible)] : saved;
       if (requested && !items.includes(requested)) items.push(requested);
       if (!selectedLayer && previous && !items.includes(previous)) items.push(previous);
-      const choices = [...new Set(items)].sort(sortCodes);
+      const choices = [...new Set(items)].sort((a,b)=>(latestGoods.get(b)?.day||'').localeCompare(latestGoods.get(a)?.day||'')||sortCodes(a,b));
       select.replaceChildren(new Option('請選商品貨號',''));
       if (!choices.length) {
         renderPrepPhotoPicker(select,choices,catalog,categories);
@@ -3659,8 +3677,8 @@
       $('nav').hidden = true;
     }
   </script>
-  <script src="journal-products.js?v=670"></script>
-  <script src="muro-journal6.js?v=6100"></script>
+  <script src="journal-products.js?v=6110"></script>
+  <script src="muro-journal6.js?v=6110"></script>
 </body>
 </html>
 

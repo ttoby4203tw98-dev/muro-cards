@@ -20,6 +20,7 @@ function ensureProduct(k){
  products[k]??={title:'待補品名',img:'',idea:'展示實品，回答顧客常見疑問。'}
 }
 function applyCatalog(rows){
+updateLookupCatalog(rows);
 listed.clear();
 for(const [k,day,category,style] of rows){
  if(!skuFormat.test(k)||listed.has(k))continue;
@@ -46,10 +47,16 @@ async function syncProducts(){
   applyCatalog(rows);window.MuroJournalProducts=rows;goodsStatus(time67(Date.now()));
  }catch{by('goods67').textContent='APP 商品庫 · 同步失敗，保留原有 '+listed.size+' 款'}
 }
-by('now67').onclick=async e=>{
- const button=e.currentTarget;button.disabled=true;button.textContent='同步中…';
+by('team-retry').onclick=by('now67').onclick=async ()=>{
+ const top=by('now67'),bottom=by('team-retry'),summary=by('sync-summary');
+ if(top.disabled)return;
+ top.disabled=bottom.disabled=true;top.textContent=bottom.textContent='同步中…';
+ summary.textContent='讀取直播場次表與 APP 商品庫…';
  try{await Promise.allSettled([syncProducts(),syncGoogleKpis(),team?.sync()])}
- finally{button.disabled=false;button.textContent='立即同步'}
+ finally{
+  top.disabled=bottom.disabled=false;top.textContent='立即同步';bottom.textContent='全部同步';
+  summary.textContent=by('live67').textContent+'　／　'+by('goods67').textContent;
+ }
 };
 const emptyPhoto=()=>'<span class="no-img">暫無圖</span>';
 root.addEventListener('error',e=>{
@@ -136,7 +143,7 @@ function draw(){
  const blank=auto&&!hostBind;
  const a=blank?anonymous():current(),mgr=role==='mgr';
 
- $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.10 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.11 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
  if($('interact68')){
   const el=$('interact68');
   el.update=interactionEditor(el,idOf(host),date,true);
@@ -168,7 +175,7 @@ function review(a){
 function teamResults(){
  const data=read(),state=data.teamSync;
  const rows=people.map(h=>[h,session(h)]).filter(([,v])=>v.live?.some(r=>r.times));
- return '<section class="panel pad"><div class="between"><h2>團隊商品展示成效</h2>'+btn('同步備播與日誌','sync6','')+'</div><small>'+date+'　依主播彙整，包含臨場選款</small>'+
+ return '<section class="panel pad"><div class="between"><h2>團隊商品展示成效</h2>'+btn('全部同步','sync6','')+'</div><small>'+date+'　依主播彙整，包含臨場選款</small>'+
  (rows.map(([h,v])=>{
  const k=JSON.stringify(['logs',hostDayId(idOf(h),date)]);
  const status=!isTeam?'本機試用':state?.conflicts?.[k]?'同步有衝突':state?.pending?.[k]?'等待同步':state?.versions?.[k]?'已同步':'待確認';
@@ -529,7 +536,7 @@ function handle(cmd,el){
  if(op==='resume'){resume=false;sample();draw();return}
  if(op==='oldview'&&active){legacyView=true;host=active.h;date=active.date;resume=true;loadDB();draw();return}
  if(op==='autoview'){legacyView=false;useAutomatic();loadDB();draw();return}
- if(op==='sync6'){by('team-retry').click();toast('正在同步備播與日誌');return}
+ if(op==='sync6'){by('team-retry').click();toast('正在全部同步');return}
  if(op==='relink69'){const url=new URL(location.href);url.searchParams.set('monitor','control');url.searchParams.set('reload',Date.now());location.replace(url);return}
  if(op==='begin65'||op==='cancel65'){switchMonitor(op==='begin65');return}
  if(op==='unselect'){hostBind='';draw();return}
@@ -575,7 +582,7 @@ const css=document.createElement('style');
 css.textContent='body.v6simple #staff>:is(#routine-form,#today-work,#ai-improvement,#livestream-kpi,#person-bar,#muro-shift,#muro-v4){display:none!important}body.v6simple:has(#control-tab[aria-pressed=true]) #person-bar{display:block!important} #team-panel{padding:6px;background:none;border:none;font-size:12px} #team-retry{font-size:12px;min-height:30px;padding:4px 10px} #team-panel .actions{justify-content:flex-end} #muro-journal6[hidden]{display:none!important}';
 css.textContent+='body.watch69 #staff,body.watch69 #muro-journal6{display:none!important} #remote67{white-space:normal!important;overflow-wrap:anywhere} #remote67 article{padding:14px 16px;margin:10px 0;border:1px solid #e7dcd7;border-radius:12px;background:#faf7f5;color:#50333e} #remote67 article.live69{background:#eaf6f0;color:#195644;border-color:#c9e5db} #remote67 strong{font-size:17px} #remote67 .product69{font-size:19px;font-weight:650;margin:8px 0} #remote67 small{display:block;margin:5px 0;font-size:13px;color:inherit}';
 document.head.append(css);
-by('staff').before(mount);by('manager').after(by('team-panel'));by('team-retry').textContent='同步備播與日誌';
+by('staff').before(mount);by('manager').after(by('team-panel'));by('team-retry').textContent='全部同步';
 new MutationObserver(()=>{if(role==='mgr'&&!mount.hidden&&!$('modal').open&&!root.activeElement?.matches('input,textarea,select')){loadDB();draw()}}).observe(by('team-state'),{subtree:true,childList:true,characterData:true});
 const ob=new MutationObserver(()=>refresh());
 for(const b of document.querySelectorAll('[data-page]'))ob.observe(b,{attributes:true,attributeFilter:['aria-pressed']});
