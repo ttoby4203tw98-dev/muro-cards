@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google3"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="journal-gate.js?v=1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
 <html lang="zh-Hant">
 <head>
   
@@ -527,9 +527,9 @@
           if(pulse&amp;&amp;writes.length<20)writes.push({...pulse,rev:base.versions[pulse.k]||0});
           const response = await fetch(endpoint,{method:'POST',credentials:'omit',
             headers:{'Content-Type':'text/plain;charset=utf-8'},
-            body:encode({session,cursor:base.cursor,writes}),signal:AbortSignal.timeout(45000)});
+            body:encode({session,operator:account.operator,cursor:base.cursor,writes}),signal:AbortSignal.timeout(45000)});
           const result = await response.json();
-          if (result.error === 'auth') {
+          if(result.error==='operator'){location.reload();return}if (result.error === 'auth') {
             location.replace("team.html");
             status.textContent = '團隊驗證未通過，請聯絡管理者確認連線設定。紀錄已保留。';
             return;
@@ -3630,7 +3630,7 @@
       try {
         const response = await fetch(teamEndpoint,{method:'POST',credentials:'omit',
           headers:{'Content-Type':'text/plain;charset=utf-8'},signal:AbortSignal.timeout(45000),
-          body:JSON.stringify({action:'liveKpi',session:token})});
+          body:JSON.stringify({action:'liveKpi',session:token,operator:account.operator})});
         const result = await response.json();
         if (!response.ok || !result.ok || !Array.isArray(result.table)) throw Error();
         const {rows,skipped} = parseKpiTable(result.table,result.year);
