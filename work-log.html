@@ -229,8 +229,8 @@
 <style>
 .ops{color:#492936;overflow-wrap:anywhere}.ops[hidden],.ops [hidden]{display:none!important}
 .ops-row,.ops-counts,.ops-filters,.ops-ranks{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
-.ops-row h2,.ops p{margin:6px 0}.ops-note,.ops-counts>div{padding:12px;background:#f7eff1;border-radius:12px}.ops-note,.ops-counts,.ops-filters{margin:0 0 14px}
-.ops-counts{align-items:stretch;margin:14px 0}.ops-counts>div{flex:1;text-align:center;background:#faf6f2;padding:10px 5px}.ops-counts b{display:block;font-size:22px}.ops-counts small{font-size:12px}
+.ops-row h2,.ops p{margin:6px 0}.ops-note,.ops-counts>button{padding:12px;background:#f7eff1;border-radius:12px}.ops-note,.ops-counts,.ops-filters{margin:0 0 14px}
+.ops-counts{align-items:stretch;margin:14px 0}.ops-counts>button{flex:1;text-align:center;background:#faf6f2;padding:10px 5px}.ops-counts>button{width:auto;min-width:0;color:#542f42;border:1px solid #eadbd5}.ops-counts>button[aria-pressed=true]{background:#542f42;color:white}.ops-counts b{display:block;font-size:22px}.ops-counts small{font-size:12px}
 .ops-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(108px,28%);margin-top:12px}.ops-filters>*{min-width:0;margin:0}
 .ops-ranks{align-items:start;padding:12px 0}.ops-ranks>div{flex:1;min-width:120px}.ops-ranks button{display:block;margin-top:6px;width:100%;text-align:left;overflow-wrap:anywhere}
 .ops article{padding:12px;border:1px solid #eadbd5;border-radius:12px;margin:9px 0}.ops article p,.ops.incoming p{white-space:pre-wrap}
@@ -3263,7 +3263,7 @@
         const detail = document.createElement('details');
         const summary = document.createElement('summary');
         summary.textContent = entry.sku ? '短影片｜' + entry.sku : '新增短影片候選 ' + (i+1);
-        detail.open = i === 0 || !!entry.sku;
+        detail.open = !!entry.sku;
         detail.append(summary);
         assistantInput(detail,'videoSku'+i,'商品貨號','text',entry.sku,{maxLength:80});
         const numbers = document.createElement('div');
@@ -3960,7 +3960,7 @@ function setRolePeople(current) {
   </script>
   <script src="journal-products.js?v=20261229"></script>
   <script src="journal-google.js?v=1"></script>
-<script src="ops-google.js?v=2"></script></body>
+<script src="ops-google.js?v=3"></script></body>
 </html>
 
 

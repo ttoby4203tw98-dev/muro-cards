@@ -17,13 +17,13 @@
  const stats=el(ops,'details');el(stats,'summary','常見原因與重複售後帳號');const ranks=el(stats,'div','','ops-ranks');
  const filters=el(ops,'div','','ops-filters');
  const query=el(filters,'input');query.type='search';query.placeholder='搜尋客戶帳號、貨號或原因';query.setAttribute('aria-label',query.placeholder);
- const filter=el(filters,'select');filter.setAttribute('aria-label','售後篩選');options(filter,[['all','全部紀錄'],['today','今日新增'],['open','待跟進'],['done','已結案']]);
+ const filter=el(filters,'select');filter.setAttribute('aria-label','售後篩選');options(filter,[['all','全部紀錄'],['today','今日新增'],['closed','今日結案'],['open','待跟進'],['done','已結案']]);
  const cases=el(ops,'div');let limit=6;
  const more=action(ops,'再顯示 10 筆',()=>{limit+=10;drawCases()});
  const hh=el(ops,'div','','ops-row ops-help');el(hh,'h2','請團隊協助');action(hh,'＋ 新增協助',()=>edit('support'));
  el(ops,'small','同步後會出現在對應職務的日誌上方。請勿填入客戶帳號或聯絡資料。','muted');
  const sent=el(ops,'div'),notice=el(ops,'p','','muted');notice.setAttribute('role','status');
- function edit(kind,row){
+ function edit(kind,row,origin){
   const support=kind==='support',who=row?.person||person(),date=row?.date||today();
   dialog.replaceChildren();const form=el(dialog,'form');
   el(form,'h2',(row?'編輯':'新增')+(support?'協助事項':'售後紀錄'));
@@ -36,7 +36,12 @@
   };
   if(support){
    field('希望誰幫忙','target',true,Object.entries(jobs));
-   field('需要協助的內容','detail',true,null,500).placeholder='例如 2801 腰頭偏緊，請主播補充選碼建議。';
+   const detail=field('需要協助的內容','detail',true,null,500);
+   if(origin){
+    detail.value=[origin.sku,origin.reason].filter(Boolean).join(' · ')+'，請協助';
+    el(form,'small','已帶入貨號與原因，請補上希望同事做的事。','muted');
+   }
+   detail.placeholder='例如 2801 腰頭偏緊，請主播補充選碼建議。';
    el(form,'small','這段內容會顯示在同事的工作日誌，請勿填寫個資。','muted');
   }else{
    field('客戶帳號','buyer',true).placeholder='填平台帳號即可';
@@ -50,6 +55,9 @@
    e.preventDefault();
    const v=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
    if(support&&!v.detail||!support&&!v.buyer||v.reason==='其他'&&!v.detail){err.textContent='請補上必填內容，選擇其他時請說明原因。';return}
+   if(origin&&v.detail===[origin.sku,origin.reason].filter(Boolean).join(' · ')+'，請協助'){err.textContent='請補充需要同事協助的內容。';return}
+   if(support&&(origin?.session||row?.sourceCase))v.sourceCase=origin?.session||row.sourceCase;
+   if(!support&&v.status==='done')v.closedDate=row?.status==='done'?(row.closedDate||''):today();
    const session=row?.session||crypto.randomUUID(),id=JSON.stringify([who,kind,date,'case',session]);
    if(!window.muroSession()||!account.can('assistant')||who!==person()&&!account.admin){err.textContent='登入身分已變更，請重新整理。';return}
    const ok=change(data=>{
@@ -61,16 +69,27 @@
   };
   dialog.showModal();
  }
+ function closedToday(x){return x.status==='done'&&(x.closedDate===today()||!x.closedDate&&x.date===today())}
  function drawCases(){
+  for(const b of numbers.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.filter===filter.value));
+  const records=all();
   const q=norm(query.value);
-  const rows=all().filter(x=>x.role==='aftercare'&&(filter.value==='all'||filter.value===x.status||filter.value==='today'&&x.date===today())&&norm([x.buyer,x.sku,x.reason,x.detail].join(' ')).includes(q));
+  const rows=records.filter(x=>x.role==='aftercare'&&(filter.value==='all'||filter.value===x.status||filter.value==='today'&&x.date===today()||filter.value==='closed'&&closedToday(x))&&norm([x.buyer,x.sku,x.reason,x.detail].join(' ')).includes(q));
+  if(filter.value==='open')rows.sort((a,b)=>a.date.localeCompare(b.date)||a.updated.localeCompare(b.updated));
   cases.replaceChildren();more.hidden=rows.length<=limit;
   if(!rows.length)el(cases,'p',q||filter.value!=='all'?'沒有符合的紀錄。':'尚無售後紀錄。','muted');
   for(const r of rows.slice(0,limit)){
    const tile=el(cases,'article'),h=el(tile,'div','','ops-row');el(h,'b',r.buyer+' · '+r.reason);el(h,'span',r.status==='done'?'已結案':'待跟進',r.status==='done'?'ops-ok':'ops-open');
    if(r.detail)el(tile,'p',r.detail);
    const foot=el(tile,'div','','ops-row');el(foot,'small',[r.date,personName(r.person),r.sku].filter(Boolean).join(' · '),'muted');
-   if(owners(r))action(foot,'編輯售後',()=>edit('aftercare',r));
+   if(r.closedDate)el(tile,'small','結案日期 '+r.closedDate,'muted');
+   if(owners(r)){
+    const buttons=el(tile,'div','','ops-row');
+    action(buttons,'編輯售後',()=>edit('aftercare',r));
+    const linked=records.find(x=>x.role==='support'&&x.sourceCase===r.session&&x.status==='open');
+    if(linked)action(buttons,jobs[linked.target]+'協助中',()=>edit('support',linked));
+    else if(r.status==='open')action(buttons,'請同事協助',()=>edit('support',null,r));
+   }
   }
  }
  query.oninput=filter.onchange=()=>{limit=6;drawCases()};
@@ -95,8 +114,9 @@
   if(ops.hidden)return;renderImprovement(read(),true);
   const list=rows.filter(x=>x.role==='aftercare'),day=list.filter(x=>x.date===today());
   numbers.replaceChildren();
-  for(const [name,n] of [['今日新增',day.length],['今日案件已結案',day.filter(x=>x.status==='done').length],['累計待跟進',list.filter(x=>x.status==='open').length]]){
-   const tile=el(numbers,'div');el(tile,'b',String(n));el(tile,'small',name)
+  for(const [name,n,k] of [['今日新增',day.length,'today'],['今日結案',list.filter(closedToday).length,'closed'],['待跟進',list.filter(x=>x.status==='open').length,'open']]){
+   const tile=action(numbers,'',()=>{filter.value=filter.value===k?'all':k;query.value='';limit=6;drawCases()});tile.dataset.filter=k;
+   el(tile,'b',String(n));el(tile,'small',name)
   }
   ranks.replaceChildren();rank('常見原因',list,'reason',1);rank('重複售後帳號',list,'buyer',2);
   el(ranks,'small','依全部售後紀錄統計，各列前 10 名。重複次數僅供查詢，請搭配原因判斷。','muted');
