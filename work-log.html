@@ -249,10 +249,8 @@
       <button type="button" id="host-tab" data-page="host" aria-pressed="true">主播</button>
       <button type="button" id="control-tab" data-page="control" aria-pressed="false">中控</button>
       <button type="button" id="assistant-tab" data-page="assistant" aria-pressed="false">營運助理</button>
-      <button type="button" id="library-tab" data-page="library" aria-pressed="false">商品庫</button>
       <button type="button" id="manager-tab" data-page="manager" aria-pressed="false">團隊總覽</button>
     </nav>
-    <div id="product-library" hidden></div>
     <p id="message" class="status" role="status" aria-live="polite"></p>
     <section id="team-panel" hidden>
       <div class="actions"><span id="team-state" role="status"></span><button type="button" id="team-retry">立即同步</button></div>
@@ -3894,15 +3892,13 @@ function setRolePeople(current) {
     for (const tab of tabs) {
       tab.onclick = () => {
         const page = tab.dataset.page;
-        if(page!=='library' &amp;&amp; !account.can(page))return;
+        if(!account.can(page))return;
         const managerView = page === 'manager';
         if (tab.getAttribute('aria-pressed') === 'true') return;
         $('#manager').hidden = !managerView;
-        staff.hidden = managerView || page==='library';
-        $('#product-library').hidden=page!=='library';
+        staff.hidden = managerView;
         tabs.forEach(item => item.setAttribute('aria-pressed',String(item === tab)));
         $('#message').textContent = '';
-        if(page==='library')return;
         if (managerView) renderManager();
         else if (role !== page) {
           role = page;
@@ -3929,12 +3925,11 @@ function setRolePeople(current) {
     }
 
     try {
-      for(const t of tabs){if(t.dataset.page!=='library' &amp;&amp; !account.can(t.dataset.page)){t.hidden=true;t.disabled=true;t.style.display='none'}}
+      for(const t of tabs){if(!account.can(t.dataset.page)){t.hidden=true;t.disabled=true;t.style.display='none'}}
       if(!account.admin){
         role=account.roles[0];tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.page===role)));
         document.querySelector('[data-page]').parentElement.style.gridTemplateColumns='repeat('+account.roles.length+',1fr)';
       }
-      document.querySelector('[data-page]').parentElement.style.gridTemplateColumns='repeat(auto-fit,minmax(95px,1fr))';
       setPeople(people);
       if (isTeam) $('#back').hidden = false;
       if (roster) {
@@ -3965,7 +3960,7 @@ function setRolePeople(current) {
   </script>
   <script src="journal-products.js?v=20261229"></script>
   <script src="journal-google.js?v=1"></script>
-<script src="ops-google.js?v=3"></script><script src="product-library.js?v=1"></script></body>
+<script src="ops-google.js?v=3"></script></body>
 </html>
 
 
