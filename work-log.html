@@ -3251,8 +3251,8 @@
 
     function renderAssistantFields(fields,item) {
       fields.replaceChildren();
-      addField(fields,['productNotes','商品更新與買家回饋','例如 2801 有買家反映腰頭偏緊，已補上腰圍量法。'],item?.productNotes);
-      addField(fields,['handoff','待跟進事項','記下下一步，請同事接手可使用上方的「請團隊協助」。'],item?.handoff);
+      addField(fields,['productNotes','商品處理與買家回饋','記錄貨號、已處理的事項和結果。選品、樣品及庫存數字留在商品庫即可。'],item?.productNotes);
+      addField(fields,['handoff','交接給下一班','填貨號、待辦和期限。需要其他職務幫忙時，請用「請團隊協助」。'],item?.handoff);
       const videos = document.createElement('fieldset');
       const title = document.createElement('legend');
       title.textContent = '短影片｜每週最多實拍 2 款';
@@ -3275,7 +3275,7 @@
         addCheck(detail,'videoFilmed'+i,'已拿到實品拍攝',entry.filmed);
         videos.append(detail);
       }
-      fields.append(videos);
+      if(item?.videos?.length) fields.append(videos);
     }
     function assistantWeek(date) {
       const day = new Date(date);
@@ -3301,7 +3301,7 @@
         .flatMap(item => item.videos || []).concat(values.videos);
       const filmed = new Set(videos.filter(video => video.filmed).map(video => video.sku.toUpperCase()));
       if (filmed.size > 2) return '這週已達 2 款實拍上限，可以先保留候選選題。';
-      if (!values.handoff &amp;&amp; !values.productNotes &amp;&amp; !values.videos.length) return '請填商品更新、跟進事項或短影片。上方售後與協助事項會各自儲存。';
+      if (!values.handoff &amp;&amp; !values.productNotes &amp;&amp; !values.videos.length) return '請填處理結果或交接事項。上方售後與協助事項會各自儲存。';
       return '';
     }
 
@@ -3668,7 +3668,7 @@
       renderImprovement(data,true);
       renderMuroOffers(teamOffers(data));
       $('#host-panel').hidden = role !== 'host';
-      standaloneLookup.hidden = role === 'host';
+      standaloneLookup.hidden = role !== 'control';
       const lookupLocation = role === 'host' ? hostLookup : standaloneLookup;
       if (lookupForm.parentElement !== lookupLocation) lookupLocation.append(lookupForm,lookupResult);
       $('#control-agreements').hidden = role !== 'control';
@@ -3742,7 +3742,7 @@
       log.dataset.historical = String(date !== today());
       $('#new-log').hidden = !editingLog || (role !== 'control' &amp;&amp; date === today());
       $('#new-log').textContent = date === today() ? '填下一筆' : '回到今日';
-      $('#log-title').textContent = date === today() ? '今日例行工作' : '編輯紀錄 · ' + date;
+      $('#log-title').textContent = date === today() ? (role === 'assistant' ? '處理結果與交接' : '今日例行工作') : '編輯紀錄 · ' + date;
       log.elements.shift.value = item?.shift || 'daily';
       log.elements.date.value = date;
       const fields = $('#log-fields');
@@ -3855,6 +3855,11 @@
 }
 function setRolePeople(current) {
       const entries = account.admin ? peopleFor(role) : [myEntry(role)];
+      if (account.admin &amp;&amp; role === 'assistant') {
+        const [id,name]=myEntry(role);
+        if(!entries.some(([key])=>key===id)) entries.unshift([id,name+'（代班）']);
+        if(!current || !entries.some(([key])=>key===current)) current=id;
+      }
       const preferences = read().preferences;
       const preferred = current || preferences.personByRole?.[role] || preferences.lastPerson;
       options($('#person'),entries,preferred);
@@ -3960,7 +3965,7 @@ function setRolePeople(current) {
   </script>
   <script src="journal-products.js?v=20261229"></script>
   <script src="journal-google.js?v=1"></script>
-<script src="ops-google.js?v=3"></script></body>
+<script src="ops-google.js?v=4"></script></body>
 </html>
 
 

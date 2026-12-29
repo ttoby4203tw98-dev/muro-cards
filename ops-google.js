@@ -11,6 +11,22 @@
  $('#person-bar').after(ops);
  const inbox=el(document.body,'section','','ops incoming');inbox.id='ops-inbox';inbox.hidden=true;$('#staff').before(inbox);
  const dialog=el(document.body,'dialog','','ops');dialog.id='ops-dialog';
+ const desk=el(ops,'div');desk.id='ops-products';
+ const ownerLine=el(desk,'h2','商品工作');
+ const shortcuts=el(desk,'nav');shortcuts.setAttribute('aria-label','Google 商品庫');
+ shortcuts.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:static;padding:0;background:none;margin-bottom:10px';
+ for(const [label,hint,gid] of [['選品總覽','看缺口',1117248827],['直播樣品','看待講與退樣',2067511640],['深圳現貨','盤點庫存',1708956500]]){
+  const link=el(shortcuts,'a');link.href='https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid='+gid;
+  link.target='_blank';link.rel='noopener noreferrer';link.style.cssText='padding:12px 1px;border:1px solid #ead7dc;border-radius:12px;text-decoration:none;background:#fcf7f4;color:#562e41;text-align:center;font-size:14px';
+  el(link,'b',label);el(link,'small',hint).style.cssText='display:block;font-size:12px;margin-top:4px;color:#785765';
+ }
+ const lastTask=el(desk,'p','','muted');lastTask.style.overflowWrap='anywhere';
+ const noteBtn=action(desk,'記錄處理結果與交接',()=>{const field=$('#log [name=productNotes]');field?.focus();field?.scrollIntoView({block:'center'})});noteBtn.style.marginBottom='16px';
+ function showDuty(){
+  ownerLine.textContent='商品工作 · '+(account.admin&&account.same(personName(person()))?account.name+'代班':personName(person()));
+  const last=newest(read().logs).find(row=>row.role==='assistant'&&row.handoff?.trim());
+  lastTask.hidden=!last;lastTask.textContent=last?'最近交接 · '+last.date+' '+personName(last.person)+'　'+last.handoff:'';
+ }
  const reminder=el(ops,'div','','ops-note');el(reminder,'b','出貨提醒　');el(reminder,'a','每日出貨流程').href='shipping.html';el(reminder,'span',' 在原入口操作，這裡不用再勾選。');
  const head=el(ops,'div','','ops-row');el(head,'h2','售後紀錄');action(head,'＋ 新增售後',()=>edit('aftercare'),'primary');
  const numbers=el(ops,'div','','ops-counts');
@@ -111,7 +127,7 @@
    el(inbox,'h2','請你協助 · '+mine.length+' 件');
    for(const r of mine){el(inbox,'p',r.detail);el(inbox,'small',personName(r.person)+' · '+r.date+' · '+jobs[r.target],'muted')}
   }
-  if(ops.hidden)return;renderImprovement(read(),true);
+  if(ops.hidden)return;showDuty();renderImprovement(read(),true);
   const list=rows.filter(x=>x.role==='aftercare'),day=list.filter(x=>x.date===today());
   numbers.replaceChildren();
   for(const [name,n,k] of [['今日新增',day.length,'today'],['今日結案',list.filter(closedToday).length,'closed'],['待跟進',list.filter(x=>x.status==='open').length,'open']]){
