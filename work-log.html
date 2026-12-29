@@ -31,7 +31,12 @@
     .kpi-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.kpi-table th,.kpi-table td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:right;font-size:.86rem}.kpi-table th:first-child{text-align:left}.kpi-table thead th{color:var(--muted)} .kpi-table tbody th{font-weight:650}
     .routine-status{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:.91rem;font-weight:500}.routine-status input{flex:none;margin-top:3px}.routine-note{margin:6px 0;font-size:.85rem;color:var(--muted)}
     .improvement-card{background:#f8eff3;border:1px solid #e5ceda;border-radius:12px;padding:12px;overflow-wrap:anywhere}.improvement-card .checks{margin:9px 0}.improvement-card h3{font-size:1rem}.improvement-card .actions{justify-content:flex-end}
-    .prep-photo-chooser{margin:10px 0}.prep-photo-chooser summary{cursor:pointer;font-weight:650}.prep-photo-grid{max-height:360px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:8px}
+    .prep-photo-chooser{margin:10px 0}.prep-photo-chooser summary{cursor:pointer;font-weight:650}.prep-photo-grid{max-height:350px;overflow-y:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px}
+    @media(max-width:620px){.prep-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    #prep-photo-grid .prep-thumb{width:100%;height:90px;object-fit:contain;background:#faf7f5}
+    #prep-photo-grid .pick-label{justify-self:start;font-weight:600;line-height:1.4;background:#e6f4ed;color:#185744;padding:2px 8px;border-radius:10px}
+    #prep-photo-grid [data-group="熱銷"] .pick-label{background:#fff0dd;color:#914517}
+    #prep-photo-grid [data-group="推薦"] .pick-label{background:#f4e9f0;color:#713453}
     .prep-photo-tile{padding:6px;display:grid;gap:4px;align-content:start;text-align:left;min-width:0}.prep-photo-tile b,.prep-photo-tile span{overflow-wrap:anywhere}.prep-photo-tile span{font-size:.8rem;font-weight:400;color:var(--muted)}.prep-photo-tile[aria-pressed=true]{border-color:var(--plum);background:var(--soft,#f8eff3)}
     .prep-thumb{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:var(--soft,#f5edf0)}.prep-thumb-empty{display:grid;place-items:center;color:var(--muted);font-size:.76rem}.prep-current-image{width:96px;max-width:100%;margin:0 0 10px}
       .scene-tags{display:flex;flex-wrap:wrap;gap:8px;margin:7px 0 13px}
@@ -232,7 +237,7 @@
         <div id="product-lookup-result" aria-live="polite"></div>
       </section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div><div id="host-daily" hidden></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">依序填寫賣點、場景痛點和好處，上方會即時預覽。最後按「儲存備播內容」。</p><div id="my-tasks"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
+      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><small class="muted" id="prep-rank-note"></small><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">依序填寫賣點、場景痛點和好處，上方會即時預覽。最後按「儲存備播內容」。</p><div id="my-tasks"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section id="routine-form">
         <h2 id="log-title"></h2>
@@ -443,6 +448,7 @@
       }
       function refresh(data) {
         renderMuroOffers(teamOffers(data));
+        redrawPrepPhotos();
         if (role === 'host' && !prepDirty && !optionDialog.open && $('#manager').hidden && $('#product-choice').value) {
           const sku = $('#product-choice').value, person = $('#person').value;
           const item = findPrepAssignment(Object.values(data.assignments),person,sku);
@@ -801,17 +807,52 @@
     };
 
 
+    let prepSales=null,rankRequest=0;
+    function redrawPrepPhotos(){
+      if(role!=='host')return;
+      const select=$('#product-choice');
+      renderPrepPhotoPicker(select,Array.from(select.options,o=>o.value).filter(Boolean),catalogPrepItems(),prepCodes.classifications);
+    }
+    async function refreshPrepSales(){
+      const seq=++rankRequest;
+      try{
+        const res=await fetch('journal-sales.json?v='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(12000)});
+        if(!res.ok)return;
+        const data=await res.json();
+        if(seq!==rankRequest||!Array.isArray(data.codes)||!data.codes.length||![data.start,data.end].every(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)))return;
+        prepSales=data;redrawPrepPhotos();
+      }catch{/* Keep the dated ranking if the network is offline. */}
+    }
+    function prepHighlights(choices){
+      const pool=new Set(choices.filter(sku=>latestGoods.has(sku)));
+      const selected=new Map();
+      function pick(candidates,limit,label){
+        for(const sku of candidates){
+          if(!pool.delete(sku))continue;
+          selected.set(sku,label);
+          if(!--limit)break;
+        }
+      }
+      const work=read().logs[hostDayId($('#person').value,today())]?.hostWork?.journal6;
+      const ranked=prepSales?.codes||[];
+      pick(choices.filter(k=>latestGoods.get(k)?.day),4,'最新');
+      pick(ranked,3,'熱銷');
+      pick([...Object.keys(work?.pins||{}),...ranked,...choices],3,'推薦');
+      return selected;
+    }
     function renderPrepPhotoPicker(select,choices,catalog,categories) {
       const chooser = $('#prep-photo-chooser');
       const grid = $('#prep-photo-grid');
-      if (chooser.hidden && choices.length) chooser.open = true;
-      chooser.hidden = !choices.length;
-      chooser.querySelector('summary').textContent='看圖片選商品 · '+choices.length+' 款 · 最新優先';
+      const picks=prepHighlights(choices);
+      if (chooser.hidden && picks.size) chooser.open = true;
+      chooser.hidden = !picks.size;
+      chooser.querySelector('summary').textContent='看圖片選商品 · '+picks.size+' 款';
+      $('#prep-rank-note').textContent=(prepSales?'熱銷依 '+prepSales.start+' 至 '+prepSales.end+' 直播售出件數排序。':'尚未取得直播銷量排行。')+'其他款式可用貨號查詢或下拉選單。';
       const scroll=grid.scrollTop;
       const same=grid.dataset.filter===($('#product-layer').value+'|'+$('#product-part').value);
       grid.dataset.filter=$('#product-layer').value+'|'+$('#product-part').value;
       grid.replaceChildren();
-      for (const sku of choices) {
+      for (const [sku,label] of picks) {
         const tile = document.createElement('button');
         tile.type = 'button';
         tile.className = 'prep-photo-tile';
@@ -822,7 +863,10 @@
         const [code,style] = catalog[sku] || [];
         const description = document.createElement('span');
         description.textContent = [categories[code]?.[3],style].filter(Boolean).join('・');
-        tile.append(prepThumbnail(sku),name,description);
+        const badge=document.createElement('span');
+        badge.className='pick-label';badge.textContent=label;
+        tile.dataset.group=label;
+        tile.append(badge,prepThumbnail(sku),name,description);
         tile.onclick = () => {
           select.value = sku;
           renderStaffLists();
@@ -3716,7 +3760,7 @@
     }
   </script>
   <script src="journal-products.js?v=6110"></script>
-  <script src="muro-journal6.js?v=6120"></script>
+  <script src="muro-journal6.js?v=6130"></script>
 </body>
 </html>
 
