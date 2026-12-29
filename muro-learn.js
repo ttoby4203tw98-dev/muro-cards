@@ -2,13 +2,13 @@
 const mount=document.getElementById('muro-round');
 if(!mount)return;
 const topics=[
-['塑身知識','從試穿到搭配','先問穿著場合，再核對腰臀與尺碼表。示範時請模特兒坐下、走動，確認腰頭、褲管與接縫是否舒適。',['shapewear-host','塑身通用知識・繁／簡'],'shapewear-rules|塑身衣、褲分類'],
-['面料材質','看懂洗標，摸懂布料','棉、嫘縈、聚酯纖維、尼龍是成分，羅紋、網眼是結構。彈性纖維提供伸展與回復，實際手感還受織法、厚薄與整理影響。','cool-breathable|涼感與透氣','qmax-guide|涼感數字怎麼看','airflow-test-sop|透氣示範方法'],
-['尺寸版型','把尺寸講清楚','先分清商品平量和人體圍度，說清楚量測位置、單位及拉伸狀態。對照該款尺寸表，跨碼時再問喜歡貼合還是寬鬆。','bra-rules|內衣分類','panty-rules|內褲分類','tops-rules|上衣版型','bottoms-rules|下身版型','socks-rules|襪款分類'],
-['直播實戰','讓鏡頭替你說明','先說一個生活情境，再給特寫，最後示範穿著動作。說清楚看得到的差異，鏡頭看不出的規格就查商品卡。','live-control-guide|中控工作卡'],
-['洗護售後','從一張洗標開始','先確認款號與洗標，再問洗法、溫度和晾曬方式。遇到異常先記錄現象，保留照片與訂單資料，交由售後依流程判斷。','sop|售後判斷','shipping|每日出貨流程']
+['塑身知識','從試穿到搭配','先問穿著場合，再核對腰臀與尺碼表。示範時請模特兒坐下、走動，確認腰頭、褲管與接縫是否舒適。',['shapewear-host','塑身通用知識・繁／簡']],
+['面料材質','看懂洗標，摸懂布料','棉、嫘縈、聚酯纖維、尼龍是成分，羅紋、網眼是結構。彈性纖維提供伸展與回復，實際手感還受織法、厚薄與整理影響。','qmax-guide|涼感數字怎麼看','airflow-test-sop|透氣示範方法'],
+['尺寸版型','把尺寸講清楚','先分清商品平量和人體圍度，說清楚量測位置、單位及拉伸狀態。對照該款尺寸表，跨碼時再問喜歡貼合還是寬鬆。'],
+['直播實戰','讓鏡頭替你說明','先說一個生活情境，再給特寫，最後示範穿著動作。說清楚看得到的差異，鏡頭看不出的規格就查商品卡。'],
+['洗護售後','從一張洗標開始','先確認款號與洗標，再問洗法、溫度和晾曬方式。遇到異常先記錄現象，保留照片與訂單資料，交由售後依流程判斷。']
 ];
-const bank=[
+const practice=[
 [0,'客人說「我想小一碼，會更修飾嗎？」','先對腰臀尺寸和該款尺碼表','直接選小一碼','太緊可能捲邊。先確認尺寸，再看穿著需求。'],
 [1,'摸起來冰冰的，能說整天都涼嗎？','只能說明接觸瞬間的感受','可以，摸一下就知道','接觸涼感和長時間散熱是兩回事。'],
 [2,'平放腰寬 32 公分，這是哪個尺寸？','衣物平放的單面寬度','適合腰圍 32 公分的人','平量描述的是商品，選碼要再看適穿範圍。'],
@@ -38,45 +38,89 @@ const nav=el('nav');nav.ariaLabel='智庫分類';
 topics.forEach(([title],i)=>{const a=el('a',title);a.href='#'+i;if(i===current)a.setAttribute('aria-current','page');nav.append(a)});
 const [name,title,desc,...links]=topics[current];const block=el('section');block.append(el('small',name),el('h2',title),el('p',desc));
 links.forEach(pair=>{const [url,label]=typeof pair==='string'?pair.split('|'):pair;const a=el('a',label+'　↗');a.href=url+'.html';block.append(a)});
-const more=el('details');more.append(el('summary','練習情境 · 4 則'));bank.filter(q=>q[0]===current).forEach(q=>{more.append(el('h3',q[1]),el('p',q[2]+'。'+q[4]))});block.append(more);hub.replaceChildren(nav,block)};
+const more=el('details');more.append(el('summary','自學卡片 · 4 則'));practice.filter(q=>q[0]===current).forEach(q=>{more.append(el('h3',q[1]),el('p',q[2]+'。'+q[4]))});block.append(more);const tip=el('aside',[
+'試穿觀察｜分別看腰頭、下腹和大腿。站著合適也要坐下試試。若不舒服，先停止試穿，不以忍耐換取修飾效果。',
+'材質小抄｜棉看吸濕，尼龍摸表面，聚酯看乾燥速度，彈性纖維看回復。拿兩塊布在相同條件比較，別把單一成分當成整件衣服的保證。',
+'選碼三問｜想搭什麼衣服？量的是身體還是衣物？哪裡最怕緊？內衣再核對上下胸圍，褲子查腰臀與腿口，上衣看肩胸，襪子看腳長。實際規格看本款最新商品卡。',
+'現場練習｜客人問「白色會透嗎？」把黑白對比卡放在衣料後方，在同光源下拍自然和伸展兩種狀態。說明這個顏色、這次測試看到了什麼。',
+'案例練習｜寄錯先核對款色碼，缺件先核對組合與分包，車線異常先保留原樣拍照。不要把買家姓名或訂單截圖放進教材，處理方案以當下售後規則為準。'
+][current]);block.insertBefore(tip,block.children[3]);hub.replaceChildren(nav,block)};
 view();addEventListener('hashchange',view);
 }
-let chosen='',date='',memory={};
-function render(){
-const state=window.MuroTodayWork?.read();mount.replaceChildren();mount.hidden=true;
-if(!state)return;
-if(date!==state.date){chosen='';date=state.date}
-const people=Object.keys(state.people).filter(k=>state.people[k].arrived);
-const punch=typeof window.doPunch==='function';
-const id=punch?window.who:people.includes(chosen)?chosen:state.latest;
-if(!people.includes(id))return;
-mount.hidden=false;
-const day=Math.floor(Date.parse(date+'T00:00:00Z')/86400000);
-const ids=[day%bank.length];if(day%3===0)ids.push((day+7)%bank.length);
-const key='muro-round-v1:'+encodeURIComponent(id);
-let saved=memory[key];try{saved=JSON.parse(localStorage.getItem(key))||saved}catch{}
-const scores=saved?.date===date?saved.scores:[];
-const root=el('div',null,'mq');mount.append(root);
-const title=el('div',null,'mq-top');title.append(el('b','⚡ 今日快問'),el('small',scores.length+' / '+ids.length));root.append(title);
-if(!punch&&people.length>1){const select=el('select');select.ariaLabel='切換今日已打卡同事';people.forEach(k=>select.add(new Option(state.people[k].name,k,false,k===id)));select.onchange=()=>{chosen=select.value;render()};root.append(select)}
-else root.append(el('small',state.people[id].name+'　·　'+date.slice(5).replace('-','/')));
-const n=scores.length;
-if(n===ids.length){root.append(el('h3',scores.every(Boolean)?'🏆 全答對！今天的知識王':'🌱 今日過關，明天再來！'));return}
-const [topic,q,yes,no,why]=bank[ids[n]];root.append(el('h3',q));
-const answers=el('div');root.append(answers);
-const choices=[yes,no];if((day+n+Math.floor(day/5))%2)choices.reverse();
-choices.forEach((opt,i)=>{const b=el('button',(i?'B　':'A　')+opt);b.type='button';answers.append(b);
-b.onclick=()=>{
-if(window.MuroTodayWork.read().date!==date){render();return}
-const ok=opt===yes;const next={date,scores:[...scores,ok]};memory[key]=next;
-let warning='';try{localStorage.setItem(key,JSON.stringify(next))}catch{warning='本次結果僅暫存。'}
-title.lastChild.textContent=next.scores.length+' / '+ids.length;
-const msg=el('div');msg.setAttribute('role','status');msg.append(el('b',ok?'🎯 答對了！':'💡 正解是「'+yes+'」'),el('p',why+warning));answers.replaceChildren(msg);
-const a=el('a','複習・'+topics[topic][0]+' ↗');a.href='muro-hub.html#'+topic;answers.append(a);
-const go=el('button',n+1<ids.length?'下一題 →':'完成挑戰 ✓');go.type='button';go.onclick=render;answers.append(go);
-}})}
-window.refreshMuroRound=render;
-addEventListener('pageshow',render);addEventListener('storage',e=>{if(e.key?.startsWith('muro-round-')||e.key==='muro-today-work-v1')render()});
+const endpoint='https://script.google.com/macros/s/AKfycbxjj5EISnh_bW_dM0-X38v8A07OlrSvYDAAOihZHEmLOBLEboc4t9k2Lt-h80ILODQyiA/exec';
+const message={auth:'請重新登入團隊 APP。',attendance:'尚未讀到今天的上班打卡，請稍後重試。',draft:'今日題組尚未就緒，暫不計分。',changed:'日期或題目已更新，請重新讀取。',busy:'正在同步其他作答，請重試。'};
+async function request(body){
+ const password=window.muroWorkLogin?.();
+ if(!password)throw Error(message.auth);
+ const res=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...body,action:'muroLearn',password}),signal:AbortSignal.timeout(30000)});
+ if(!res.ok)throw Error('無法連線，請重試。');
+ const data=await res.json();
+ if(!data.ok)throw Error(message[data.error]||'雲端暫時無法回應，請重試。');
+ return data
+}
+const btn=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b};
+let chosen='',generation=0,stamp='',active='',loaded=0;
+function render(force=false){
+ const s=window.MuroTodayWork?.read();if(!s)return;
+ if(stamp!==s.date){chosen='';stamp=s.date}
+ const people=Object.keys(s.people).filter(k=>s.people[k].arrived);
+ const punch=typeof window.doPunch==='function';
+ const id=punch?window.who:people.includes(chosen)?chosen:s.latest;
+ const marker=JSON.stringify([s.date,id,people]);
+ if(force!==true&&marker===active&&Date.now()-loaded<45000)return;
+ active=marker;loaded=Date.now();
+ const turn=++generation;
+ mount.replaceChildren();mount.hidden=!people.includes(id);if(mount.hidden)return;
+ const root=el('div',null,'mq');mount.append(root);
+ const top=el('div',null,'mq-top'),progress=el('small','');top.append(el('b','⚡ 今日快問'),progress);root.append(top);
+ if(!punch&&people.length>1){const select=el('select');select.ariaLabel='今日已打卡同事';people.forEach(k=>select.add(new Option(s.people[k].name,k,false,k===id)));select.onchange=()=>{chosen=select.value;render(true)};root.append(select)}
+ else root.append(el('small',s.people[id].name+'　·　'+stamp));
+ const content=el('div');content.setAttribute('aria-live','polite');root.append(content);
+ function paint(r,feedback){
+  const n=r.done.length;
+  progress.textContent=n+' / '+r.total+' · 已同步';
+  content.replaceChildren();
+  if(feedback&&n){
+   const last=r.done[n-1];
+   content.append(el('h3',last.right?'🎯 答對了！':'💡 正解：'+last.correct),el('p',last.why));
+   if(r.next)content.append(btn('下一題 →',()=>paint(r,false)));
+   else content.append(btn('查看今日成績',()=>paint(r,false)));
+   return
+  }
+  if(r.next){
+   const [topic,title,a,b]=r.next;
+   content.append(el('small',topic),el('h3',title));
+   for(const [choice,label] of [['A',a],['B',b]])content.append(btn(choice+'　'+label,()=>sync({mode:'answer',index:n,day:r.day,title,choice})));
+  }else{
+   const right=r.done.filter(x=>x.right).length;
+   content.append(el('h3','🏆 今日完成 · 答對 '+right+' / '+n),el('p','連續完成 '+r.streak+' 個出題日　·　'+(r.points>=20?'智庫達人':r.points>=5?'實戰好手':'學習新星')+'　'+r.points+' 分'));
+   const recap=el('details');recap.append(el('summary','今日解析與近期錯題'));
+   r.done.forEach((d,i)=>recap.append(el('p','第 '+(i+1)+' 題 '+(d.right?'✓':'✗')+' '+d.correct+'。'+d.why)));
+   r.wrong.slice().reverse().forEach(([q,why,topic])=>{const link=el('a',topic+'・複習 →');link.href='muro-hub.html#'+Math.max(0,topics.findIndex(x=>x[0]===topic));recap.append(el('h3',q),el('p',why),link)});
+   content.append(recap)
+  }
+ }
+ async function sync(payload){
+  const answer=payload.mode==='answer';progress.textContent=answer?'送出中…':'同步中…';
+  content.replaceChildren(el('p',answer?'正在儲存第一次答案…':'讀取今日挑戰…'));
+  try{
+   const r=await request({...payload,id});
+   if(turn!==generation)return;
+   if(r.day!==stamp){if(window.MuroTodayWork.read().date!==stamp){render(true);return}throw Error(message.changed)}
+   paint(r,answer)
+  }catch(e){
+   if(turn!==generation)return;
+   progress.textContent='未確認同步';
+   content.replaceChildren(el('p',message.auth===e.message||Object.values(message).includes(e.message)?e.message:'連線未完成，請按重試。'),btn('重新同步',()=>sync(e.message===message.changed?{mode:'read'}:payload)))
+  }
+ }
+ sync({mode:'read'})
+}
+window.refreshMuroRound=()=>render(true);
+addEventListener('muro-work-ready',()=>render(true));
+addEventListener('pageshow',e=>render(e.persisted));
+addEventListener('storage',e=>{if(e.key==='muro-today-work-v1')render()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
-render()
+setInterval(()=>{if(!document.hidden&&window.MuroTodayWork?.read().date!==stamp)render(true)},30000);
+render();
 })();

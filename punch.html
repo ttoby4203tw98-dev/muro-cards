@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js"></script>
+<script src="gate.js?v=learn2" data-learning></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>暮若打卡</title>
@@ -78,7 +78,7 @@
   .manager .fopt{margin:4px 6px 4px 0;}
   .manager-status{min-height:1.6em;font-size:14px;color:var(--plum2);margin-top:5px;}
 </style>
-<link rel="stylesheet" href="muro-learn.css"></head>
+<link rel="stylesheet" href="muro-learn.css?v=cloud2"></head>
 <body>
 
 <div class="top">
@@ -126,6 +126,7 @@
     <div id="recList" class="empty">載入中…</div>
   </div>
 
+  <a class="learn-owner" target="_blank" rel="noopener noreferrer" href="https://script.google.com/macros/s/AKfycbw5zcSi_Rr--sOMCdotoj4UYyXocUnI-8ufCd_kQxtgbdYoDs2m8EVlVXNKZVOHU73kjg/exec">🔒 今日答題管理・本人專用 ↗</a>
   <div class="admin-actions" aria-label="管理選項">
     <button type="button" class="fopt" id="personOptions">管理姓名</button>
     <button type="button" class="fopt" id="manageAttendance">管理編輯</button>
@@ -504,5 +505,5 @@ document.getElementById('recordPerson').onchange=function(){recWho=this.value||n
 loadRecords();
 setInterval(loadRecords,60000);
 </script>
-<script src="muro-learn.js"></script></body>
+<script src="muro-learn.js?v=cloud2"></script></body>
 </html>

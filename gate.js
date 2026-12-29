@@ -5,7 +5,7 @@
   var HASH = "5a5d81ddeabef988f84ed357c70a27348439109ff670b939e6c65d2442060551";
   var KEY = "muro-gate";
   function saved() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-  var workPage = location.pathname.endsWith('/work-log.html');
+  var workPage = location.pathname.endsWith('/work-log.html') || document.currentScript?.hasAttribute('data-learning');
   var proofKey = 'muro-work-v2-' + HASH;
   function proof() {
     try { return saved() === HASH ? localStorage.getItem(proofKey) : null; }
