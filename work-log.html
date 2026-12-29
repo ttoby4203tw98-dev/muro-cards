@@ -3400,6 +3400,20 @@
       const section = $('#ai-improvement');
       const parent = $('#ai-improvement-content');
       const context = improvementContext();
+      section.querySelector('h2').textContent=role==='assistant'?'售後跟進建議':'AI 建議改善任務';
+      if(role==='assistant'){
+        improvementView=null;section.hidden=false;parent.replaceChildren();
+        const person=$('#person').value;
+        const recent=Object.values(data.logs).filter(x=>x.role==='aftercare'&amp;&amp;x.person===person);
+        const outstanding=recent.filter(x=>x.status!=='done');
+        const from=new Date(Date.parse(today())-29*86400000).toISOString().slice(0,10);
+        const counts=new Map();
+        for(const x of recent)if(x.date>=from&amp;&amp;x.date<=today())counts.set(x.reason,(counts.get(x.reason)||0)+1);
+        const most=[...counts].sort((a,b)=>b[1]-a[1])[0];
+        line(parent,outstanding.length?'有 '+outstanding.length+' 件待跟進。請先查看最早的一件，處理後更新進度。':'目前沒有待跟進的售後案件。');
+        if(most)line(parent,'近 30 天最常見原因為「'+most[0]+'」，共 '+most[1]+' 件。'+(most[1]>1?'請比對商品貨號，重複發生時可請主播或中控協助。':''));
+        return;
+      }
       section.hidden = !context;
       if (!context) { improvementView = null;parent.replaceChildren();return; }
       if (improvementView?.key === context.key &amp;&amp; (!refresh || improvementView.dirty)) return;
@@ -3946,7 +3960,7 @@ function setRolePeople(current) {
   </script>
   <script src="journal-products.js?v=20261229"></script>
   <script src="journal-google.js?v=1"></script>
-<script src="ops-google.js?v=1"></script></body>
+<script src="ops-google.js?v=2"></script></body>
 </html>
 
 

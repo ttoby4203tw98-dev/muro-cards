@@ -92,7 +92,7 @@
    el(inbox,'h2','請你協助 · '+mine.length+' 件');
    for(const r of mine){el(inbox,'p',r.detail);el(inbox,'small',personName(r.person)+' · '+r.date+' · '+jobs[r.target],'muted')}
   }
-  if(ops.hidden)return;
+  if(ops.hidden)return;renderImprovement(read(),true);
   const list=rows.filter(x=>x.role==='aftercare'),day=list.filter(x=>x.date===today());
   numbers.replaceChildren();
   for(const [name,n] of [['今日新增',day.length],['今日案件已結案',day.filter(x=>x.status==='done').length],['累計待跟進',list.filter(x=>x.status==='open').length]]){
@@ -114,3 +114,4 @@
  addEventListener('storage',e=>{if(e.key===key)render()});
  render();
 })();
+
