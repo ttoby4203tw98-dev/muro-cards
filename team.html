@@ -119,6 +119,16 @@
 .muro-summary details{margin-top:12px;color:#8b5026;font-size:14px}
 .muro-summary summary{cursor:pointer}.muro-summary small{letter-spacing:.04em}
 .muro-summary h2{font-size:20px;margin:9px 0}.muro-summary section{overflow-wrap:anywhere}
+
+.muro-summary .sys-banner{background:#522e40;color:#fffaf7;border:0;padding:20px}
+.sys-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.sys-tiles div{background:#ffffff12;padding:12px;border-radius:10px}
+.sys-tiles strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.sys-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #eee5df}
+.sys-row:last-child{border:0}.sys-row .muted{font-size:13px}
+.sys-pill{white-space:nowrap;font-size:13px;border-radius:14px;padding:4px 10px}
+.sys-pill.good{background:#def2ea;color:#1c5d50}.sys-pill.warn{background:#fff0d6;color:#794108}.sys-pill.off{background:#eeeae8;color:#635a5e}
+@media(max-width:480px){.sys-tiles div{padding:8px 4px;text-align:center}.sys-tiles small{font-size:12px}.sys-tiles strong{font-size:19px}.muro-summary .sys-banner{padding:12px}}
 .owner-title{margin:16px 0;font-size:26px}
 .owner-tabs{display:flex;border-bottom:1px solid #ded0d6;margin-bottom:16px}
 .owner-tabs a{background:transparent;color:#552c40;font-weight:700;border:0;border-radius:0;padding:10px 16px;border-bottom:3px solid #552c40}
@@ -468,7 +478,7 @@ async function renderHome(data){
  if(data.me.admin){
   const owner=document.createElement('a');
   owner.className='card';owner.id='siwei';owner.href='#siwei/approvals';
-  owner.innerHTML='<div class="ico c3" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="#94642f" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 5 9 9 10 5-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/></svg></div><div><b>思維專用</b><small>登入設定 · 數據</small></div><span id="owner-count" class="badge" hidden></span><div class="arrow">›</div>';
+  owner.innerHTML='<div class="ico c3" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="#94642f" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 5 9 9 10 5-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/></svg></div><div><b>思維專用</b><small>登入設定 · 系統總覽</small></div><span id="owner-count" class="badge" hidden></span><div class="arrow">›</div>';
   portal.querySelector('a[href^="punch.html"]').before(owner);badge(data);
  }
  for(const src of scripts){
@@ -481,6 +491,47 @@ async function renderHome(data){
   }else{tag.textContent=src.textContent;document.body.append(tag)}
  }
 }
+function drawSystem(parent,sys){
+ parent.replaceChildren();
+ if(!sys){el(parent,'p','本機服務未回傳系統狀態，請稍後重新讀取。','report-alert');return}
+ const tasks=sys.tasks||[],disabled=tasks.filter(t=>t.state==='Disabled');
+ const active=tasks.filter(t=>t.state!=='Disabled');
+ const late=sys.files.filter(t=>t.status!=='已更新');
+ const online=sys.services.filter(t=>t.online);
+ const banner=el(parent,'section','','sys-banner');
+ el(banner,'h2','MURO 系統總覽');
+ el(banner,'small','本機檢查 '+sys.at+' · 開啟時每分鐘更新');
+ const tiles=el(banner,'div','','sys-tiles');
+ for(const [label,num] of [['啟用排程',tasks.length?active.length+' / '+tasks.length:'—'],['本機連線',online.length+' / '+sys.services.length],['待更新檔案',late.length]]){
+  const box=el(tiles,'div');el(box,'small',label);el(box,'strong',num);
+ }
+ const row=(root,name,line,state,tone)=>{
+  const item=el(root,'div','','sys-row'),body=el(item,'div');
+  el(body,'b',name);if(line)el(body,'div',line,'muted');
+  el(item,'span',state,'sys-pill '+tone);
+ };
+ const jobs=el(parent,'section');el(jobs,'h2','Windows 排程');
+ if(!tasks.length)el(jobs,'p','無法取得 MURO 排程清單','report-alert');
+ function task(root,t){
+  const off=t.state==='Disabled',running=t.state==='Running';
+  const last=typeof t.last==='string'&&t.last?'上次 '+t.last.slice(5):'尚未執行';
+  const next=off?'':typeof t.next==='string'&&t.next?' · 下次 '+t.next.slice(5):'';
+  const state=off?'已停用':running?'執行中':t.state==='Queued'?'排隊中':!t.last?'未執行':t.code===0?'上次成功':'待檢查';
+  const err=!off&&!running&&t.state==='Ready'&&t.last&&t.code?' · 回傳碼 '+t.code:'';
+  row(root,t.name.replace(/^MURO_?/,'').replace(/_0600$/,'').replaceAll('_',' · '),last+next+err,state,off?'off':running||state==='上次成功'?'good':'warn');
+ }
+ for(const t of active)task(jobs,t);
+ if(disabled.length){
+  const details=el(jobs,'details');el(details,'summary','已停用的排程（'+disabled.length+'）');
+  for(const t of disabled)task(details,t);
+ }
+ const services=el(parent,'section');el(services,'h2','本機服務');
+ for(const s of sys.services)row(services,s.name,'',s.online?'可連線':'未連線',s.online?'good':'off');
+ const files=el(parent,'section');el(files,'h2','本機檔案');
+ el(files,'small','依檔案時間與報表截止日檢查，內容缺漏另列在每日分析。');
+ for(const f of [...late,...sys.files.filter(x=>x.status==='已更新')])row(files,f.name,(f.stamp?'寫入 '+f.stamp:'')+(f.until?' · 資料至 '+f.until:''),f.status,f.status==='已更新'?'good':'warn');
+}
+
 async function ownerSummary(){
  const session=localStorage.getItem(storageKey);
  if(!identity?.admin||identity.state!=='active'||!session)throw Error('請使用思維管理員帳號登入');
@@ -501,7 +552,7 @@ async function showReport(parent){
    if(!area.isConnected)return;
    area.replaceChildren();
    const msg=el(area,'section');
-   el(msg,'h2','目前無法讀取摘要');
+   el(msg,'h2','MURO 系統總覽');el(msg,'p','本機連線中斷，無法確認排程與檔案狀態。','report-alert');
    el(msg,'p','請在執行排程的電腦開啟此頁，允許瀏覽器存取本機網路，並確認思維帳號仍在登入中。','muted');
    btn(msg,'重新連線',refresh);return;
  }
@@ -509,16 +560,19 @@ async function showReport(parent){
  area.replaceChildren();
  area.dataset.stamp=d.time;
  const pending=d.issues?.length||d.cards?.some(c=>c.gaps.length);
- const stale=reportStale(d);
- const top=el(area,'section','','report-head');
+ const stale=d.missing||reportStale(d);
+ const overview=el(area,'div','','sys-overview');
+ drawSystem(overview,d.system);
+ const top=el(area,'section','','report-head');if(overview.firstChild)overview.firstChild.after(top);
  const status=stale?'尚未收到本次檢查結果':d.running?'更新中':d.otp?'需要本人驗證':pending?'有資料待核對':'檢查完成';
- el(top,'small','每天 06:00 自動更新 · 台灣時間');
+ el(top,'small','每日更新紀錄 · 台灣時間');
  el(top,'h2',status);
- el(top,'p',(d.running?'開始於 ':'檢查於 ')+d.time.slice(0,16).replace('T',' ')+(d.run?' · 本次啟動 '+d.run.slice(0,2)+':'+d.run.slice(2):''),'muted');
+ el(top,'p',(d.missing?'尚無紀錄':(d.running?'開始於 ':'檢查於 ')+d.time.slice(0,16).replace('T',' '))+(d.run?' · 本次啟動 '+d.run.slice(0,2)+':'+d.run.slice(2):''),'muted');
  if(d.running)return;
  if(d.otp&&!stale)el(top,'p','請在電腦的「蝦皮-ChatGPT」資料夾執行「07_蝦皮本人驗證下載」，於蝦皮完成驗證。下載成功後會自動補跑。','report-alert');
  const issues=d.issues.filter(t=>!d.otp||!t.includes('本人驗證'));
  if(issues.length)el(top,'p',issues.join(' · '),'muted');
+ if(d.missing)return;
  el(area,'h2',d.date+' 每日分析');
  for(const card of d.cards){
   const block=el(area,'section'),head=el(block,'div','','between');
@@ -566,7 +620,7 @@ async function refresh(){
   const settings=el(main,'a','登入設定');settings.href='#siwei/approvals';
   const stats=el(main,'a','數據');stats.href='#siwei/data';
   (report?stats:settings).setAttribute('aria-current','page');
-  if(report){document.title='思維專用 · 數據';await showReport(view);return}
+  if(report){document.title='思維專用 · MURO 系統總覽';await showReport(view);return}
   const tabs=el(view,'nav','','owner-tabs owner-sub');
   const tab=el(tabs,'a','登入審核');tab.href='#siwei/approvals';const editor=el(tabs,'a','職務設定');editor.href='#siwei/jobs';
   (jobs?editor:tab).setAttribute('aria-current','page');
@@ -591,7 +645,19 @@ async function checkStatus(){
    if(location.hash==='#siwei/data'){
     const area=view.querySelector('.muro-summary');
     const summary=await ownerSummary().catch(()=>null);
-    if(area?.isConnected&&summary&&summary.time!==area.dataset.stamp)await refresh();
+    if(area?.isConnected){
+     const panel=area.querySelector('.sys-overview');
+     if(summary&&(!panel||summary.time!==area.dataset.stamp))await refresh();
+     else if(panel&&summary){
+      const open=panel.querySelector('details')?.open;
+      const top=panel.querySelector('.report-head');
+      drawSystem(panel,summary.system);
+      if(top&&panel.firstChild)panel.firstChild.after(top);
+      if(open&&panel.querySelector('details'))panel.querySelector('details').open=true;
+     }else if(!summary&&panel){
+      area.replaceChildren();el(area,'p','無法確認本機狀態，請重新連線。','report-alert');btn(area,'重新連線',refresh);
+     }
+    }
    }
   }
  }catch{portal.hidden=true;auth.hidden=false;view.replaceChildren();notice('無法確認登入狀態。');btn(view,'重新整理',()=>location.reload())}
