@@ -109,6 +109,16 @@
 
 
 .back-home{background:none;color:#613447;padding:4px 0;border:none}
+
+.owner-tabs a:not([aria-current]){border-bottom-color:transparent;font-weight:400}
+.owner-sub{border:0;gap:8px}.owner-sub a{padding:6px 14px;font-size:14px;border:0;border-radius:20px}
+.owner-sub a[aria-current]{background:#efdee4}
+.muro-summary .report-head{border-left:4px solid #713e55}
+.muro-summary .report-alert{background:#fff2da;color:#794108;padding:12px;border-radius:9px}
+.muro-summary .report-amount{display:block;font-size:clamp(18px,3vw,25px);font-variant-numeric:tabular-nums;margin:8px 0}
+.muro-summary details{margin-top:12px;color:#8b5026;font-size:14px}
+.muro-summary summary{cursor:pointer}.muro-summary small{letter-spacing:.04em}
+.muro-summary h2{font-size:20px;margin:9px 0}.muro-summary section{overflow-wrap:anywhere}
 .owner-title{margin:16px 0;font-size:26px}
 .owner-tabs{display:flex;border-bottom:1px solid #ded0d6;margin-bottom:16px}
 .owner-tabs a{background:transparent;color:#552c40;font-weight:700;border:0;border-radius:0;padding:10px 16px;border-bottom:3px solid #552c40}
@@ -458,7 +468,7 @@ async function renderHome(data){
  if(data.me.admin){
   const owner=document.createElement('a');
   owner.className='card';owner.id='siwei';owner.href='#siwei/approvals';
-  owner.innerHTML='<div class="ico c3" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="#94642f" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 5 9 9 10 5-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/></svg></div><div><b>思維專用</b><small>登入審核</small></div><span id="owner-count" class="badge" hidden></span><div class="arrow">›</div>';
+  owner.innerHTML='<div class="ico c3" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="#94642f" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 5 9 9 10 5-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/></svg></div><div><b>思維專用</b><small>登入設定 · 數據</small></div><span id="owner-count" class="badge" hidden></span><div class="arrow">›</div>';
   portal.querySelector('a[href^="punch.html"]').before(owner);badge(data);
  }
  for(const src of scripts){
@@ -471,6 +481,61 @@ async function renderHome(data){
   }else{tag.textContent=src.textContent;document.body.append(tag)}
  }
 }
+async function ownerSummary(){
+ const session=localStorage.getItem(storageKey);
+ if(!identity?.admin||identity.state!=='active'||!session)throw Error('請使用思維管理員帳號登入');
+ const reply=await fetch('http://127.0.0.1:18648/owner/v1',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',headers:{'X-Muro-Owner':'1','Content-Type':'application/json'},body:JSON.stringify({session}),signal:AbortSignal.timeout(26000)});
+ if(!reply.ok||session!==localStorage.getItem(storageKey))throw Error('無法確認管理員身分');
+ return reply.json();
+}
+function reportStale(d){
+ const now=Date.now(),offset=8*3600000;
+ return new Date(Date.parse(d.time)+offset).toISOString().slice(0,10)<new Date(now+offset-6*3600000).toISOString().slice(0,10)||d.running&&now-Date.parse(d.time)>7200000;
+}
+async function showReport(parent){
+ const area=el(parent,'div','','muro-summary');
+ area.setAttribute('aria-live','polite');
+ el(area,'p','正在核對管理員身分並讀取本機摘要…','muted');
+ let d;
+ try{d=await ownerSummary()}catch{
+   if(!area.isConnected)return;
+   area.replaceChildren();
+   const msg=el(area,'section');
+   el(msg,'h2','目前無法讀取摘要');
+   el(msg,'p','請在執行排程的電腦開啟此頁，允許瀏覽器存取本機網路，並確認思維帳號仍在登入中。','muted');
+   btn(msg,'重新連線',refresh);return;
+ }
+ if(!area.isConnected||!identity?.admin)return;
+ area.replaceChildren();
+ area.dataset.stamp=d.time;
+ const pending=d.issues?.length||d.cards?.some(c=>c.gaps.length);
+ const stale=reportStale(d);
+ const top=el(area,'section','','report-head');
+ const status=stale?'尚未收到本次檢查結果':d.running?'更新中':d.otp?'需要本人驗證':pending?'有資料待核對':'檢查完成';
+ el(top,'small','每天 06:00 自動更新 · 台灣時間');
+ el(top,'h2',status);
+ el(top,'p',(d.running?'開始於 ':'檢查於 ')+d.time.slice(0,16).replace('T',' ')+(d.run?' · 本次啟動 '+d.run.slice(0,2)+':'+d.run.slice(2):''),'muted');
+ if(d.running)return;
+ if(d.otp&&!stale)el(top,'p','請在電腦的「蝦皮-ChatGPT」資料夾執行「07_蝦皮本人驗證下載」，於蝦皮完成驗證。下載成功後會自動補跑。','report-alert');
+ const issues=d.issues.filter(t=>!d.otp||!t.includes('本人驗證'));
+ if(issues.length)el(top,'p',issues.join(' · '),'muted');
+ el(area,'h2',d.date+' 每日分析');
+ for(const card of d.cards){
+  const block=el(area,'section'),head=el(block,'div','','between');
+  el(head,'b',card.title);
+  el(head,'span',card.gaps.length?'待核對':'已讀取','chip '+(card.gaps.length?'pending':'active'));
+  el(block,'strong',card.value,'report-amount');
+  for(const line of card.lines)el(block,'div',line,'muted');
+  if(card.gaps.length){
+   const details=el(block,'details');
+   el(details,'summary','查看 '+card.gaps.length+' 項缺漏');
+   const ul=el(details,'ul');
+   for(const g of card.gaps)el(ul,'li',g);
+  }
+ }
+}
+
+
 async function refresh(){
  const turn=++screen;
  clearInterval(timer);
@@ -479,7 +544,8 @@ async function refresh(){
  const {me,users,audit}=data;identity=me;
  notice('');view.replaceChildren();
  const jobs=location.hash==='#siwei/jobs';
- const approval=me?.admin&&(jobs||location.hash==='#siwei/approvals');
+ const report=location.hash==='#siwei/data';
+ const approval=me?.admin&&me.state==='active'&&(report||jobs||location.hash==='#siwei/approvals');
  if(me?.admin&&data.catalog){
   for(const k of Object.keys(roles))delete roles[k];
   for(const j of data.catalog.list)roles[j.id]=j.name;
@@ -494,9 +560,14 @@ async function refresh(){
   document.title='思維專用 · 登入審核';
   const title=el(view,'div','','between');
   el(title,'a','‹ 返回暮若首頁','back-home').href='#home';
-  btn(title,'更新名單',refresh);
+  btn(title,report?'重新讀取':'更新名單',refresh);
   el(view,'h1','思維專用','owner-title');
-  const tabs=el(view,'nav','','owner-tabs');
+  const main=el(view,'nav','','owner-tabs');
+  const settings=el(main,'a','登入設定');settings.href='#siwei/approvals';
+  const stats=el(main,'a','數據');stats.href='#siwei/data';
+  (report?stats:settings).setAttribute('aria-current','page');
+  if(report){document.title='思維專用 · 數據';await showReport(view);return}
+  const tabs=el(view,'nav','','owner-tabs owner-sub');
   const tab=el(tabs,'a','登入審核');tab.href='#siwei/approvals';const editor=el(tabs,'a','職務設定');editor.href='#siwei/jobs';
   (jobs?editor:tab).setAttribute('aria-current','page');
   for(const link of [editor,tab])if(!link.hasAttribute('aria-current')){link.style.borderBottomColor='transparent';link.style.fontWeight='400'}
@@ -515,7 +586,14 @@ async function checkStatus(){
  try{
   const d=await api('me');
   if(d.me?.id!==identity.id||d.me?.rev!==identity.rev){location.reload();return}
-  if(identity.admin)badge(d);
+  if(identity.admin){
+   badge(d);
+   if(location.hash==='#siwei/data'){
+    const area=view.querySelector('.muro-summary');
+    const summary=await ownerSummary().catch(()=>null);
+    if(area?.isConnected&&summary&&summary.time!==area.dataset.stamp)await refresh();
+   }
+  }
  }catch{portal.hidden=true;auth.hidden=false;view.replaceChildren();notice('無法確認登入狀態。');btn(view,'重新整理',()=>location.reload())}
 }
 addEventListener('hashchange',()=>{scrollTo(0,0);refresh().catch(e=>notice(e.message))});
