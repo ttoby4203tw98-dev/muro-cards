@@ -150,6 +150,9 @@
       .point-row .scene-tag{padding:4px 6px;font-size:.8rem}
       .point-row h3{font-size:.94rem}
     }
+    .prep-credit{display:block;text-align:right;font-size:12px;font-weight:400;line-height:1.45;color:#79616e;margin-top:6px;overflow-wrap:anywhere}
+    #prep-photo-grid .prep-credit{align-self:end;justify-self:end;margin-top:0;font-size:11px}
+    #prep-photo-grid .prep-photo-tile{grid-template-rows:auto auto auto 1fr auto;align-content:stretch}
     .version-names,.version-controls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
     .version-bar button,.draft-tools button{min-height:36px;padding:6px 10px;font-size:.87rem;border-radius:99px}
     .version-names [aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:white}
@@ -858,6 +861,7 @@
       const same=grid.dataset.filter===($('#product-layer').value+'|'+$('#product-part').value);
       grid.dataset.filter=$('#product-layer').value+'|'+$('#product-part').value;
       grid.replaceChildren();
+      const savedPrep=read();
       for (const [sku,label] of picks) {
         const tile = document.createElement('button');
         tile.type = 'button';
@@ -873,6 +877,7 @@
         badge.className='pick-label';badge.textContent=label;
         tile.dataset.group=label;
         tile.append(badge,prepThumbnail(sku),name,description);
+        credit(tile,sharedPrep(savedPrep,sku).authors);
         tile.onclick = () => {
           select.value = sku;
           renderStaffLists();
@@ -1652,6 +1657,33 @@
       parent.append(bar);
     }
 
+    // Only saved product knowledge is shared. Drafts and try-on status stay personal.
+    function sharedPrep(data,product){
+      const sku=prepSku(product),points=new Map(),owners=new Set(),records=[];
+      for(const row of Object.values(data.assignments)){
+        if(!row.person||prepSku(row.product)!==sku)continue;
+        let contributes=false;
+        for(const group of groupsFor(row)){
+          if(!savedGroups68([group]))continue;
+          const pairs=sceneRows(group);
+          const key=JSON.stringify([group.solution?.trim(),group.pain,group.value,
+            group.problems?.map(p=>p.label),pairs,group.benefits?.map(b=>[b.text,b.links])]);
+          if(!points.has(key))points.set(key,{group,authors:new Set()});
+          points.get(key).authors.add(row.person);
+          owners.add(row.person);contributes=true;
+        }
+        if(contributes)records.push(row);
+      }
+      return {authors:[...owners],points:[...points.values()],records};
+    }
+    function credit(parent,ids){
+      if(!ids.length)return;
+      const byline=document.createElement('small');
+      byline.className='prep-credit';
+      byline.textContent=[...new Set(ids.map(personName))].join('、');
+      byline.title='填寫人 · '+byline.textContent;
+      parent.append(byline);
+    }
     function profileVersions(article,profile,item,showProfile,adopt) {
       const bar = document.createElement('div');
       bar.className = 'version-bar';
@@ -1662,7 +1694,7 @@
       controls.className = 'version-controls';
       bar.append(names,controls);
       article.insertBefore(bar,profile);
-      let peers = [], mine = [], owner = item.person;
+      let peers = [], mine = [], owner = null, shared = [], initialized = false;
       const active = () => peers.find(peer => peer.person === owner);
       const prev = button(controls,'← 上一版',() => move(-1));
       const copy = button(controls,'套用到我的草稿',() => {
@@ -1672,31 +1704,32 @@
       copy.className = 'primary';
       const next = button(controls,'下一版 →',() => move(1));
       function move(delta) {
-        const ids = [item.person,...peers.map(peer => peer.person)];
+        const ids = [null,item.person,...peers.map(peer => peer.person)];
         choose(ids[(ids.indexOf(owner) + delta + ids.length) % ids.length]);
       }
       function choose(person) {
         owner = person;
         const peer = active();
-        if (!peer) owner = item.person;
+        if (!peer && owner !== item.person) owner = null;
         names.replaceChildren();
-        for (const id of [item.person,...peers.map(p => p.person)]) {
-          const tag = button(names,id === item.person ? '我的版本' : personName(id),() => choose(id));
+        for (const id of [null,item.person,...peers.map(p => p.person)]) {
+          const tag = button(names,id === null ? '共享商品知識' : id === item.person ? '我的版本' : personName(id),() => choose(id));
           tag.setAttribute('aria-pressed',String(id === owner));
         }
-        hint.textContent = peers.length ? (peer ? '正在查看 ' + personName(owner) + ' 的版本 · 下方仍是我的內容' : '右滑或點選主播，查看同款商品的其他版本') : '我的版本 · 目前沒有其他主播的同款紀錄';
-        controls.hidden = names.hidden = !peers.length;
+        hint.textContent = owner===null ? '同款商品的已儲存內容會自動共用。下方只編輯自己的設計點。' :
+          peer ? '正在查看 '+personName(owner)+' 的內容，下方仍是自己的草稿。' : '我的版本 · 儲存後會自動共用';
+        names.hidden = false;
+        controls.hidden = owner===null || !peers.length;
         copy.hidden = !peer;
         prev.disabled = next.disabled = !peers.length;
-        showProfile(peer ? groupsFor(peer) : mine);
+        if(owner===null)showProfile(shared.map(p=>p.group),shared.map(p=>[...p.authors]));
+        else showProfile(peer ? groupsFor(peer) : mine,null,owner);
       }
-      article.updatePeers = data => {
-        const sku = prepSku(item.product);
-        const records = Object.values(data.assignments);
-        const ids = new Set(records.filter(r => prepSku(r.product) === sku && r.person && r.person !== item.person).map(r => r.person));
-        peers = [...ids].map(id => findPrepAssignment(records,id,sku))
-          .filter(r => groupsFor(r).some(g => g.solution || g.pain || g.value));
-        choose(owner);
+      article.updatePeers = (data,reset=false) => {
+        const knowledge=sharedPrep(data,item.product);
+        shared=knowledge.points;
+        peers=knowledge.authors.filter(id=>id!==item.person).map(id=>findPrepAssignment(knowledge.records,id,prepSku(item.product)));
+        choose(reset ? null : owner);
       };
       let start;
       profile.addEventListener('pointerdown',e => {
@@ -1719,8 +1752,8 @@
       article.updatePeers(read());
       return values => {
         mine = values;
-        if (active()) choose(item.person);
-        else showProfile(mine);
+        if(initialized)choose(item.person);
+        else {initialized=true;choose(null)}
       };
     }
 
@@ -1754,11 +1787,11 @@
       profile.append(thumbnail,info);
       showSizing(article,item.product);
       article.append(profile);
-      function showProfile(values) {
+      function showProfile(values,authors=null,owner=item.person) {
         const opened = new Set([...info.querySelectorAll('details')].filter(el => el.open).map(el => el.dataset.key));
         info.replaceChildren();
         values.forEach((group,index) => {
-          if (!group.solution && !group.pain && !group.value && !group.sceneDetails?.length) return;
+          if (!savedGroups68([group])) return;
           const detail = document.createElement('div');
           detail.className = 'point-profile';
           info.append(detail);
@@ -1791,6 +1824,7 @@
             details.append(tags);
             item.rows.forEach(row => chip(tags,sceneLabel(row),row.scene));
           }
+          credit(detail,authors?.[index]||[owner]);
           [...detail.querySelectorAll('details')].forEach((el,i) => {
             el.dataset.key = index + '-' + i;
             el.open = opened.has(el.dataset.key);
@@ -1806,7 +1840,7 @@
 
       const form = document.createElement('form');
       form.onsubmit = event => event.preventDefault();
-      line(form,'新增與編輯設計點','prep-editor-title');
+      line(form,'新增與編輯設計點 · '+personName(item.person),'prep-editor-title');
       let dirty = !!draft;
       let baseline = draft ? draft.base : JSON.stringify(groupsFor(item));
       const tools = document.createElement('div');
@@ -2045,7 +2079,9 @@
           last = JSON.stringify(captureDraft().groups);
           discard.hidden = restore.hidden = true;
           localStorage.removeItem(draftId);
-          notice.textContent = '已儲存備播內容。';
+          notice.textContent = '已儲存，團隊同步後其他主播即可查看。';
+          article.updatePeers(read(),true);
+          redrawPrepPhotos();
           savedSnapshot = JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
           progress.textContent = '已儲存 '+savedGroups68(values)+'/'+values.length+' 組 · 完整 '+finished+' 組';
           if (finished < values.length) showGroup(values.findIndex(group => completeGroups([group]) === 0));
@@ -3766,7 +3802,7 @@
     }
   </script>
   <script src="journal-products.js?v=6110"></script>
-  <script src="muro-journal6.js?v=6150"></script>
+  <script src="muro-journal6.js?v=6160"></script>
 </body>
 </html>
 
