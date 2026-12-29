@@ -31,7 +31,7 @@
     .kpi-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.kpi-table th,.kpi-table td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:right;font-size:.86rem}.kpi-table th:first-child{text-align:left}.kpi-table thead th{color:var(--muted)} .kpi-table tbody th{font-weight:650}
     .routine-status{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:.91rem;font-weight:500}.routine-status input{flex:none;margin-top:3px}.routine-note{margin:6px 0;font-size:.85rem;color:var(--muted)}
     .improvement-card{background:#f8eff3;border:1px solid #e5ceda;border-radius:12px;padding:12px;overflow-wrap:anywhere}.improvement-card .checks{margin:9px 0}.improvement-card h3{font-size:1rem}.improvement-card .actions{justify-content:flex-end}
-    .prep-photo-chooser{margin:10px 0}.prep-photo-chooser summary{cursor:pointer;font-weight:650}.prep-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:8px}
+    .prep-photo-chooser{margin:10px 0}.prep-photo-chooser summary{cursor:pointer;font-weight:650}.prep-photo-grid{max-height:360px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:8px}
     .prep-photo-tile{padding:6px;display:grid;gap:4px;align-content:start;text-align:left;min-width:0}.prep-photo-tile b,.prep-photo-tile span{overflow-wrap:anywhere}.prep-photo-tile span{font-size:.8rem;font-weight:400;color:var(--muted)}.prep-photo-tile[aria-pressed=true]{border-color:var(--plum);background:var(--soft,#f8eff3)}
     .prep-thumb{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:var(--soft,#f5edf0)}.prep-thumb-empty{display:grid;place-items:center;color:var(--muted);font-size:.76rem}.prep-current-image{width:96px;max-width:100%;margin:0 0 10px}
       .scene-tags{display:flex;flex-wrap:wrap;gap:8px;margin:7px 0 13px}
@@ -800,6 +800,10 @@
       const grid = $('#prep-photo-grid');
       if (chooser.hidden && choices.length) chooser.open = true;
       chooser.hidden = !choices.length;
+      chooser.querySelector('summary').textContent='看圖片選商品 · '+choices.length+' 款 · 最新優先';
+      const scroll=grid.scrollTop;
+      const same=grid.dataset.filter===($('#product-layer').value+'|'+$('#product-part').value);
+      grid.dataset.filter=$('#product-layer').value+'|'+$('#product-part').value;
       grid.replaceChildren();
       for (const sku of choices) {
         const tile = document.createElement('button');
@@ -820,6 +824,7 @@
         };
         grid.append(tile);
       }
+      grid.scrollTop=same?scroll:0;
     }
 
     function fillPrepProducts(select,data,person,requested = '') {
@@ -846,7 +851,8 @@
         ? categoryOf(sku) === selectedPart
         : !selectedLayer || categoryOf(sku).startsWith(selectedLayer);
       const saved = own.filter(visible);
-      const items = selectedPart ? [...saved,...Object.keys(catalog).filter(visible)] : saved;
+      const available = latestGoods.size ? [...latestGoods.keys()] : Object.keys(catalog);
+      const items = [...available.filter(visible),...saved];
       if (requested && !items.includes(requested)) items.push(requested);
       if (!selectedLayer && previous && !items.includes(previous)) items.push(previous);
       const choices = [...new Set(items)].sort((a,b)=>(latestGoods.get(b)?.day||'').localeCompare(latestGoods.get(a)?.day||'')||sortCodes(a,b));
@@ -856,7 +862,7 @@
         return;
       }
       const group = document.createElement('optgroup');
-      group.label = selectedPart || '已備播的商品';
+      group.label = selectedPart || selectedLayer || '所有商品';
       for (const sku of choices) {
         const [code,style] = catalog[sku] || [];
         const title = [categories[code]?.[3],style].filter(Boolean).join('・');
@@ -3678,7 +3684,7 @@
     }
   </script>
   <script src="journal-products.js?v=6110"></script>
-  <script src="muro-journal6.js?v=6110"></script>
+  <script src="muro-journal6.js?v=6111"></script>
 </body>
 </html>
 
