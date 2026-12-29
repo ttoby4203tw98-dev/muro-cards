@@ -378,9 +378,26 @@ const stagingKey='muro-team-google-approval-test-v1';
 if(!localStorage.getItem(storageKey)&&localStorage.getItem(stagingKey))localStorage.setItem(storageKey,localStorage.getItem(stagingKey));
 localStorage.removeItem(stagingKey);
 localStorage.removeItem('muro-gate');
-function enableSync(){
- const key=Object.keys(localStorage).find(k=>/^muro-work-v2-[a-f0-9]+$/i.test(k));
- if(key)window.muroWorkLogin=()=>localStorage.getItem(key);
+function enableSync(me){const legacy=Object.keys(localStorage).find(k=>/^muro-work-v2-[a-f0-9]+$/i.test(k));if(legacy)window.muroWorkLogin=()=>localStorage.getItem(legacy);
+ const current=localStorage.getItem(storageKey);
+ const canonical=s=>{const n=String(s||'').normalize('NFKC').trim().toLowerCase();return new Map([['曉惠','曉慧'],['秋悦','秋悅'],['诺诺','諾諾'],['joanne','小美'],['neveah','阿琳']]).get(n)||n};
+ const same=s=>canonical(s)===canonical(me.name);
+ const rights=me.rights||me.roles||[];
+ window.muroUser=Object.freeze({id:me.id,name:me.name,admin:!!me.admin,roles:Object.freeze([...rights]),same,can:r=>!!me.admin||rights.includes(r)});
+ window.muroSession=()=>localStorage.getItem(storageKey)===current?current:null;
+ window.muroLogout=async()=>{
+  if(!current||!window.muroSession())return location.replace('team.html');
+  try{
+   const pending=JSON.parse(localStorage.getItem('muro-work-log-v1:'+me.id)||'{}').teamSync?.pending;
+   if(pending&&Object.keys(pending).length&&!confirm('有工作尚未同步。登出後，請在這台電腦用同一帳號登入繼續同步。確定登出？'))return;
+  }catch{}
+  window.google?.accounts?.id?.disableAutoSelect?.();
+  document.documentElement.style.visibility='hidden';
+  localStorage.removeItem(storageKey);
+  try{const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({op:'logout',session:current}),signal:AbortSignal.timeout(8000),keepalive:true});if(!res.ok)throw Error()}
+  catch{alert('已從這台裝置登出。網路中斷，無法確認伺服器已撤銷登入。')}
+  finally{location.replace('team.html')}
+ };
 }
 let nonce='',timer,identity,rendered,screen=0;
 async function api(op,fields={}){
@@ -398,10 +415,7 @@ async function api(op,fields={}){
  }
  return data;
 }
-async function logout(){
- window.google?.accounts?.id?.disableAutoSelect();
- try{await api('logout')}finally{localStorage.removeItem(storageKey);location.replace(location.pathname)}
-}
+function logout(){return window.muroLogout()}
 const portal=document.getElementById('team-portal'),auth=document.getElementById('access');
 const pending=data=>data.users.filter(u=>u.state==='pending').length;
 function badge(data){
@@ -414,13 +428,14 @@ async function renderHome(data){
   if(rendered!==data.me.id){location.reload();return}
   badge(data);return;
  }
- rendered=data.me.id;enableSync();
+ rendered=data.me.id;
  const fragment=document.getElementById('team-template').content.cloneNode(true);
  const scripts=Array.from(fragment.querySelectorAll('script'));
  scripts.forEach(tag=>tag.remove());
  portal.append(fragment);
+ if(!data.me.admin&&!(data.me.rights||data.me.roles||[]).length)portal.querySelector('a[href^="work-log.html"]')?.remove();
  const brand=portal.querySelector('.brand');
- btn(brand,'登出',logout,'muro-signout');
+ btn(brand,'登出 MURO',logout,'muro-signout');
  portal.querySelector('.hero p').textContent='團隊工作台｜'+(data.me.admin?'思維':data.me.name);
  if(data.me.admin){
   const owner=document.createElement('a');
@@ -445,10 +460,16 @@ async function refresh(){
  if(turn!==screen)return;
  const {me,users,audit}=data;identity=me;
  notice('');view.replaceChildren();
- const approval=me?.admin&&location.hash==='#siwei/approvals';
+ const jobs=location.hash==='#siwei/jobs';
+ const approval=me?.admin&&(jobs||location.hash==='#siwei/approvals');
+ if(me?.admin&&data.catalog){
+  for(const k of Object.keys(roles))delete roles[k];
+  for(const j of data.catalog.list)roles[j.id]=j.name;
+  verbs.job='更新職務設定';
+ }
  const home=me?.state==='active'&&!approval;
  auth.hidden=!!home;portal.hidden=!home;
- if(!me){login(data);return}
+ if(!me){login(data);return}enableSync(me);
  timer=setInterval(checkStatus,60000);
  if(home){document.title='暮若團隊';await renderHome(data);return}
  if(approval){
@@ -458,7 +479,10 @@ async function refresh(){
   btn(title,'更新名單',refresh);
   el(view,'h1','思維專用','owner-title');
   const tabs=el(view,'nav','','owner-tabs');
-  const tab=el(tabs,'a','登入審核');tab.href='#siwei/approvals';tab.setAttribute('aria-current','page');
+  const tab=el(tabs,'a','登入審核');tab.href='#siwei/approvals';const editor=el(tabs,'a','職務設定');editor.href='#siwei/jobs';
+  (jobs?editor:tab).setAttribute('aria-current','page');
+  for(const link of [editor,tab])if(!link.hasAttribute('aria-current')){link.style.borderBottomColor='transparent';link.style.fontWeight='400'}
+  if(jobs){jobPanel(data);return}
   dashboard(me,users,audit);return;
  }
  const head=el(view,'section'),top=el(head,'div','','between');
@@ -478,8 +502,44 @@ async function checkStatus(){
 }
 addEventListener('hashchange',()=>{scrollTo(0,0);refresh().catch(e=>notice(e.message))});
 addEventListener('storage',e=>{if(!e.key||e.key===storageKey)location.reload()});
-addEventListener('pageshow',e=>{if(e.persisted)checkStatus()});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 document.addEventListener('visibilitychange',checkStatus);
 refresh().catch(e=>{notice(e.message);btn(view,'重新整理',()=>location.reload())});
+
+function jobPanel({catalog,users}){
+ document.title='思維專用 · 職務設定';
+ if(!catalog)return notice('無法載入職務，請重新整理。');
+ const rights={host:'主播',control:'中控',assistant:'營運助理'};
+ const intro=el(view,'section');el(intro,'h2','職務設定');
+ el(intro,'p','職務名稱會顯示在登入審核。勾選日誌功能後，成員就能以自己的姓名填寫。','muted');
+ el(intro,'p','未勾選時不開放工作日誌。財務與登入審核仍由思維管理。','muted');
+ const add=el(intro,'div');
+ const newBtn=btn(add,'＋ 新增職務',()=>{newBtn.hidden=true;form(add,null,()=>{add.querySelector("article")?.remove();newBtn.hidden=false})},'primary');
+ function form(parent,j,cancel){
+  const card=el(parent,'article'),label=el(card,'label','職務名稱'),input=el(label,'input');input.type='text';input.maxLength=20;input.placeholder='例如 老闆';input.value=j?.name||'';
+  el(card,'p','可使用的工作日誌','muted');
+  const row=el(card,'div','','row');
+  for(const [key,name] of Object.entries(rights)){
+   const l=el(row,'label','','check');const c=el(l,'input');c.type='checkbox';c.value=key;c.checked=j?.rights.includes(key)||false;l.append(name);
+  }
+  const action=el(card,'div','','row');
+  btn(action,'儲存職務',async()=>{
+   const name=input.value.normalize('NFKC').trim(),selected=[...row.querySelectorAll(':checked')].map(c=>c.value);
+   if(!name||catalog.list.some(x=>x.id!==j?.id&&x.name.toLowerCase()===name.toLowerCase())){input.focus();return notice('請填寫不重複的職務名稱。')}
+   const count=j?users.filter(u=>u.roles.includes(j.id)&&u.state==='active').length:0;
+   if(count&&!confirm('這項變更會套用到 '+count+' 位成員，確定儲存？'))return;
+   await api('job',{name,id:j?.id||'',rights:selected,rev:catalog.rev});await refresh();notice('已儲存「'+name+'」。');
+  },'primary');btn(action,'取消',cancel);input.focus();
+ }
+ const list=el(view,'section');el(list,'h2','現有職務 · '+catalog.list.length);
+ for(const j of catalog.list){
+  const wrap=el(list,'div');
+  function summary(){
+   wrap.replaceChildren();const card=el(wrap,'article'),line=el(card,'div','','between');
+   el(line,'b',j.name);btn(line,'編輯',()=>{wrap.replaceChildren();form(wrap,j,summary)});
+   el(card,'p',(j.rights.map(k=>rights[k]).join('、')||'未開放日誌')+' · '+users.filter(u=>u.roles.includes(j.id)&&u.state==='active').length+' 人','muted');
+  }summary();
+ }
+}
 })();</script>
 </body></html>
