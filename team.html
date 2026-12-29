@@ -136,7 +136,7 @@
       <div class="arrow">›</div>
     </a>
     <div id="muro-round" hidden></div>
-    <a class="card" href="work-log.html">
+    <a class="card" href="work-log.html?v=google3">
       <div class="ico c4" aria-hidden="true">📋</div>
       <div><b>工作日誌</b><small id="home-work-status">主播備播・直播流程・複盤</small></div>
       <div class="arrow">›</div>
@@ -383,6 +383,24 @@ function enableSync(me){
  const canonical=s=>{const n=String(s||'').normalize('NFKC').trim().toLowerCase();return new Map([['曉惠','曉慧'],['秋悦','秋悅'],['诺诺','諾諾'],['joanne','小美'],['neveah','阿琳']]).get(n)||n};
  const same=s=>canonical(s)===canonical(me.name);
  const rights=me.rights||me.roles||[];
+ const journalKey='muro-work-log-v1:'+me.id;
+ function clearPrivate(){
+  try{
+   const data=JSON.parse(localStorage.getItem(journalKey)||'null');
+   if(!data?.teamSync)return;
+   let changed=false;
+   for(const [id,r] of Object.entries(data.logs)){
+    if(!['aftercare','support','assistant'].includes(r.role))continue;
+    const k=JSON.stringify(['logs',id]);
+    if(data.teamSync.pending[k]||data.teamSync.conflicts[k])continue;
+    delete data.logs[id];delete data.teamSync.versions[k];changed=true;
+   }
+   if(changed){data.teamSync.cursor=0;localStorage.setItem(journalKey,JSON.stringify(data))}
+  }catch{}
+ }
+ const marker=journalKey+':access';
+ const scope=JSON.stringify([me.name,me.admin,rights]);
+ if(localStorage.getItem(marker)!==scope){clearPrivate();localStorage.setItem(marker,scope)}
  window.muroUser=Object.freeze({id:me.id,name:me.name,admin:!!me.admin,roles:Object.freeze([...rights]),same,can:r=>!!me.admin||rights.includes(r)});
  window.muroSession=()=>localStorage.getItem(storageKey)===current?current:null;
  window.muroLogout=async()=>{
@@ -393,7 +411,7 @@ function enableSync(me){
   }catch{}
   window.google?.accounts?.id?.disableAutoSelect?.();
   document.documentElement.style.visibility='hidden';
-  localStorage.removeItem(storageKey);
+  localStorage.removeItem(storageKey);clearPrivate();
   try{const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({op:'logout',session:current}),signal:AbortSignal.timeout(8000),keepalive:true});if(!res.ok)throw Error()}
   catch{alert('已從這台裝置登出。網路中斷，無法確認伺服器已撤銷登入。')}
   finally{location.replace('team.html')}

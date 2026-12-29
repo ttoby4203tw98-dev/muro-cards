@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google2"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google3"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
 <html lang="zh-Hant">
 <head>
   
@@ -226,7 +226,18 @@
     .point-row h3{overflow-wrap:anywhere}
 
   </style>
-</head>
+<style>
+.ops{color:#492936;overflow-wrap:anywhere}.ops[hidden],.ops [hidden]{display:none!important}
+.ops-row,.ops-counts,.ops-filters,.ops-ranks{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.ops-row h2,.ops p{margin:6px 0}.ops-note,.ops-counts>div{padding:12px;background:#f7eff1;border-radius:12px}.ops-note,.ops-counts,.ops-filters{margin:0 0 14px}
+.ops-counts{align-items:stretch;margin:14px 0}.ops-counts>div{flex:1;text-align:center;background:#faf6f2;padding:10px 5px}.ops-counts b{display:block;font-size:22px}.ops-counts small{font-size:12px}
+.ops-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(108px,28%);margin-top:12px}.ops-filters>*{min-width:0;margin:0}
+.ops-ranks{align-items:start;padding:12px 0}.ops-ranks>div{flex:1;min-width:120px}.ops-ranks button{display:block;margin-top:6px;width:100%;text-align:left;overflow-wrap:anywhere}
+.ops article{padding:12px;border:1px solid #eadbd5;border-radius:12px;margin:9px 0}.ops article p,.ops.incoming p{white-space:pre-wrap}
+.ops article button{padding:5px 10px;font-size:14px;min-height:32px}.ops-ok,.ops-open{padding:4px 8px;border-radius:14px;font-size:13px;background:#e5f4eb;color:#245e48}.ops-open{background:#fff2d9;color:#864921}
+.ops-help{border-top:1px solid #eadbd5;padding-top:18px;margin:22px 0 8px}.ops.incoming{border-left:4px solid #bd8033;background:#fff9ee}
+#ops-dialog{width:min(465px,94vw);max-height:90dvh;overflow:auto;padding:22px;border-radius:18px;border:1px solid #ebdcd8}#ops-dialog::backdrop{background:#341d295c}#ops-dialog label{display:block;margin:10px 0}
+</style></head>
 <body>
   <header><div class="inner">
     <a id="back" href="team.html" hidden>‹ 返回暮若團隊</a>
@@ -482,7 +493,7 @@
           }
         }
       }
-      function refresh(data) {
+      function refresh(data) {if(role==="assistant"&amp;&amp;!editingLog&amp;&amp;!log.dataset.dirty&amp;&amp;newest(data.logs).some(x=>x.role==="assistant"&amp;&amp;x.person===$("#person").value&amp;&amp;x.date===today()))renderLogForm();
         renderMuroOffers(teamOffers(data));
         redrawPrepPhotos();
         if (role === 'host' &amp;&amp; !prepDirty &amp;&amp; !optionDialog.open &amp;&amp; $('#manager').hidden &amp;&amp; $('#product-choice').value) {
@@ -569,11 +580,11 @@
           localStorage.setItem(key,encode(data));
           window.journalPresence?.received(state);
           showConflicts(data);
-          if (changed) refresh(data);
+          if (changed) refresh(data);window.refreshOps?.();
           if (Object.keys(state.pending).some(k => !state.conflicts[k])) again = true;
           status.textContent = Object.keys(state.conflicts).length ? '有不同版本待確認，其他紀錄已同步。' :
             again ? '同步中…' : '已同步 Google · ' + Object.keys(data.assignments).length + ' 筆備播、' +
-            (Object.keys(data.logs).length-teamOffers(data).length) + ' 筆日誌、' +teamOffers(data).length+' 筆優惠活動 · ' + new Date().toLocaleTimeString('zh-TW');
+            (Object.values(data.logs).filter(x=>!['support','aftercare','offer','monitor'].includes(x.role)).length) + ' 筆日誌、' +teamOffers(data).length+' 筆優惠活動 · ' + new Date().toLocaleTimeString('zh-TW');
         } catch {
           window.journalPresence?.offline();
           status.textContent = 'Google 未同步成功，資料保留在本機。請檢查網路並重試。';
@@ -587,7 +598,7 @@
       $('#team-retry').onclick = () => sync();
       window.addEventListener('online',schedule);
       document.addEventListener('visibilitychange',() => { if (!document.hidden) schedule(); });
-      setInterval(() => { if (!document.hidden &amp;&amp; window.muroSession()) sync(); },90000);
+      setInterval(() => { if (!document.hidden &amp;&amp; window.muroSession()) sync(); },45000);
       schedule();
       return {track,schedule,sync,resetPrep:() => prepDirty = false};
     }
@@ -2943,12 +2954,8 @@
           tasks:sessions.length ? sessions.map(item => item.session + '：' + (item.pending.length ? '待確認 ' + item.pending.join('、') : '已完成')) : ['直播回報待填']
         };
       }
-      const checked = new Set(entries.flatMap(item => item.completed || []));
-      const pending = [...assistantOrders,...assistantProducts].filter(([id]) => !checked.has(id));
-      return {
-        recorded:entries.length > 0,done:!pending.length,
-        tasks:pending.length ? ['待完成｜' + pending.map(([,title]) => title.replace(/已(處理|更新|上架或更新)$/,'')).join('、')] : ['當班工作已勾完']
-      };
+      const n=Object.values(data.logs).filter(x=>x.person===person&amp;&amp;x.date===date&amp;&amp;['aftercare','support'].includes(x.role)).length;
+      return {recorded:!!(entries.length+n),done:!!(entries.length+n),tasks:[entries.length+' 筆日誌 · '+n+' 筆售後與協助']};
     }
 
     function dailyEntry(state,person,name) {
@@ -3244,10 +3251,8 @@
 
     function renderAssistantFields(fields,item) {
       fields.replaceChildren();
-      const orders = checklist(fields,'訂單與客服','completed',assistantOrders,item?.completed);
-      addField(orders,['handoff','異常與待交接','記原因、下一步、誰接手。有需要再填。'],item?.handoff);
-      const products = checklist(fields,'商品上架與內容','completed',assistantProducts,item?.completed);
-      addField(products,['productNotes','本班上架／更新的貨號','例如：2801 上架，2802 更新主圖與尺碼表。'],item?.productNotes);
+      addField(fields,['productNotes','商品更新與買家回饋','例如 2801 有買家反映腰頭偏緊，已補上腰圍量法。'],item?.productNotes);
+      addField(fields,['handoff','待跟進事項','記下下一步，請同事接手可使用上方的「請團隊協助」。'],item?.handoff);
       const videos = document.createElement('fieldset');
       const title = document.createElement('legend');
       title.textContent = '短影片｜每週最多實拍 2 款';
@@ -3271,29 +3276,13 @@
         videos.append(detail);
       }
       fields.append(videos);
-      const rates = document.createElement('details');
-      const rateTitle = document.createElement('summary');
-      rateTitle.textContent = '更新退貨率與不成立率';
-      rates.open = !!item?.assistantRates;
-      rates.append(rateTitle);
-      line(rates,'有更新再填，採用後台當時顯示的百分比。','muted');
-      assistantRates.forEach(([id,label]) => assistantInput(rates,id,label+'（%）','number',item?.assistantRates?.[id],{min:'0',max:'100',step:'0.01'}));
-      fields.append(rates);
     }
-
     function assistantWeek(date) {
       const day = new Date(date);
       return Math.floor((day.getTime()/86400000 + 3) / 7);
     }
 
     function assistantLogValues(form,values,person) {
-      values.completed = form.getAll('completed');
-      values.assistantRates = {};
-      assistantRates.forEach(([id]) => {
-        const number = kpiNumber(values[id]);
-        if (number !== null) values.assistantRates[id] = number;
-        delete values[id];
-      });
       values.videos = [];
       for (let i = 0; i < 2; i++) {
         const sku = values['videoSku'+i];
@@ -3312,23 +3301,11 @@
         .flatMap(item => item.videos || []).concat(values.videos);
       const filmed = new Set(videos.filter(video => video.filmed).map(video => video.sku.toUpperCase()));
       if (filmed.size > 2) return '這週已達 2 款實拍上限，可以先保留候選選題。';
-      if (!values.completed.length &amp;&amp; !values.handoff &amp;&amp; !values.productNotes &amp;&amp; !values.videos.length &amp;&amp; !Object.keys(values.assistantRates).length) return '請填當班工作、交接、短影片或更新的指標。';
+      if (!values.handoff &amp;&amp; !values.productNotes &amp;&amp; !values.videos.length) return '請填商品更新、跟進事項或短影片。上方售後與協助事項會各自儲存。';
       return '';
     }
 
-    function renderAssistantRates(data) {
-      const panel = $('#livestream-kpi');
-      const parent = $('#livestream-kpi-table');
-      panel.hidden = false;
-      $('#kpi-refresh').hidden = true;
-      $('#core-goal').textContent = '降低退貨率與不成立率';
-      parent.replaceChildren();
-      $('#set-person-goal').hidden = true;
-      drawKpis(parent,assistantRateStats(data,$('#person').value,selectedLogDate()),true);
-      line(parent,'不成立率由運營助理追原因，交給對應人員改善。','muted');
-    }
-
-    // 本地規則：實際資料只用來找出要驗證的差距，不把相關性當作原因。
+    function renderAssistantRates(){ $('#livestream-kpi').hidden=true; }
     function assistantRateStats(data,person,asOf) {
       const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);
       const entries = newest(data.logs).filter(item => item.person === person &amp;&amp; item.role === 'assistant' &amp;&amp; item.date <= asOf);
@@ -3737,7 +3714,7 @@
       }
     }
 
-    function renderLogForm(item) {
+    function renderLogForm(item) {delete log.dataset.dirty;
       const data = read();
       const person = $('#person').value;
       const date = item?.date || today();
@@ -3783,7 +3760,7 @@
       refreshRoleContext(data);
     }
 
-    log.onsubmit = event => {
+    log.addEventListener("input",()=>log.dataset.dirty="1");log.onsubmit = event => {
       event.preventDefault();
       if (role === 'host') return;
       const person = $('#person').value;
@@ -3969,7 +3946,7 @@ function setRolePeople(current) {
   </script>
   <script src="journal-products.js?v=20261229"></script>
   <script src="journal-google.js?v=1"></script>
-</body>
+<script src="ops-google.js?v=1"></script></body>
 </html>
 
 
