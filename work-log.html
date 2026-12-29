@@ -2010,6 +2010,7 @@
       const warning = line(write,'','tag-warning');
       warning.setAttribute('role','status');
       const summary = block(write,'tag-summary');
+      const undoDeletes = [];
       let pending = draft?.pending || null;
       let grouping = draft?.selection?.map((texts,k)=>texts.map(t=>pool[k].find(r=>r.text===t)).filter(Boolean)) || null;
       if (grouping && draft.newSet) active=sets.length;
@@ -2087,9 +2088,18 @@
           const used=sets.filter(s=>s.selected[k].includes(row));
           if (used.length) line(col,'修改會套用到使用這個標籤的 '+used.length+' 組。','muted');
           button(edit,'刪除',()=>{
-            if (!confirm('刪除「'+row.text+'」'+(used.length?'並從 '+used.length+' 組移除':'')+'？'))return;
+            const index=pool[k].indexOf(row);
+            const positions=used.map(s=>[s,s.selected[k].indexOf(row)]);
+            undoDeletes.push(()=>{
+              const existing=pool[k].find(r=>r.text===row.text);
+              if (!existing) pool[k].splice(index,0,row);
+              for (const [set,pos] of positions) {
+                const list=set.selected[k];
+                if (!list.includes(existing||row)) list.splice(pos,0,existing||row);
+              }
+            });
             used.forEach(s=>s.selected[k]=s.selected[k].filter(r=>r!==row));
-            pool[k].splice(pool[k].indexOf(row),1);
+            pool[k].splice(index,1);
             pending=null;
             renderBoard();
           }).className='tag-delete';
@@ -2110,6 +2120,10 @@
           hint.textContent='直接點選下方標籤，每類可複選。再點一次取消。';
         } else {
           title.textContent='商品標籤';
+          if (undoDeletes.length) button(head,'復原刪除',()=>{
+            undoDeletes.pop()();
+            renderBoard();
+          });
           button(head,blank?'分組':'＋ 新增分組',()=>startGroup(blank?0:sets.length)).className='primary';
           hint.textContent='點標籤可修改文字，按「分組」搭配標籤。同一項可重複使用。';
         }
@@ -2148,9 +2162,13 @@
           line(desc,s.selected.map((rows,k)=>rows.map(r=>r.text).join('、')||'待選'+names[k]).join(' → '),'tag-description');
           button(group,'編輯',()=>startGroup(i)).setAttribute('aria-label','編輯第 '+(i+1)+' 組');
           button(group,'移除',()=>{
-            if (!confirm('移除第 '+(i+1)+' 組？標籤仍會保留。'))return;
-            sets.splice(i,1);
-            if (!sets.length)sets.push(importGroup({}));
+            const [removed]=sets.splice(i,1);
+            const placeholder=sets.length ? null : importGroup({});
+            if (placeholder) sets.push(placeholder);
+            undoDeletes.push(()=>{
+              if (sets[0]===placeholder && placeholder.selected.every(list=>!list.length)) sets.shift();
+              sets.splice(i,0,removed);
+            });
             active=0;renderBoard();
           }).setAttribute('aria-label','移除第 '+(i+1)+' 組');
         });
@@ -2186,7 +2204,6 @@
         edited();
         const values = groupValues();
         if (values.length===1 && !values[0].solution && !values[0].pain && !values[0].value) {
-          if (baseline !== '[]' && !confirm('清除已儲存的分組？填寫區的內容仍會保留。')) return;
           values.pop();
         }
         const missing = values.findIndex(g => !g.solution);
