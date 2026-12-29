@@ -253,6 +253,11 @@
             <label>類型<select name="type"><option value="coupon">常駐優惠券</option><option value="gift">贈品</option><option value="traffic">引流款</option></select></label>
             <label>名稱<input name="title" maxlength="80" placeholder="例如：直播滿額券" required></label>
           </div>
+          <div class="fields">
+            <label>開始日期<input type="date" name="starts"></label>
+            <label>結束日期<input type="date" name="ends"></label>
+          </div>
+          <small>含開始及結束當天，以台灣日期為準。兩欄留空可常駐，暫停後不顯示。</small>
           <div class="fields" id="traffic-offer-fields" hidden>
             <label>商品貨號<input name="sku" maxlength="80"></label>
             <label>直播價（可留空）<input name="price" type="number" min="0" step="1"></label>
@@ -260,6 +265,7 @@
           <label>使用條件<textarea name="conditions" maxlength="600" placeholder="寫滿額門檻、適用品項、怎麼領或怎麼送" required></textarea></label>
           <div class="actions"><button type="submit" class="primary">新增</button><button type="button" id="muro-offer-cancel" hidden>取消編輯</button></div>
         </form>
+        <p id="offer-status" class="muted" role="status"></p>
         <div id="manager-offer-list"></div>
       </section>
       <section>
@@ -409,6 +415,7 @@
             const value = local ? data[table][id] : remote.value;
             line(box,local ? '這台裝置' : 'Google 共用版');
             if (!value) line(box,'已移除');
+            else if (value.role==='offer'&&value.offer) offerDetails(card(box,value.offer.title,offerTypes[value.offer.type]),value.offer);
             else if (table === 'logs') logCard(box,value,true);
             else taskCard(box,value,true);
             button(box,local ? '以本機版本更新團隊' : '採用 Google 版本',() => {
@@ -428,6 +435,7 @@
         }
       }
       function refresh(data) {
+        renderMuroOffers(teamOffers(data));
         if (role === 'host' && !prepDirty && !optionDialog.open && $('#manager').hidden && $('#product-choice').value) {
           const sku = $('#product-choice').value, person = $('#person').value;
           const item = findPrepAssignment(Object.values(data.assignments),person,sku);
@@ -522,7 +530,7 @@
           if (Object.keys(state.pending).some(k => !state.conflicts[k])) again = true;
           status.textContent = Object.keys(state.conflicts).length ? '有不同版本待確認，其他紀錄已同步。' :
             again ? '同步中…' : '已同步 Google · ' + Object.keys(data.assignments).length + ' 筆備播、' +
-            Object.keys(data.logs).length + ' 筆日誌 · ' + new Date().toLocaleTimeString('zh-TW');
+            (Object.keys(data.logs).length-teamOffers(data).length) + ' 筆日誌、' +teamOffers(data).length+' 筆優惠活動 · ' + new Date().toLocaleTimeString('zh-TW');
         } catch {
           window.journalPresence?.offline();
           status.textContent = 'Google 未同步成功，資料保留在本機。請檢查網路並重試。';
@@ -3178,8 +3186,36 @@
     const offerForm = $('#muro-offer-form');
     let editingOffer = '';
 
+    const offerKey = id => JSON.stringify(['offer610',id]);
+    function storeOffer(data,item){
+      const id=offerKey(item.id);
+      data.logs[id]={id,role:'offer',person:'team-offer',date:item.updated||today(),updated:new Date().toISOString(),offer:{...item}};
+    }
+    function teamOffers(data){
+      return Object.values(data.logs).filter(r=>r.role==='offer'&&r.offer?.id).map(r=>r.offer);
+    }
+    function importLocalOffers(){
+      const data=read(),old=data.muroOffers||[];
+      if(!old.length)return;
+      const prior=structuredClone(data);
+      let added=0;
+      for(const item of old){
+        if(!item.id||data.logs[offerKey(item.id)])continue;
+        storeOffer(data,item);added++;
+      }
+      if(!added)return;
+      team?.track(data,prior);
+      localStorage.setItem(key,JSON.stringify(data));
+      team?.schedule();
+    }
+    function offerState(item,day=today()){
+      if(!item.active)return '已暫停';
+      if(item.starts&&day<item.starts)return '未開始';
+      if(item.ends&&day>item.ends)return '已結束';
+      return '使用中';
+    }
     function shownOffers(offers) {
-      return (offers || []).filter(item => item.active);
+      return (offers || []).filter(item => offerState(item)==='使用中');
     }
 
     function offerDetails(article,item) {
@@ -3187,6 +3223,7 @@
         const price = Number.isFinite(item.price) ? ' · 直播價 NT$' + item.price.toLocaleString('zh-TW') : '';
         line(article,'貨號 ' + item.sku + price);
       }
+      line(article,!item.starts&&!item.ends?'常駐':(item.starts||'不限')+' ～ '+(item.ends||'不限'),'muted');
       if (item.conditions) line(article,item.conditions);
       line(article,'更新於 ' + item.updated,'muted');
     }
@@ -3215,9 +3252,12 @@
     function setOfferForm(item) {
       editingOffer = item?.id || '';
       offerForm.reset();
+      offerForm.elements.ends.setCustomValidity('');
       if (item) {
         offerForm.elements.type.value = item.type;
         offerForm.elements.title.value = item.title;
+        offerForm.elements.starts.value = item.starts||'';
+        offerForm.elements.ends.value = item.ends||'';
         offerForm.elements.conditions.value = item.conditions;
         offerForm.elements.sku.value = item.sku || '';
         offerForm.elements.price.value = item.price ?? '';
@@ -3229,19 +3269,22 @@
     }
 
     function renderManagerOffers(offers) {
+      const current=offers.filter(item=>offerState(item)==='使用中').length;
+      $('#offer-status').textContent=offers.length?'使用中 '+current+' 筆 · 全部 '+offers.length+' 筆':'找不到舊活動時，請在原本新增的瀏覽器開啟新版工作日誌，讓舊資料同步。';
       list($('#manager-offer-list'),offers || [],'目前沒有優惠、贈品或引流款。',(target,item) => {
-        const article = card(target,item.title,offerTypes[item.type] + (item.active ? '' : ' · 已暫停'));
+        const article = card(target,item.title,offerTypes[item.type] + ' · ' + offerState(item));
         offerDetails(article,item);
         const actions = document.createElement('div');
         actions.className = 'actions';
         button(actions,'編輯',() => setOfferForm(item));
         button(actions,item.active ? '暫停顯示' : '恢復顯示',() => {
           if (change(data => {
-            const current = data.muroOffers?.find(offer => offer.id === item.id);
+            const current = data.logs[offerKey(item.id)]?.offer;
             if (!current) return false;
             current.active = !item.active;
             current.updated = today();
-          },item.active ? '已暫停顯示。' : '已恢復顯示。')) renderManagerOffers(read().muroOffers);
+            storeOffer(data,current);
+          },item.active ? '已暫停顯示。' : '已恢復顯示。')) renderManagerOffers(teamOffers(read()));
         });
         article.append(actions);
       });
@@ -3250,9 +3293,15 @@
     offerForm.elements.type.onchange = updateOfferFields;
     updateOfferFields();
     $('#muro-offer-cancel').onclick = () => setOfferForm();
+    offerForm.oninput=()=>offerForm.elements.ends.setCustomValidity('');
     offerForm.onsubmit = event => {
       event.preventDefault();
       const form = new FormData(offerForm);
+      const starts=form.get('starts'),ends=form.get('ends');
+      if(starts&&ends&&starts>ends){
+        offerForm.elements.ends.setCustomValidity('結束日期不可早於開始日期');
+        offerForm.elements.ends.reportValidity();return;
+      }
       const type = form.get('type');
       const title = form.get('title').trim();
       const conditions = form.get('conditions').trim();
@@ -3264,16 +3313,15 @@
         return;
       }
       if (change(data => {
-        data.muroOffers ||= [];
-        const values = {type,title,conditions,sku,price,updated:today()};
+        const values = {type,title,conditions,sku,price,starts,ends,updated:today()};
         if (editingOffer) {
-          const item = data.muroOffers.find(offer => offer.id === editingOffer);
+          const item = data.logs[offerKey(editingOffer)]?.offer;
           if (!item) return false;
-          Object.assign(item,values);
-        } else data.muroOffers.push({...values,id:crypto.randomUUID(),active:true});
+          storeOffer(data,{...item,...values});
+        } else storeOffer(data,{...values,id:crypto.randomUUID(),active:true});
       },'已儲存。')) {
         setOfferForm();
-        renderManagerOffers(read().muroOffers);
+        renderManagerOffers(teamOffers(read()));
       }
     };
 
@@ -3329,7 +3377,7 @@
       if (role === 'assistant') renderAssistantRates(data);
       else renderKpis(data);
       renderImprovement(data,true);
-      renderMuroOffers(data.muroOffers);
+      renderMuroOffers(teamOffers(data));
       $('#host-panel').hidden = role !== 'host';
       standaloneLookup.hidden = role === 'host';
       const lookupLocation = role === 'host' ? hostLookup : standaloneLookup;
@@ -3366,7 +3414,7 @@
     function renderManager() {
       const data = read();
       renderTodayOverview(data);
-      renderManagerOffers(data.muroOffers);
+      renderManagerOffers(teamOffers(data));
       renderKpiTargets(true);
       const person = $('#filter-person').value;
       const date = $('#filter-date').value;
@@ -3594,6 +3642,17 @@
         $('#team-panel').hidden = false;
         team = teamSync(teamEndpoint);
       }
+      importLocalOffers();
+      let offerDay=today();
+      function refreshOffers(){
+        const items=teamOffers(read());
+        renderMuroOffers(items);
+        if(!$('#manager').hidden)renderManagerOffers(items);
+      }
+      refreshOffers();
+      setInterval(()=>{if(offerDay!==today()){offerDay=today();refreshOffers()}},30000);
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshOffers()});
+      window.addEventListener('storage',e=>{if(e.key===key)refreshOffers()});
     } catch {
       $('#message').textContent = '此瀏覽器目前無法讀取工作日誌，請確認網站的儲存權限。';
       staff.hidden = true;

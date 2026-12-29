@@ -285,7 +285,6 @@ function prepChoices(field,title,last){
   if(editing)return finish();
   editing=true;toggle.textContent='返回複選';paint()
  });
- 
  paint()
 }
 function edit(k){
