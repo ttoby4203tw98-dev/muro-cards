@@ -30,29 +30,34 @@ for(const [k,day,category,style] of rows){
  products[k]={title:titles[k]||esc(name||k),day:/^\d{4}-\d\d-\d\d$/.test(day)?day:'',keywords:kind+part,img:'img/'+k+'.jpg',fallback:known?.fallback||catalog.photos[k],idea:known?.idea||'示範穿搭和細節，說明尺寸選擇。'}
 }
 }
-function goodsStatus(stamp){
- by('goods67').textContent='APP 商品庫 · '+listed.size+' 款'+(stamp?' · '+stamp+' 更新':'');
+function goodsStatus(note){
+ by('goods67').textContent='網站上架清單 · '+listed.size+' 款 · '+note;
 }
 applyCatalog(window.MuroJournalProducts||[]);
-goodsStatus();refreshPrepSales();
+goodsStatus('尚未檢查新版');refreshPrepSales();
 const time67=t=>new Date(t).toLocaleTimeString('zh-TW',{hour12:false,timeZone:'Asia/Taipei'});
 async function syncProducts(){
- by('goods67').textContent='APP 商品庫 · 讀取中…';
+ by('goods67').textContent='網站上架清單 · 讀取中…';
  try{
   const res=await fetch('journal-products.js?refresh='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(20000)});
   if(!res.ok)throw Error();
   const match=(await res.text()).trim().match(/^window\.MuroJournalProducts\s*=\s*(\[[\s\S]*\])\s*;?$/);
   const rows=JSON.parse(match[1]);
   if(!Array.isArray(rows)||!rows.length||!rows.every(r=>Array.isArray(r)&&r.length===4&&r.every(v=>typeof v==='string')&&skuFormat.test(r[0]))||new Set(rows.map(r=>r[0])).size!==rows.length)throw Error();
-  applyCatalog(rows);window.MuroJournalProducts=rows;goodsStatus(time67(Date.now()));
- }catch{by('goods67').textContent='APP 商品庫 · 同步失敗，保留原有 '+listed.size+' 款'}
+  const before=new Set(listed),changed=JSON.stringify(rows)!==JSON.stringify(window.MuroJournalProducts);
+  applyCatalog(rows);
+  window.MuroJournalProducts=rows;
+  const diff=(label,keys)=>keys.length?label+keys.slice(0,4).join('、')+(keys.length>4?' 等 '+keys.length+' 款':''):'';
+  const note=[diff('新增 ',[...listed].filter(k=>!before.has(k))),diff('移除 ',[...before].filter(k=>!listed.has(k)))].filter(Boolean).join('，');
+  goodsStatus(time67(Date.now())+' 已檢查 · '+(note||(changed?'商品資料已變更':'網站清單無變動'))+'（非即時讀取 Google 原表）');
+ }catch{by('goods67').textContent='網站上架清單 · 同步失敗，保留原有 '+listed.size+' 款'}
 }
 by('team-retry').onclick=by('now67').onclick=async ()=>{
  const top=by('now67'),bottom=by('team-retry'),summary=by('sync-summary');
  if(top.disabled)return;
  window.journalPresence?.retry();
  top.disabled=bottom.disabled=true;top.textContent=bottom.textContent='同步中…';
- summary.textContent='讀取直播場次表與 APP 商品庫…';
+ summary.textContent='讀取直播場次表與網站上架清單…';
  try{await Promise.allSettled([refreshPrepSales(),syncProducts(),syncGoogleKpis(),team?.sync()])}
  finally{
   top.disabled=bottom.disabled=false;top.textContent='立即同步';bottom.textContent='全部同步';

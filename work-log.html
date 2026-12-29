@@ -198,6 +198,33 @@
     .design-benefit textarea{font-weight:400}
     .extension-download{display:none}
     body:has(#control-tab[aria-pressed=true]) .extension-download{display:flex}
+
+    .tag-board{border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;background:#fffcfb}
+    .tag-head,.tag-group,.tag-edit{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .tag-head strong,.tag-group>div{flex:1;min-width:0;overflow-wrap:anywhere}
+    .tag-board button{font-size:.91rem;min-height:38px;padding:7px 13px;border-radius:22px}
+    .tag-head strong{font-size:1.08rem;color:var(--plum)}
+    .tag-board .muted{margin:6px 0;font-size:.84rem}
+    .tag-kind{--ink:#843453;--pale:#fceef3;--rim:#e6bccb;padding:12px 0}
+    .tag-kind:nth-child(2){--ink:#20625d;--pale:#eaf6f2;--rim:#b3d9ce}
+    .tag-kind:nth-child(3){--ink:#54528b;--pale:#f1effc;--rim:#d2ccef}
+    .tag-kind+.tag-kind,.tag-group{border-top:1px solid var(--line)}
+    .tag-kind strong{display:block;margin-bottom:8px;font-size:.93rem;color:var(--ink)}
+    .tag-kind .prep-chip,.tag-kind .tag-add{border-color:var(--rim);color:var(--ink);background:var(--pale);text-align:left;overflow-wrap:anywhere;max-width:100%}
+    .tag-kind .tag-add{border-style:dashed;background:white}
+    .tag-kind .prep-chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+    .prep-chip[aria-pressed=true]::before{content:'✓ ';font-weight:800}
+    .tag-edit{margin-top:8px}
+    .tag-edit textarea{flex:1 1 180px;min-width:0;max-width:100%;min-height:42px;resize:vertical;padding:9px;border-radius:12px;border:1px solid var(--rim)}
+    .tag-edit .tag-delete,.tag-warning{color:#a02d42}
+    .tag-warning:empty{display:none}
+    .tag-group{padding:12px 0 4px;font-size:.88rem}
+    .tag-group button{padding:6px 10px;font-size:.85rem}
+    .tag-description{margin:4px 0;line-height:1.6}
+    @media(max-width:500px){.tag-board{padding:12px}.tag-edit textarea,.tag-group>div{flex-basis:100%}}
+    .point-row.compact{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+    .point-row h3{overflow-wrap:anywhere}
+
   </style>
 </head>
 <body>
@@ -225,7 +252,7 @@
         <div role="status"><div id="live67">直播場次表 · 等待同步</div><div id="goods67">商品庫 · 載入中</div></div>
       </div>
       <div class="extension-download" style="margin-top:8px;flex-wrap:wrap;align-items:center;gap:8px">
-        <a href="MURO-Control-7.2.0.zip" download style="color:#612f45;font-weight:600;padding:6px 0">下載最新擴充功能 7.2.0 ↓</a>
+        <a href="MURO-Control-7.1.0.zip" download style="color:#612f45;font-weight:600;padding:6px 0">下載最新擴充功能 7.1.0 ↓</a>
         <span id="extension-version">電腦中控專用</span>
       </div>
       <div id="remote67" hidden style="margin-top:9px;border-top:1px solid #eadeda;padding-top:8px;white-space:pre-line"></div>
@@ -246,7 +273,7 @@
         <div id="product-lookup-result" aria-live="polite"></div>
       </section>
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div><div id="host-daily" hidden></div></section>
-      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><small class="muted" id="prep-rank-note"></small><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">依序填寫賣點、場景痛點和好處，上方會即時預覽。最後按「儲存備播內容」。</p><div id="my-tasks"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
+      <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><small class="muted" id="prep-rank-note"></small><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">先把想到的內容寫下來，再點選分組。同一項可以用在多組。</p><div id="my-tasks"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
       <section id="routine-form">
         <h2 id="log-title"></h2>
@@ -691,10 +718,10 @@
       return groups.filter(g=>[g.solution,g.pain,g.value,...(g.benefits||[]).map(b=>b.text),...(g.sceneDetails||[]).flatMap(r=>[r.scene,r.pain])].some(t=>t?.trim())||g.problems?.length).length;
     }
     function completeGroups(groups) {
-      return groups.filter(group => (group.problems == null || group.problems.length > 0) &&
+      return groups.filter(group => (group.quickPrep || group.problems == null || group.problems.length > 0) &&
         hostFields.every(([name]) => group[name]?.trim()) &&
         (!group.benefits || (group.benefits.length && group.benefits.every(item => item.text.trim() && item.links.length))) &&
-        (group.sceneFormat !== 2 || (group.sceneDetails?.length &&
+        (group.quickPrep || group.sceneFormat !== 2 || (group.sceneDetails?.length &&
           group.sceneDetails.every(row => row.scene?.trim() && row.pain?.trim())))).length;
     }
 
@@ -723,13 +750,27 @@
         }
         latestGoods.set(sku,{code,day,category,style});
       }
-      if(role==='host')fillPrepProducts($('#product-choice'),read(),$('#person').value);
+      if (latestGoods.size) {
+        const select = $('#product-choice');
+        const last = select.value;
+        const query = lookupForm.elements.lookupSku.value.trim().normalize('NFKC').toUpperCase();
+        lookupResult.replaceChildren();
+        if (role === 'host') {
+          fillPrepProducts(select,read(),$('#person').value);
+          if (last && !select.value) {
+            showPrepCode('');
+            team?.resetPrep();
+            $('#my-tasks').replaceChildren();
+            line($('#my-tasks'),last+' 已不在上架清單，原有紀錄與本機草稿仍保留。','muted');
+          } else if (select.value) showLookup(select.value);
+        } else if (query && lookupMatches(query).length === 1) showLookup(lookupMatches(query)[0]);
+      }
     }
     function catalogPrepItems() {
       const live = Object.entries(window.CARD_GOODS?.goods || {}).filter(([sku]) => /^[A-E][TUFX]\d{4}$/.test(sku) && Object.hasOwn(prepCodes.classifications,sku.slice(0,3)));
       const items={...prepCodes.goods,...Object.fromEntries(live.map(([sku,item])=>[sku,[sku.slice(0,3),item.style||'']]))};
       for(const [sku,item] of latestGoods)items[sku]=[item.code,item.style||items[sku]?.[1]||''];
-      return items;
+      return latestGoods.size ? Object.fromEntries([...latestGoods.keys()].map(k=>[k,items[k]])) : items;
     }
 
     function prepThumbnail(sku) {
@@ -754,11 +795,18 @@
     const hostLookup = $('#host-product-lookup');
 
     function openLookup(query) {
+      if (latestGoods.size && !latestGoods.has(prepSku(query))) return;
       if (role === 'host' && $('#product-choice').value !== prepSku(query)) renderStaffLists(true,prepSku(query));
       showLookup(query);
     }
 
     function lookupMatches(query) {
+      if (latestGoods.size) {
+        if (latestGoods.has(prepSku(query))) return [query];
+        if (!/^\d{4}$/.test(query)) return [];
+        return [...new Set([...latestGoods.keys(),...Object.keys(prepCodes.aliases)]
+          .filter(code => code.endsWith(query)).map(prepSku).filter(code => latestGoods.has(code)))];
+      }
       const cards = window.CARD_GOODS?.goods || {};
       const items = {...catalogPrepItems(),...cards};
       if (Object.hasOwn(items,query) || Object.hasOwn(prepCodes.aliases,query)) return [query];
@@ -911,11 +959,11 @@
       const visible = sku => selectedPart
         ? categoryOf(sku) === selectedPart
         : !selectedLayer || categoryOf(sku).startsWith(selectedLayer);
-      const saved = own.filter(visible);
+      const saved = latestGoods.size ? [] : own.filter(visible);
       const available = latestGoods.size ? [...latestGoods.keys()] : Object.keys(catalog);
       const items = [...available.filter(visible),...saved];
-      if (requested && !items.includes(requested)) items.push(requested);
-      if (!selectedLayer && previous && !items.includes(previous)) items.push(previous);
+      if (!latestGoods.size && requested && !items.includes(requested)) items.push(requested);
+      if (!latestGoods.size && !selectedLayer && previous && !items.includes(previous)) items.push(previous);
       const choices = [...new Set(items)].sort((a,b)=>(latestGoods.get(b)?.day||'').localeCompare(latestGoods.get(a)?.day||'')||sortCodes(a,b));
       select.replaceChildren(new Option('請選商品貨號',''));
       if (!choices.length) {
@@ -1029,7 +1077,7 @@
     }
 
     function sceneLabel(item) {
-      return item.scene + '｜' + item.pain;
+      return [item.scene,item.pain].filter(Boolean).join('｜');
     }
 
     function sceneName(name) {
@@ -1797,12 +1845,13 @@
           info.append(detail);
           const title = document.createElement('h3');
           const number = document.createElement('small');
-          number.textContent = '設計點 ' + (index+1);
+          number.textContent = '第 ' + (index+1) + ' 組';
           title.append(number,group.solution || '');
+          const compact = !values.some(g => g.problems?.length);
           if (info.children.length === 1) {
             const labels = document.createElement('div');
-            labels.className = 'point-row point-head';
-            for (const name of ['賣點','要解決的問題','生活場景與痛點']) line(labels,name,'muted');
+            labels.className = 'point-row point-head' + (compact ? ' compact' : '');
+            for (const name of compact ? ['賣點','場景痛點'] : ['賣點','要解決的問題','生活場景與痛點']) line(labels,name,'muted');
             detail.append(labels);
           }
           const row = document.createElement('div');
@@ -1810,12 +1859,13 @@
           const problems = document.createElement('div');
           const painTags = document.createElement('div');
           problems.className = painTags.className = 'scene-tags';
-          row.append(title,problems,painTags);
+          if (compact) row.classList.add('compact');
+          row.append(title,...(compact ? [] : [problems]),painTags);
           detail.append(row);
           (group.problems || []).forEach((problem,i) => colorSceneTag(chip(problems,problem.label,''),i));
           const pairs = sceneRows(group).filter(row => row.pain);
           for (const pair of pairs) chip(painTags,sceneLabel(pair),pair.scene);
-          if (!problems.children.length) line(problems,'待選問題','muted');
+          if (!problems.children.length) line(problems,'—','muted');
           if (!pairs.length) line(painTags,'待選痛點','muted');
           for (const item of benefitRows(group,pairs).filter(item => item.text.trim())) {
             const {details} = benefitSummary(detail,item);
@@ -1840,9 +1890,10 @@
 
       const form = document.createElement('form');
       form.onsubmit = event => event.preventDefault();
-      line(form,'新增與編輯設計點 · '+personName(item.person),'prep-editor-title');
+      line(form,'備播內容 · '+personName(item.person),'prep-editor-title');
       let dirty = !!draft;
       let baseline = draft ? draft.base : JSON.stringify(groupsFor(item));
+      let baseUnused = draft?.baseUnused ?? JSON.stringify(item.prepUnused || []);
       const tools = document.createElement('div');
       tools.className = 'draft-tools';
       form.append(tools);
@@ -1870,7 +1921,7 @@
       const updateVersion = profileVersions(article,profile,item,showProfile,peer => {
         if (!confirm('將「' + personName(peer.person) + '」的設計點複製到我的草稿？會取代目前編輯內容，保留我的試穿狀態，儲存前可復原。')) return;
         const previous = captureDraft();
-        if (keepDraft({groups:groupsFor(peer),base:baseline,previous})) reopen();
+        if (keepDraft({groups:groupsFor(peer),base:baseline,baseUnused,unused:spareRows(),previous})) reopen();
       });
       const restore = button(tools,'復原套用',() => {
         if (confirm('回到套用前的草稿？套用後的修改會一併取消。') && keepDraft(draft.previous)) reopen();
@@ -1892,128 +1943,230 @@
         if (!saved) { check.checked = !check.checked; return; }
         savedSnapshot = JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
       };
-      const tabs = document.createElement('div');
-      tabs.className = 'actions';
-      tabs.setAttribute('aria-label','備播設計點');
-      form.append(tabs);
-      const sections = [];
-      const pointPicker = document.createElement('div');
-      pointPicker.className = 'point-tabs';
-      tabs.append(pointPicker);
       const progress = $('.pill',article);
-      function addGroup(group = {}) {
-        const fieldset = document.createElement('fieldset');
-        fieldset.className = 'topic-group';
-        const legend = document.createElement('legend');
-        legend.textContent = designTitle(sections.length);
-        fieldset.append(legend);
-        const selling = document.createElement('div');
-        selling.className = 'prep-step';
-        fieldset.append(selling);
-        stepHeading(selling,1,'填寫賣點');
-        const deletePoint = button(selling.querySelector('h3'),'刪除設計點',() => {
-          const index = sections.indexOf(fieldset);
-          if (!confirm('刪除「' + designTitle(index,solution.value) + '」及其問題、場景痛點與好處？按儲存備播內容後生效。')) return;
-          sections.splice(index,1);
-          fieldset.remove();
-          tab.remove();
-          if (!sections.length) {
-            const blank = addGroup({localCleared:true});
-            form.insertBefore(blank,saveButton);
-          }
-          showGroup(Math.min(index,sections.length-1));
-          edited();
-        });
-        deletePoint.className = 'step-delete delete-prep';
-        fieldset.localCleared = !!group.localCleared;
-        fieldset.originalSolution = group.solution?.trim();
-        addField(selling,['solution','賣點（限 15 字）',hostFields[0][2]],group.solution);
-        const solution = fieldset.querySelector('[name=solution]');
-        solution.maxLength = sellingPointLimit;
-        solution.rows = 1;
-        const counter = document.createElement('small');
-        counter.className = 'muted';
-        solution.parentElement.append(counter);
-        const hint = document.createElement('p');
-        hint.className = 'muted';
-        hint.textContent = '請先填寫本組賣點，才能選擇問題、場景和痛點，並填寫好處。';
-        const details = document.createElement('div');
-        details.dataset.prepDetails = '';
-        const problems = document.createElement('div');
-        selling.append(hint,problems);
-        fieldset.append(details);
-        addProblemChoices(problems,group);
-        addSceneChoices(details,group,form.dataset.sku);
-        function updateLock() {
-          const index = sections.indexOf(fieldset);
-          legend.textContent = designTitle(index);
-          tab.textContent = designTitle(index,solution.value);
-          tab.setAttribute('aria-pressed',String(!fieldset.hidden));
-          const length = solution.value.length;
-          counter.textContent = length + ' / ' + sellingPointLimit + ' 字' +
-            (length > sellingPointLimit ? '（保留原文，修改時請精簡至 15 字內）' : '');
-          const locked = !solution.value.trim();
-          hint.hidden = !locked;
-          problems.hidden = locked;
-          details.hidden = locked;
-          details.inert = locked;
-          if (!fieldset.hidden) {
-            addGroupButton.disabled = locked;
-          }
-        }
-        solution.addEventListener('input',updateLock);
-        fieldset.updateLock = updateLock;
-        sections.push(fieldset);
-        const tab = button(pointPicker,legend.textContent,() => showGroup(sections.indexOf(fieldset)));
-        return fieldset;
+      const names = ['賣點','場景痛點','解決後的好處'];
+      const examples = ['腰部加了軟支撐條','久坐開會時褲頭會捲','起身時不用拉整褲頭'];
+      const pool = names.map(() => []);
+      function block(parent,cls) {
+        const node = document.createElement('div');
+        node.className = cls;
+        parent.append(node);
+        return node;
       }
-      groups.forEach(group => form.append(addGroup(group)));
-      const addGroupButton = button(tabs,'＋ 新增設計點',() => {
-        const fieldset = addGroup();
-        tabs.append(addGroupButton);
-        form.insertBefore(fieldset,saveButton);
-        showGroup(sections.length - 1);
-        progress.textContent = groupStatus(completeGroups(groupValues()),sections.length);
-        $('[name=solution]',fieldset).focus();
-      });
+      function entry(k,text='',pair=null) {
+        const row = {text,pair};
+        pool[k].push(row);
+        return row;
+      }
+      function reuse(k,text,pair) {
+        return pool[k].find(r=>r.text===text) || entry(k,text,pair);
+      }
+      function importGroup(g) {
+        const pairs = sceneRows(g).filter(p=>p.pain || p.scene);
+        const pains = pairs.map(p=>reuse(1,sceneLabel(p),p));
+        const links = new Map();
+        const benefits = benefitRows(g,pairs.filter(p=>p.pain)).filter(b=>b.text).map(b=>{
+          const row = reuse(2,b.text);
+          links.set(row,b.rows.map(p=>pains[pairs.indexOf(p)]));
+          return row;
+        });
+        const points = (g.sellingPoints || [g.solution]).filter(Boolean).map(t=>reuse(0,t));
+        for (const [scene,text] of g.localPains || []) if (text) reuse(1,sceneLabel({scene,pain:text}));
+        if (g.localEdit?.text) reuse(1,g.localEdit.text);
+        return {source:g,selected:[points,pains,benefits],links,originalPains:pains.slice()};
+      }
+      const sets = groups.map(importGroup);
+      (draft ? draft.unused : item.prepUnused)?.forEach((list,k)=>list.forEach(t=>reuse(k,t)));
+      let active = sets[draft?.active] ? draft.active : 0;
+      function spareRows() {
+        return pool.map((list,k)=>list.filter(r=>r.text.trim() && !sets.some(s=>s.selected[k].includes(r))).map(r=>r.text));
+      }
       function groupValues() {
-        return sections.map(group => {
-          const benefits = JSON.parse(group.querySelector('[name=benefits]').value);
-          const sceneDetails = JSON.parse(group.querySelector('[name=sceneDetails]').value);
-          return {
-            solution:group.querySelector('[name=solution]').value.trim(),
-            pain:sceneDetails.map(row => row.pain).filter(Boolean).join('\n'),
-            benefits,value:benefits.map(item => item.text).filter(Boolean).join('\n'),
-            scenes:[...new Set(sceneDetails.map(row => row.scene).filter(Boolean))],sceneDetails,sceneFormat:2,
-            ...JSON.parse(group.querySelector('[name=problems]').value)
-          };
+        return sets.map(({source,selected,links,originalPains})=>{
+          const [points,pains,perks] = selected.map((rows,k)=>pool[k].filter(r=>rows.includes(r) && r.text.trim()));
+          const sellingPoints = points.map(r=>r.text.trim());
+          const sceneDetails = pains.map(r=>{
+            const t = r.text.trim();
+            if (r.pair && sceneLabel(r.pair)===t) return r.pair;
+            const split = t.indexOf('｜');
+            return split>0 && split<t.length-1 ? {scene:t.slice(0,split),pain:t.slice(split+1)} : {scene:'',pain:t};
+          });
+          const benefits = perks.map(r=>{
+            // Keep existing partial mappings. Newly paired items apply to the whole selection.
+            const old = links.get(r);
+            const indices = pains.flatMap((p,i)=>!old || old.includes(p) || !originalPains.includes(p) ? [i] : []);
+            return {text:r.text.trim(),links:indices.length ? indices : pains.map((_,i)=>i)};
+          });
+          const {localPains,localEdit,localScene,localCleared,...prior} = source;
+          return {...prior,quickPrep:true,sellingPoints,solution:sellingPoints.join('、'),
+            sceneDetails,sceneFormat:2,scenes:[...new Set(sceneDetails.map(p=>p.scene).filter(Boolean))],
+            pain:sceneDetails.map(sceneLabel).join('\n'),benefits,value:benefits.map(b=>b.text).join('\n')};
         });
       }
-      function showGroup(index) {
-        sections.forEach((group,i) => {
-          group.hidden = i !== index;
-          group.updateLock();
-        });
-      }
+      const write = block(form,'tag-board');
+      const head = block(write,'tag-head');
+      const hint = line(write,'','muted');
+      const bank = block(write,'prep-bank');
+      const warning = line(write,'','tag-warning');
+      warning.setAttribute('role','status');
+      const summary = block(write,'tag-summary');
+      let pending = draft?.pending || null;
+      let grouping = draft?.selection?.map((texts,k)=>texts.map(t=>pool[k].find(r=>r.text===t)).filter(Boolean)) || null;
+      if (grouping && draft.newSet) active=sets.length;
       function captureDraft() {
-        const values = groupValues();
-        return {base:baseline,active:sections.findIndex(s => !s.hidden),groups:values.map((g,i) => ({
-          ...g,localCleared:sections[i].localCleared,solution:sections[i].querySelector('[name=solution]').value,
-          ...sections[i].querySelector('[data-prep-details]').draftExtras()
-        }))};
+        return {base:baseline,baseUnused,active,groups:groupValues(),unused:spareRows(),pending,
+          selection:grouping?.map(rows=>rows.map(r=>r.text)),newSet:active===sets.length};
+      }
+      function startGroup(index) {
+        if (!finishText()) return;
+        active=index;
+        grouping=sets[index]?.selected.map(rows=>rows.slice()) || [[],[],[]];
+        renderBoard();
+      }
+      function finishGroup() {
+        if (!finishText()) return false;
+        if (!grouping) return true;
+        const missing=names.filter((_,k)=>!grouping[k].length);
+        if (missing.length) {
+          warning.textContent='請再選取'+missing.join('、')+'。每類至少選一項。';
+          return false;
+        }
+        if (!sets[active]) sets.push(importGroup({}));
+        const set=sets[active];
+        if (grouping[1].length!==set.selected[1].length || grouping[1].some(r=>!set.selected[1].includes(r))) set.links.clear();
+        set.selected=grouping;
+        grouping=null;
+        renderBoard();
+        return true;
+      }
+      function finishText() {
+        if (!pending) return true;
+        const {k,original,value}=pending;
+        const old=pool[k].find(r=>r.text===original);
+        const lines=[...new Set(value.split(/\r?\n/).map(t=>t.trim()).filter(Boolean))];
+        if (!lines.length && !old) {pending=null;renderBoard();return true}
+        const problem=!lines.length?'請輸入內容或按取消。':
+          old && lines.length>1?'一次編輯一個標籤。':
+          !k && lines.some(t=>t.length>sellingPointLimit && t!==original)?'每個賣點限 15 字。':
+          old && pool[k].some(r=>r!==old && r.text===lines[0])?'已有相同的標籤。':'';
+        if (problem) {warning.textContent=problem;bank.querySelector('textarea').focus();return false}
+        if (old) old.text=lines[0];
+        else for (const t of lines) {
+          const row=reuse(k,t);
+          if (grouping && !grouping[k].includes(row)) grouping[k].push(row);
+        }
+        pending=null;
+        renderBoard();
+        return true;
+      }
+      function editText(k,row) {
+        if (!finishText()) return;
+        pending={k,original:row?.text,value:row?.text||''};
+        renderBoard();
+        bank.querySelector('textarea').focus();
+      }
+      function drawInput(col,k) {
+        const edit=block(col,'tag-edit');
+        const input=document.createElement('textarea');
+        input.rows=1;
+        input.placeholder=examples[k];
+        input.setAttribute('aria-label',names[k]);
+        input.value=pending.value;
+        input.oninput=()=>{pending.value=input.value;warning.textContent=''};
+        edit.append(input);
+        const commit=button(edit,pending.original?'更新':'新增',()=>finishText());
+        commit.className='primary';
+        const cancel=button(edit,'取消',()=>{pending=null;renderBoard()});
+        input.onkeydown=e=>{
+          if (e.isComposing || e.keyCode===229) return;
+          if (e.key==='Enter' && !e.shiftKey) {e.preventDefault();commit.click()}
+          if (e.key==='Escape') {e.preventDefault();cancel.click()}
+        };
+        if (pending.original) {
+          const row=pool[k].find(r=>r.text===pending.original);
+          const used=sets.filter(s=>s.selected[k].includes(row));
+          if (used.length) line(col,'修改會套用到使用這個標籤的 '+used.length+' 組。','muted');
+          button(edit,'刪除',()=>{
+            if (!confirm('刪除「'+row.text+'」'+(used.length?'並從 '+used.length+' 組移除':'')+'？'))return;
+            used.forEach(s=>s.selected[k]=s.selected[k].filter(r=>r!==row));
+            pool[k].splice(pool[k].indexOf(row),1);
+            pending=null;
+            renderBoard();
+          }).className='tag-delete';
+        }
+      }
+      function renderBoard() {
+        head.replaceChildren();
+        bank.replaceChildren();
+        summary.replaceChildren();
+        warning.textContent='';
+        const title=document.createElement('strong');
+        head.append(title);
+        const blank=sets.length===1 && sets[0].selected.every(list=>!list.length);
+        if (grouping) {
+          title.textContent='第 '+(active+1)+' 組';
+          button(head,'取消',()=>{grouping=null;active=0;renderBoard()});
+          button(head,'完成分組',finishGroup).className='primary';
+          hint.textContent='直接點選下方標籤，每類可複選。再點一次取消。';
+        } else {
+          title.textContent='商品標籤';
+          button(head,blank?'分組':'＋ 新增分組',()=>startGroup(blank?0:sets.length)).className='primary';
+          hint.textContent='點標籤可修改文字，按「分組」搭配標籤。同一項可重複使用。';
+        }
+        names.forEach((name,k)=>{
+          const col=block(bank,'tag-kind');
+          const label=document.createElement('strong');
+          label.textContent=name+(grouping?' · 已選 '+grouping[k].length:!k?'（每項限 15 字）':'');
+          col.append(label);
+          const tags=block(col,'actions');
+          pool[k].forEach((row,i)=>{
+            const chip=button(tags,row.text,()=>{
+              if (!grouping) return editText(k,row);
+              const list=grouping[k],at=list.indexOf(row);
+              if (at<0) list.push(row); else list.splice(at,1);
+              renderBoard();
+              bank.children[k].querySelectorAll('.prep-chip')[i].focus({preventScroll:true});
+            });
+            chip.className='prep-chip';
+            chip.setAttribute('aria-label',row.text);
+            if (grouping) chip.setAttribute('aria-pressed',String(grouping[k].includes(row)));
+          });
+          if (pending?.k===k) drawInput(col,k);
+          else {
+            const add=button(tags,'＋ 新增',()=>editText(k));
+            add.className='tag-add';
+            add.setAttribute('aria-label','新增'+name);
+          }
+        });
+        if (grouping || blank) return;
+        sets.forEach((s,i)=>{
+          const group=block(summary,'tag-group');
+          const desc=block(group,'');
+          const label=document.createElement('strong');
+          label.textContent='第 '+(i+1)+' 組';
+          desc.append(label);
+          line(desc,s.selected.map((rows,k)=>rows.map(r=>r.text).join('、')||'待選'+names[k]).join(' → '),'tag-description');
+          button(group,'編輯',()=>startGroup(i)).setAttribute('aria-label','編輯第 '+(i+1)+' 組');
+          button(group,'移除',()=>{
+            if (!confirm('移除第 '+(i+1)+' 組？標籤仍會保留。'))return;
+            sets.splice(i,1);
+            if (!sets.length)sets.push(importGroup({}));
+            active=0;renderBoard();
+          }).setAttribute('aria-label','移除第 '+(i+1)+' 組');
+        });
       }
       function preview() {
         const values = groupValues();
         updateVersion(values);
         progress.textContent = groupStatus(completeGroups(values),values.length);
       }
-      showGroup(sections[draft?.active] ? draft.active : 0);
+      renderBoard();
       preview();
       let storedProduct = draft ? baseline : JSON.stringify(groupValues());
-      let last = JSON.stringify(captureDraft().groups);
+      let last = JSON.stringify(captureDraft());
       function edited() {
         const data = captureDraft();
-        const serialized = JSON.stringify(data.groups);
+        const serialized = JSON.stringify(data);
         if (serialized === last) return;
         dirty = true;
         discard.hidden = false;
@@ -2029,35 +2182,26 @@
         if (e.target.closest('button') && !tools.contains(e.target) && e.target !== saveButton) edited();
       });
       const saveButton = button(form,'儲存備播內容',() => {
+        if (!finishGroup()) {edited();return}
+        edited();
         const values = groupValues();
-        if (values.length === 1 && sections[0].localCleared && !values[0].solution && !values[0].pain && !values[0].value && !values[0].problems?.length) values.pop();
-        const tooLong = values.findIndex((group,i) => group.solution.length > sellingPointLimit &&
-          group.solution !== sections[i].originalSolution);
-        if (tooLong >= 0) {
-          showGroup(tooLong);
-          sections[tooLong].querySelector('[name=solution]').focus();
-          $('#message').textContent = '請將第 ' + (tooLong + 1) + ' 組賣點精簡至 15 字內。';
-          return;
+        if (values.length===1 && !values[0].solution && !values[0].pain && !values[0].value) {
+          if (baseline !== '[]' && !confirm('清除已儲存的分組？填寫區的內容仍會保留。')) return;
+          values.pop();
         }
-        const missing = values.findIndex(group => !group.solution);
+        const missing = values.findIndex(g => !g.solution);
         if (missing >= 0) {
-          showGroup(missing);
-          sections[missing].querySelector('[name=solution]').focus();
-          $('#message').textContent = '請先填寫第 ' + (missing + 1) + ' 組賣點。';
+          startGroup(missing);
+          warning.textContent = '請為第 ' + (missing+1) + ' 組點選賣點，或移除空白組。';
+          bank.querySelector('button').focus();
           return;
         }
-        for (const [index,section] of sections.entries()) {
-          const pending = section.querySelector('[data-prep-details]').checkPainDraft();
-          if (!pending) continue;
-          showGroup(index);
-          pending.focus();
-          $('#message').textContent = '請先完成痛點的加入或修改，再儲存備播內容。';
-          return;
-        }
+        const unused = spareRows();
         const finished = completeGroups(values);
         if (change(data => {
           const current = findPrepAssignment(Object.values(data.assignments),item.person,prepSku(item.product));
-          if (JSON.stringify(groupsFor(current || {})) !== baseline &&
+          if ((JSON.stringify(groupsFor(current || {})) !== baseline ||
+               JSON.stringify(current?.prepUnused || []) !== baseUnused) &&
               !confirm('這個貨號已經有新版。確定要用目前的草稿取代新版嗎？取消會保留草稿。')) return false;
           const id = current?.id || item.id || JSON.stringify([item.product,item.person]);
           const previous = data.assignments[id];
@@ -2068,23 +2212,24 @@
             const old = data.logs[hostDayId(item.person,date)]?.hostWork?.products || [];
             writeHostDay(data,item.person,date,{products:[...new Set([...old,item.product])]});
           }
-          const record = {...previous,id,person:item.person,product:item.product,prepDate:changed ? date : previous?.prepDate,groups:values,tried:current?.tried ?? check.checked};
+          const record = {...previous,id,person:item.person,product:item.product,prepDate:changed ? date : previous?.prepDate,groups:values,prepUnused:unused,tried:current?.tried ?? check.checked};
           check.checked = record.tried;
           data.assignments[id] = record;
 
-        },'已儲存 '+savedGroups68(values)+'/'+values.length+' 組，備播完成 ' + finished + '/' + values.length + ' 組。')) {
+        },!values.length ? '已儲存填寫區，尚未分組。' : '已儲存 '+savedGroups68(values)+'/'+values.length+' 組，備播完成 ' + finished + '/' + values.length + ' 組。')) {
           team?.resetPrep();
           dirty = false;
           baseline = storedProduct = JSON.stringify(values);
-          last = JSON.stringify(captureDraft().groups);
+          baseUnused = JSON.stringify(unused);
+          last = JSON.stringify(captureDraft());
           discard.hidden = restore.hidden = true;
           localStorage.removeItem(draftId);
-          notice.textContent = '已儲存，團隊同步後其他主播即可查看。';
+          notice.textContent = values.length ? '已儲存，團隊同步後其他主播即可查看。' : '填寫區已儲存，尚未分組。';
           article.updatePeers(read(),true);
           redrawPrepPhotos();
           savedSnapshot = JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
           progress.textContent = '已儲存 '+savedGroups68(values)+'/'+values.length+' 組 · 完整 '+finished+' 組';
-          if (finished < values.length) showGroup(values.findIndex(group => completeGroups([group]) === 0));
+
           renderTodayWork();
           renderMyHistory(read());
         }
@@ -3801,8 +3946,8 @@
       $('nav').hidden = true;
     }
   </script>
-  <script src="journal-products.js?v=6110"></script>
-  <script src="muro-journal6.js?v=6210"></script>
+  <script src="journal-products.js?v=20261229"></script>
+  <script src="muro-journal6.js?v=20261229"></script>
 </body>
 </html>
 
