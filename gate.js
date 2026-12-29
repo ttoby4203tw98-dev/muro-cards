@@ -5,9 +5,26 @@ const stagingKey='muro-team-google-approval-test-v1';
 if(!localStorage.getItem(storageKey)&&localStorage.getItem(stagingKey))localStorage.setItem(storageKey,localStorage.getItem(stagingKey));
 localStorage.removeItem(stagingKey);
 localStorage.removeItem('muro-gate');
-function enableSync(){
- const key=Object.keys(localStorage).find(k=>/^muro-work-v2-[a-f0-9]+$/i.test(k));
- if(key)window.muroWorkLogin=()=>localStorage.getItem(key);
+function enableSync(me){
+ const current=localStorage.getItem(storageKey);
+ const canonical=s=>{const n=String(s||'').normalize('NFKC').trim().toLowerCase();return new Map([['曉惠','曉慧'],['秋悦','秋悅'],['诺诺','諾諾'],['joanne','小美'],['neveah','阿琳']]).get(n)||n};
+ const same=s=>canonical(s)===canonical(me.name);
+ const rights=me.rights||me.roles||[];
+ window.muroUser=Object.freeze({id:me.id,name:me.name,admin:!!me.admin,roles:Object.freeze([...rights]),same,can:r=>!!me.admin||rights.includes(r)});
+ window.muroSession=()=>localStorage.getItem(storageKey)===current?current:null;
+ window.muroLogout=async()=>{
+  if(!current||!window.muroSession())return location.replace('team.html');
+  try{
+   const pending=JSON.parse(localStorage.getItem('muro-work-log-v1:'+me.id)||'{}').teamSync?.pending;
+   if(pending&&Object.keys(pending).length&&!confirm('有工作尚未同步。登出後，請在這台電腦用同一帳號登入繼續同步。確定登出？'))return;
+  }catch{}
+  window.google?.accounts?.id?.disableAutoSelect?.();
+  document.documentElement.style.visibility='hidden';
+  localStorage.removeItem(storageKey);
+  try{const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({op:'logout',session:current}),signal:AbortSignal.timeout(8000),keepalive:true});if(!res.ok)throw Error()}
+  catch{alert('已從這台裝置登出。網路中斷，無法確認伺服器已撤銷登入。')}
+  finally{location.replace('team.html')}
+ };
 }
 const home=()=>location.replace(new URL('team.html',location.href).href);
 const token=localStorage.getItem(storageKey);
@@ -19,7 +36,7 @@ if(!source||!token){
 }
 const status=document.getElementById('muro-status');
 const ownerOnly=/\/(finance|boss)\.html$/i.test(location.pathname);
-let loaded=false,busy=false;
+let memberRev,loaded=false,busy=false;
 async function verify(){
  if(busy)return;
  busy=true;
@@ -31,17 +48,26 @@ async function verify(){
   if(token!==localStorage.getItem(storageKey)||result.me?.state!=='active'||(ownerOnly&&!result.me.admin)){
    document.documentElement.style.display='none';home();return;
   }
+  if(!result.me.admin&&location.pathname.endsWith('/work-log.html')&&!(result.me.rights||result.me.roles||[]).length){home();return}if(loaded&&(window.muroUser?.id!==result.me.id||memberRev!==result.me.rev)){location.reload();return}
+  memberRev=result.me.rev;
   if(loaded){document.getElementById('muro-offline')?.remove();document.documentElement.style.removeProperty('visibility');return}
   const html=source.defaultValue;
   loaded=true;
   document.open();
-  enableSync();
+  enableSync(result.me);
   addEventListener('storage',e=>{if(!e.key||e.key===storageKey){document.documentElement.style.display='none';home()}});
-  addEventListener('pageshow',e=>{if(e.persisted)verify()});
+  addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)verify()});
   setInterval(()=>{if(!document.hidden)verify()},60000);
   document.write(html);
   document.close();
+  if(/\/(work-log|punch)\.html$/.test(location.pathname)){
+   const mountAccount=()=>{const row=document.createElement('div');row.style.cssText='display:flex;gap:16px;align-items:center;justify-content:center;background:#502f3e;color:white;font-size:14px;padding:8px';
+   row.textContent='目前登入　'+result.me.name;
+   const out=document.createElement('button');out.textContent='登出 MURO';out.type='button';
+   out.style.cssText='width:auto;background:transparent;border:1px solid #fff9;border-radius:18px;color:white;padding:4px 12px;font-size:14px;cursor:pointer';
+   out.onclick=window.muroLogout;row.append(out);document.body.prepend(row)};if(document.body)mountAccount();else document.addEventListener('DOMContentLoaded',mountAccount,{once:true});
+  }
  }catch{
   if(loaded){
    document.documentElement.style.visibility='hidden';

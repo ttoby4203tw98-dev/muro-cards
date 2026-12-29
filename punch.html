@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google2"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 
@@ -89,7 +89,7 @@
 
 <div class="wrap">
   <div class="card">
-    <div class="flabel">我是誰</div>
+    <div class="flabel">打卡人員</div>
     <div class="optrow" id="whoRow"></div>
     <div class="btnrow">
       <button type="button" class="punch b-in" id="btnIn">打卡</button>
@@ -156,7 +156,7 @@
   <p class="manager-status" id="managerStatus" role="status"></p>
 </dialog>
 
-<script src="muro-today-work.js?v=auto-complete"></script>
+<script src="today-google.js?v=1"></script>
 <script src="muro-options.js?v=shifts1"></script>
 <script>
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
@@ -232,11 +232,8 @@ setInterval(tick,1000);tick();
 
 function buildWho(){
   var r=document.getElementById('whoRow');r.innerHTML='';
-  PEOPLE.forEach(function(n){
-    var b=document.createElement('button');b.className='opt s-p'+pidx(n)+(who===n?' on':'');b.textContent=personLabel(n);
-    b.onclick=function(){who=n;window.refreshMuroRound?.();[].forEach.call(r.children,function(x){x.classList.remove('on');});b.classList.add('on');hideMsg();};
-    r.appendChild(b);
-  });
+  who=PEOPLE.find(n=>window.muroUser.same(n)||window.muroUser.same(personLabel(n)))||null;
+  r.textContent=who?personLabel(who):'登入姓名尚未對應打卡名冊，請主管確認工作姓名。';
 }
 function hideMsg(){
   document.getElementById('msg').className='';
@@ -505,6 +502,6 @@ document.getElementById('recordPerson').onchange=function(){recWho=this.value||n
 loadRecords();
 setInterval(loadRecords,60000);
 </script>
-<script src="muro-learn.js?v=cloud2"></script></body>
+<script src="learn-google.js?v=1"></script></body>
 </html>
 </textarea></body></html>

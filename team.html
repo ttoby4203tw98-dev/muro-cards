@@ -250,7 +250,7 @@
     load().catch(function(){});
   })();
 </script>
-<script src="muro-today-work.js?v=auto-complete"></script>
+<script src="today-google.js?v=1"></script>
 <script>
   function refreshWorkReminder() {
     if (!window.MuroTodayWork) return;
@@ -263,7 +263,7 @@
   window.addEventListener('pageshow',refreshWorkReminder);
   window.addEventListener('storage',refreshWorkReminder);
 </script>
-<script src="muro-learn.js?v=cloud2"></script></template>
+<script src="learn-google.js?v=1"></script></template>
 <script>(()=>{const roles = {host:'主播',control:'中控',assistant:'營運助理'};
 
 const states={new:'尚未綁定',pending:'待審核',active:'已開通',rejected:'未通過',disabled:'已停權',released:'已解除綁定'};
@@ -378,7 +378,7 @@ const stagingKey='muro-team-google-approval-test-v1';
 if(!localStorage.getItem(storageKey)&&localStorage.getItem(stagingKey))localStorage.setItem(storageKey,localStorage.getItem(stagingKey));
 localStorage.removeItem(stagingKey);
 localStorage.removeItem('muro-gate');
-function enableSync(me){const legacy=Object.keys(localStorage).find(k=>/^muro-work-v2-[a-f0-9]+$/i.test(k));if(legacy)window.muroWorkLogin=()=>localStorage.getItem(legacy);
+function enableSync(me){
  const current=localStorage.getItem(storageKey);
  const canonical=s=>{const n=String(s||'').normalize('NFKC').trim().toLowerCase();return new Map([['曉惠','曉慧'],['秋悦','秋悅'],['诺诺','諾諾'],['joanne','小美'],['neveah','阿琳']]).get(n)||n};
  const same=s=>canonical(s)===canonical(me.name);
@@ -445,7 +445,7 @@ async function renderHome(data){
  }
  for(const src of scripts){
   if(!data.me.admin&&src.textContent.includes('muro-personal-report'))continue;
-  if(src.getAttribute('src')?.startsWith('muro-learn.js')&&!window.muroWorkLogin)continue;
+  if(src.getAttribute('src')?.startsWith('muro-learn.js')&&!window.muroSession)continue;
   const tag=document.createElement('script');
   if(src.src){
    const loaded=new Promise(resolve=>{tag.onload=tag.onerror=resolve});

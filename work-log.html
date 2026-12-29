@@ -1,11 +1,11 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google2"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
 <html lang="zh-Hant">
 <head>
   
   <script src="muro-options.js?v=2"></script>
   <script src="card-goods.js"></script>
   <script src="prep-catalog.js?v=photos"></script>
-  <script src="muro-today-work.js?v=auto-complete"></script>
+  <script src="today-google.js?v=1"></script>
 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -396,7 +396,7 @@
     const demoRoles = {'demo-host':'host','demo-host-b':'host','demo-control':'control','demo-assistant':'assistant'};
     const roster = window.workLogRoster;
     const isTeam = window.workLogUsesTeam === true;
-    const key = isTeam ? 'muro-work-log-v1' : 'muro-work-log-demo-v1';
+    const account=window.muroUser;const key = isTeam ? 'muro-work-log-v1:'+account.id : 'muro-work-log-demo-v1';
     const staff = $('#staff');
     const log = $('#log');
     let people = isTeam ? [] : demoPeople;
@@ -411,7 +411,7 @@
     let team, editingSnapshot;
     // Team records only. Device settings, KPI data and login details never enter the queue.
     function teamSync(endpoint) {
-      const authKey = key + '-session-v2';
+      
       const status = $('#team-state'), conflicts = $('#team-conflicts');
       let running = false, again = false, timer;
       const tables = ['assignments','logs'];
@@ -439,7 +439,7 @@
         }
       }
       function schedule() {
-        if (localStorage.getItem(authKey)) status.textContent = '等待 Google 同步…';
+        if (window.muroSession()) status.textContent = '等待 Google 同步…';
         clearTimeout(timer);
         timer = setTimeout(() => sync(),400);
       }
@@ -499,13 +499,7 @@
       }
       async function sync() {
         if (running) { again = true; return; }
-        const token = localStorage.getItem(authKey);
-        const password = token ? undefined : window.muroWorkLogin?.();
-        if (!token &amp;&amp; !password) {
-          status.textContent = '此裝置尚未連結舊版同步服務，日誌僅儲存在本機。';
-          return;
-        }
-        running = true;
+        const session=window.muroSession();if(!session)return;running = true;
         try {
           status.textContent = '正在與 Google 同步…';
           const before = read(), base = setup(before);
@@ -518,18 +512,18 @@
             return {k,uid,rev:base.versions[k] || 0,value:before[table][id] ?? null};
           });
           // Send only the latest status per installation, never queue a history of heartbeats.
-          const pulse=window.journalPresence?.outgoing();
+          const pulse=account.can('control')&amp;&amp;window.journalPresence?.outgoing();
           if(pulse&amp;&amp;writes.length<20)writes.push({...pulse,rev:base.versions[pulse.k]||0});
           const response = await fetch(endpoint,{method:'POST',credentials:'omit',
             headers:{'Content-Type':'text/plain;charset=utf-8'},
-            body:encode({token,password,cursor:base.cursor,writes}),signal:AbortSignal.timeout(45000)});
+            body:encode({session,cursor:base.cursor,writes}),signal:AbortSignal.timeout(45000)});
           const result = await response.json();
           if (result.error === 'auth') {
-            localStorage.removeItem(authKey);
-            if (token) { again = true; return; }
+            location.replace("team.html");
             status.textContent = '團隊驗證未通過，請聯絡管理者確認連線設定。紀錄已保留。';
             return;
           }
+          if(result.error==='forbidden'){status.textContent='有一筆變更不符合目前職務或填寫人，尚未同步。請聯絡主管。';return}
           if (result.error === 'size' || result.error === 'format') {
             if(pulse&amp;&amp;writes.some(w=>w.k===pulse.k)){
               window.journalPresence.reject();again=true;return;
@@ -538,7 +532,7 @@
             return;
           }
           if (!response.ok || !result.ok) throw Error();
-          if (result.token) localStorage.setItem(authKey,result.token);
+          if(!window.muroSession())return;
           if (!before.kpiLastSync || Date.now() - before.kpiLastSync > 10*60000) syncGoogleKpis();
 
           const data = read(), state = setup(data);
@@ -593,7 +587,7 @@
       $('#team-retry').onclick = () => sync();
       window.addEventListener('online',schedule);
       document.addEventListener('visibilitychange',() => { if (!document.hidden) schedule(); });
-      setInterval(() => { if (!document.hidden &amp;&amp; window.muroWorkLogin?.()) sync(); },90000);
+      setInterval(() => { if (!document.hidden &amp;&amp; window.muroSession()) sync(); },90000);
       schedule();
       return {track,schedule,sync,resetPrep:() => prepDirty = false};
     }
@@ -3636,7 +3630,7 @@
     }
     async function fetchSessions67() {
       if (kpiLoading) return;
-      const token = localStorage.getItem(key + '-session-v2');
+      const token = window.muroSession();
       if (!token) { $('#live67').textContent='直播場次表 · 等待團隊登入，請稍後再試'; team?.schedule(); return; }
       kpiLoading = true;
       kpiError = '';
@@ -3645,7 +3639,7 @@
       try {
         const response = await fetch(teamEndpoint,{method:'POST',credentials:'omit',
           headers:{'Content-Type':'text/plain;charset=utf-8'},signal:AbortSignal.timeout(45000),
-          body:JSON.stringify({action:'liveKpi',token})});
+          body:JSON.stringify({action:'liveKpi',session:token})});
         const result = await response.json();
         if (!response.ok || !result.ok || !Array.isArray(result.table)) throw Error();
         const {rows,skipped} = parseKpiTable(result.table,result.year);
@@ -3864,8 +3858,12 @@
       });
     }
 
-    function setRolePeople(current) {
-      const entries = peopleFor(role);
+    function myEntry(r){
+ const pair=peopleFor(r).find(([id,n])=>account.same(id)||account.same(n))||people.find(([id,n])=>account.same(id)||account.same(n));
+ return [pair?.[0]||account.name,account.name];
+}
+function setRolePeople(current) {
+      const entries = account.admin ? peopleFor(role) : [myEntry(role)];
       const preferences = read().preferences;
       const preferred = current || preferences.personByRole?.[role] || preferences.lastPerson;
       options($('#person'),entries,preferred);
@@ -3903,6 +3901,7 @@
     for (const tab of tabs) {
       tab.onclick = () => {
         const page = tab.dataset.page;
+        if(!account.can(page))return;
         const managerView = page === 'manager';
         if (tab.getAttribute('aria-pressed') === 'true') return;
         $('#manager').hidden = !managerView;
@@ -3921,7 +3920,7 @@
       if (!window.MuroTodayWork || !new URLSearchParams(location.search).has('today')) return;
       const state = MuroTodayWork.read();
       const latest = state.people[state.latest];
-      if (!latest) return;
+      if (!latest||!account.admin&amp;&amp;!account.same(state.latest)) return;
       const member = people.find(([id,name]) => id === state.latest || name === latest.name);
       if (!member) return;
       const eligible = Object.keys(roles).filter(item => peopleFor(item).some(([id]) => id === member[0]));
@@ -3935,6 +3934,11 @@
     }
 
     try {
+      for(const t of tabs){if(!account.can(t.dataset.page)){t.hidden=true;t.disabled=true;t.style.display='none'}}
+      if(!account.admin){
+        role=account.roles[0];tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.page===role)));
+        document.querySelector('[data-page]').parentElement.style.gridTemplateColumns='repeat('+account.roles.length+',1fr)';
+      }
       setPeople(people);
       if (isTeam) $('#back').hidden = false;
       if (roster) {
@@ -3964,7 +3968,7 @@
     }
   </script>
   <script src="journal-products.js?v=20261229"></script>
-  <script src="muro-journal6.js?v=6250"></script>
+  <script src="journal-google.js?v=1"></script>
 </body>
 </html>
 
