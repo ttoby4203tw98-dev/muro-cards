@@ -83,7 +83,7 @@
   .prog .rf{border:1px solid var(--line);background:none;border-radius:99px;padding:1px 9px;margin-left:6px;font:inherit;color:var(--rose);cursor:pointer}
   .prog .rf:disabled{opacity:.5}
 </style>
-</head>
+<link rel="stylesheet" href="muro-learn.css"></head>
 <body>
 <div class="hero">
   <div class="wrap" style="padding-bottom:0">
@@ -96,39 +96,25 @@
 <div class="wrap">
   <nav class="grid">
     <section class="prog" id="prog" hidden></section>
-    <a class="card" href="https://ttoby4203tw98-dev.github.io/muro-cards/punch.html">
+    <a class="card" href="punch.html?v=learn1">
       <div class="ico c1">⏰</div>
-      <div><b>暮若打卡</b><small>上班・下班打卡・今日狀況・打卡紀錄</small></div>
+      <div><b>暮若打卡</b><small>上班打卡後，來挑戰每日 1～2 題</small></div>
       <div class="arrow">›</div>
     </a>
+    <div id="muro-round" hidden></div>
     <a class="card" href="work-log.html">
       <div class="ico c4" aria-hidden="true">📋</div>
       <div><b>工作日誌</b><small id="home-work-status">主播備播・直播流程・複盤</small></div>
       <div class="arrow">›</div>
     </a>
-    <a class="card" href="https://ttoby4203tw98-dev.github.io/muro-cards/shapewear-host.html">
+    <a class="card" href="muro-hub.html">
       <div class="ico c4">📖</div>
-      <div><b>塑身知識</b><small>主播述品・結構怎麼講・尺寸怎麼帶・合規紅線(繁／簡切換)</small></div>
-      <div class="arrow">›</div>
-    </a>
-    <a class="card" href="shapewear-exam.html">
-      <div class="ico c4" aria-hidden="true">📝</div>
-      <div><b>塑身知識測驗</b><small>選姓名・輸入開卷密碼・交卷看成績</small></div>
+      <div><b>MURO 智庫</b><small>塑身・面料・版型・直播・洗護售後</small></div>
       <div class="arrow">›</div>
     </a>
     <a class="card" href="https://ttoby4203tw98-dev.github.io/muro-cards/shipping.html">
       <div class="ico c5">📦</div>
       <div><b>每日出貨流程</b><small>同步・驗貨・出貨・採購・每步打勾留紀錄</small></div>
-      <div class="arrow">›</div>
-    </a>
-    <a class="card" href="https://ttoby4203tw98-dev.github.io/muro-cards/weekly.html">
-      <div class="ico c2">📊</div>
-      <div><b>每週資訊</b><small>每日對照・市場痛點・商品情報(繁／簡切換)</small></div>
-      <div class="arrow">›</div>
-    </a>
-    <a class="card" href="https://ttoby4203tw98-dev.github.io/muro-cards/week.html">
-      <div class="ico c3">🎯</div>
-      <div><b>週一營運會</b><small>會前數據・本週三件事・試品追蹤</small></div>
       <div class="arrow">›</div>
     </a>
     <a class="card" href="https://ttoby4203tw98-dev.github.io/muro-cards/calendar.html?v=2">
@@ -141,11 +127,6 @@
       <div><b>售後判斷</b><small>退換貨決策樹・話術・雷區</small></div>
       <div class="arrow">></div>
     </a>
-    <a class="card" href="https://ttoby4203tw98-dev.github.io/muro-cards/finance.html">
-      <div class="ico c2">📊</div>
-      <div><b>財務總覽</b><small>收支・錢包餘額・支出結構（需密碼）</small></div>
-      <div class="arrow">›</div>
-    </a>
   </nav>
 
   <section class="howto">
@@ -156,6 +137,28 @@
     </ol>
   </section>
 
+  <div id="private-shortcut"></div>
+  <script>
+  (function(){
+    const storageKey='muro-personal-report';
+    const box=document.getElementById('private-shortcut');
+    try{
+      const match=location.hash.match(/^#report=(page_[a-f0-9]{32})(?:,([a-f0-9-]{36}))?$/);
+      if(match){localStorage.setItem(storageKey,match[1]);if(match[2])localStorage.setItem(storageKey+'-chat',match[2]);history.replaceState(null,'',location.pathname)}
+      const page=localStorage.getItem(storageKey);
+      if(!/^page_[a-f0-9]{32}$/.test(page))return;
+      const link=document.createElement('a');link.href='https://chatgpt.com/space/'+page;link.className='card';link.style.marginTop='16px';link.rel='noreferrer';link.target='_blank';
+      link.textContent='🔒 A01 專案台帳 ↗';
+      const chat=localStorage.getItem(storageKey+'-chat');
+      if(/^[a-f0-9-]{36}$/.test(chat)){
+        const report=link.cloneNode();report.href='https://chatgpt.com/c/'+chat;report.textContent='🔒 A01 營運報告 ↗';box.append(report)
+      }
+      const remove=document.createElement('button');remove.textContent='移除此裝置捷徑';remove.style.cssText='border:0;background:none;color:#754554;padding:12px';
+      remove.onclick=()=>{localStorage.removeItem(storageKey);localStorage.removeItem(storageKey+'-chat');box.replaceChildren()};
+      box.append(link,remove)
+    }catch{}
+  })();
+  </script>
   <footer>MURO 暮若 © 2026</footer>
 </div>
 
@@ -226,5 +229,5 @@
   window.addEventListener('pageshow',refreshWorkReminder);
   window.addEventListener('storage',refreshWorkReminder);
 </script>
-</body>
+<script src="muro-learn.js"></script></body>
 </html>

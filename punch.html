@@ -78,7 +78,7 @@
   .manager .fopt{margin:4px 6px 4px 0;}
   .manager-status{min-height:1.6em;font-size:14px;color:var(--plum2);margin-top:5px;}
 </style>
-</head>
+<link rel="stylesheet" href="muro-learn.css"></head>
 <body>
 
 <div class="top">
@@ -95,6 +95,7 @@
       <button type="button" class="punch b-in" id="btnIn">打卡</button>
     </div>
     <div id="msg" role="status"></div>
+    <div id="muro-round" hidden></div>
     <a id="confirmTodayWork" href="work-log.html?today=1" class="fopt" style="margin-top:10px" hidden>查看今日工作</a>
   </div>
 
@@ -232,7 +233,7 @@ function buildWho(){
   var r=document.getElementById('whoRow');r.innerHTML='';
   PEOPLE.forEach(function(n){
     var b=document.createElement('button');b.className='opt s-p'+pidx(n)+(who===n?' on':'');b.textContent=personLabel(n);
-    b.onclick=function(){who=n;[].forEach.call(r.children,function(x){x.classList.remove('on');});b.classList.add('on');hideMsg();};
+    b.onclick=function(){who=n;window.refreshMuroRound?.();[].forEach.call(r.children,function(x){x.classList.remove('on');});b.classList.add('on');hideMsg();};
     r.appendChild(b);
   });
 }
@@ -336,6 +337,7 @@ function doPunch(selected,place){
     else{showMsg('bad','打卡失敗，請再試一次');}
     if(t.indexOf('ok')===0 || t.indexOf('dup')===0){
       window.MuroTodayWork?.arrival(selected,personLabel(selected));
+      window.refreshMuroRound?.();
       workLink.textContent=window.MuroTodayWork?.read().people[selected]?.completed?'已完成今日工作':'查看今日工作';
       workLink.hidden=false;
     }
@@ -502,5 +504,5 @@ document.getElementById('recordPerson').onchange=function(){recWho=this.value||n
 loadRecords();
 setInterval(loadRecords,60000);
 </script>
-</body>
+<script src="muro-learn.js"></script></body>
 </html>
