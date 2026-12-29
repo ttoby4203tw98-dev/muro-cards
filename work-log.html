@@ -1,7 +1,7 @@
-<!doctype html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
 <html lang="zh-Hant">
 <head>
-  <script src="gate.js"></script>
+  
   <script src="muro-options.js?v=2"></script>
   <script src="card-goods.js"></script>
   <script src="prep-catalog.js?v=photos"></script>
@@ -310,7 +310,7 @@
             <label>商品貨號<input name="sku" maxlength="80"></label>
             <label>直播價（可留空）<input name="price" type="number" min="0" step="1"></label>
           </div>
-          <label>使用條件<textarea name="conditions" maxlength="600" placeholder="寫滿額門檻、適用品項、怎麼領或怎麼送" required></textarea></label>
+          <label>使用條件<textarea name="conditions" maxlength="600" placeholder="寫滿額門檻、適用品項、怎麼領或怎麼送" required>&lt;/textarea></label>
           <div class="actions"><button type="submit" class="primary">新增</button><button type="button" id="muro-offer-cancel" hidden>取消編輯</button></div>
         </form>
         <p id="offer-status" class="muted" role="status"></p>
@@ -324,7 +324,7 @@
         <details><summary>手動匯入直播數據</summary>
           <form id="kpi-import">
             <label>數據年份<input name="year" type="number" min="2000" max="2099" required></label>
-            <label>貼上「直播數據」月份分頁的 A:W 欄（含表頭）<textarea name="rows" required placeholder="複製場次資料列後貼在這裡"></textarea></label>
+            <label>貼上「直播數據」月份分頁的 A:W 欄（含表頭）<textarea name="rows" required placeholder="複製場次資料列後貼在這裡">&lt;/textarea></label>
             <button type="submit" class="primary">匯入場次</button>
           </form>
         </details>
@@ -418,7 +418,7 @@
       const encode = JSON.stringify;
       let prepDirty = false;
       $('#my-tasks').addEventListener('input',() => prepDirty = true);
-      $('#my-tasks').addEventListener('click',e => { if (e.target.closest('button') && !e.target.closest('.version-bar') && !e.target.hasAttribute('data-prep-save')) prepDirty = true; });
+      $('#my-tasks').addEventListener('click',e => { if (e.target.closest('button') &amp;&amp; !e.target.closest('.version-bar') &amp;&amp; !e.target.hasAttribute('data-prep-save')) prepDirty = true; });
       function setup(data) {
         if (!data.teamSync) {
           data.teamSync = {cursor:0,versions:{},pending:{},conflicts:{}};
@@ -463,7 +463,7 @@
             const value = local ? data[table][id] : remote.value;
             line(box,local ? '這台裝置' : 'Google 共用版');
             if (!value) line(box,'已移除');
-            else if (value.role==='offer'&&value.offer) offerDetails(card(box,value.offer.title,offerTypes[value.offer.type]),value.offer);
+            else if (value.role==='offer'&amp;&amp;value.offer) offerDetails(card(box,value.offer.title,offerTypes[value.offer.type]),value.offer);
             else if (table === 'logs') logCard(box,value,true);
             else taskCard(box,value,true);
             button(box,local ? '以本機版本更新團隊' : '採用 Google 版本',() => {
@@ -485,10 +485,10 @@
       function refresh(data) {
         renderMuroOffers(teamOffers(data));
         redrawPrepPhotos();
-        if (role === 'host' && !prepDirty && !optionDialog.open && $('#manager').hidden && $('#product-choice').value) {
+        if (role === 'host' &amp;&amp; !prepDirty &amp;&amp; !optionDialog.open &amp;&amp; $('#manager').hidden &amp;&amp; $('#product-choice').value) {
           const sku = $('#product-choice').value, person = $('#person').value;
           const item = findPrepAssignment(Object.values(data.assignments),person,sku);
-          if (item && person && !$('#my-tasks').firstElementChild?.isEditing?.()) list($('#my-tasks'),[{...item,person,product:sku}],'',taskCard);
+          if (item &amp;&amp; person &amp;&amp; !$('#my-tasks').firstElementChild?.isEditing?.()) list($('#my-tasks'),[{...item,person,product:sku}],'',taskCard);
         }
         showPeers(data);
         if (!$('#manager').hidden) renderManager();
@@ -501,8 +501,8 @@
         if (running) { again = true; return; }
         const token = localStorage.getItem(authKey);
         const password = token ? undefined : window.muroWorkLogin?.();
-        if (!token && !password) {
-          status.textContent = '請先登入暮若團隊，登入後會自動同步已儲存的備播與日誌。';
+        if (!token &amp;&amp; !password) {
+          status.textContent = '此裝置尚未連結舊版同步服務，日誌僅儲存在本機。';
           return;
         }
         running = true;
@@ -519,7 +519,7 @@
           });
           // Send only the latest status per installation, never queue a history of heartbeats.
           const pulse=window.journalPresence?.outgoing();
-          if(pulse&&writes.length<20)writes.push({...pulse,rev:base.versions[pulse.k]||0});
+          if(pulse&amp;&amp;writes.length<20)writes.push({...pulse,rev:base.versions[pulse.k]||0});
           const response = await fetch(endpoint,{method:'POST',credentials:'omit',
             headers:{'Content-Type':'text/plain;charset=utf-8'},
             body:encode({token,password,cursor:base.cursor,writes}),signal:AbortSignal.timeout(45000)});
@@ -531,7 +531,7 @@
             return;
           }
           if (result.error === 'size' || result.error === 'format') {
-            if(pulse&&writes.some(w=>w.k===pulse.k)){
+            if(pulse&amp;&amp;writes.some(w=>w.k===pulse.k)){
               window.journalPresence.reject();again=true;return;
             }
             status.textContent = result.error === 'size' ? '有一筆紀錄過長，尚未同步。請精簡後重試。' : '有紀錄格式不符，尚未同步。請保留本機資料。';
@@ -548,7 +548,7 @@
             const {k,uid,rev,value} = row;
             const [table,id] = JSON.parse(k);
             if (rev <= (state.versions[k] || 0)) continue;
-            if(table==='logs'&&id.startsWith('["monitor67","')){
+            if(table==='logs'&amp;&amp;id.startsWith('["monitor67","')){
               state.versions[k]=rev;
               state.presence ||= {};
               if(value?.pulse)state.presence[id]=value.pulse;
@@ -557,14 +557,14 @@
               continue;
             }
             const sent = writes.find(w => w.k === k);
-            const own = sent && (sent.uid === uid || encode(sent.value) === encode(value));
-            if (state.pending[k] && !own && encode(data[table][id] ?? null) !== encode(value)) {
+            const own = sent &amp;&amp; (sent.uid === uid || encode(sent.value) === encode(value));
+            if (state.pending[k] &amp;&amp; !own &amp;&amp; encode(data[table][id] ?? null) !== encode(value)) {
               state.conflicts[k] = row;
               continue;
             }
             delete state.conflicts[k];
             state.versions[k] = rev;
-            if (own && state.pending[k] && state.pending[k] !== sent.uid) continue;
+            if (own &amp;&amp; state.pending[k] &amp;&amp; state.pending[k] !== sent.uid) continue;
             delete state.pending[k];
             if (encode(data[table][id] ?? null) !== encode(value)) {
               apply(data,k,value);
@@ -593,7 +593,7 @@
       $('#team-retry').onclick = () => sync();
       window.addEventListener('online',schedule);
       document.addEventListener('visibilitychange',() => { if (!document.hidden) schedule(); });
-      setInterval(() => { if (!document.hidden && window.muroWorkLogin?.()) sync(); },90000);
+      setInterval(() => { if (!document.hidden &amp;&amp; window.muroWorkLogin?.()) sync(); },90000);
       schedule();
       return {track,schedule,sync,resetPrep:() => prepDirty = false};
     }
@@ -601,7 +601,7 @@
     function change(update, message) {
       try {
         const next = read();
-        const old = team && structuredClone(next);
+        const old = team &amp;&amp; structuredClone(next);
         if (update(next) === false) return false;
         team?.track(next,old);
         localStorage.setItem(key, JSON.stringify(next));
@@ -718,11 +718,11 @@
       return groups.filter(g=>[g.solution,g.pain,g.value,...(g.benefits||[]).map(b=>b.text),...(g.sceneDetails||[]).flatMap(r=>[r.scene,r.pain])].some(t=>t?.trim())||g.problems?.length).length;
     }
     function completeGroups(groups) {
-      return groups.filter(group => (group.quickPrep || group.problems == null || group.problems.length > 0) &&
-        hostFields.every(([name]) => group[name]?.trim()) &&
-        (!group.benefits || (group.benefits.length && group.benefits.every(item => item.text.trim() && item.links.length))) &&
-        (group.quickPrep || group.sceneFormat !== 2 || (group.sceneDetails?.length &&
-          group.sceneDetails.every(row => row.scene?.trim() && row.pain?.trim())))).length;
+      return groups.filter(group => (group.quickPrep || group.problems == null || group.problems.length > 0) &amp;&amp;
+        hostFields.every(([name]) => group[name]?.trim()) &amp;&amp;
+        (!group.benefits || (group.benefits.length &amp;&amp; group.benefits.every(item => item.text.trim() &amp;&amp; item.links.length))) &amp;&amp;
+        (group.quickPrep || group.sceneFormat !== 2 || (group.sceneDetails?.length &amp;&amp;
+          group.sceneDetails.every(row => row.scene?.trim() &amp;&amp; row.pain?.trim())))).length;
     }
 
     const prepCodes = window.MuroPrepCatalog || {classifications:{},goods:{},aliases:{},photos:{}};
@@ -733,7 +733,7 @@
     }
 
     function findPrepAssignment(records,person,product) {
-      const candidates = records.filter(item => item.person === person && prepSku(item.product) === product);
+      const candidates = records.filter(item => item.person === person &amp;&amp; prepSku(item.product) === product);
       return candidates.find(item => item.product === product) || candidates[0];
     }
 
@@ -757,17 +757,17 @@
         lookupResult.replaceChildren();
         if (role === 'host') {
           fillPrepProducts(select,read(),$('#person').value);
-          if (last && !select.value) {
+          if (last &amp;&amp; !select.value) {
             showPrepCode('');
             team?.resetPrep();
             $('#my-tasks').replaceChildren();
             line($('#my-tasks'),last+' 已不在上架清單，原有紀錄與本機草稿仍保留。','muted');
           } else if (select.value) showLookup(select.value);
-        } else if (query && lookupMatches(query).length === 1) showLookup(lookupMatches(query)[0]);
+        } else if (query &amp;&amp; lookupMatches(query).length === 1) showLookup(lookupMatches(query)[0]);
       }
     }
     function catalogPrepItems() {
-      const live = Object.entries(window.CARD_GOODS?.goods || {}).filter(([sku]) => /^[A-E][TUFX]\d{4}$/.test(sku) && Object.hasOwn(prepCodes.classifications,sku.slice(0,3)));
+      const live = Object.entries(window.CARD_GOODS?.goods || {}).filter(([sku]) => /^[A-E][TUFX]\d{4}$/.test(sku) &amp;&amp; Object.hasOwn(prepCodes.classifications,sku.slice(0,3)));
       const items={...prepCodes.goods,...Object.fromEntries(live.map(([sku,item])=>[sku,[sku.slice(0,3),item.style||'']]))};
       for(const [sku,item] of latestGoods)items[sku]=[item.code,item.style||items[sku]?.[1]||''];
       return latestGoods.size ? Object.fromEntries([...latestGoods.keys()].map(k=>[k,items[k]])) : items;
@@ -795,8 +795,8 @@
     const hostLookup = $('#host-product-lookup');
 
     function openLookup(query) {
-      if (latestGoods.size && !latestGoods.has(prepSku(query))) return;
-      if (role === 'host' && $('#product-choice').value !== prepSku(query)) renderStaffLists(true,prepSku(query));
+      if (latestGoods.size &amp;&amp; !latestGoods.has(prepSku(query))) return;
+      if (role === 'host' &amp;&amp; $('#product-choice').value !== prepSku(query)) renderStaffLists(true,prepSku(query));
       showLookup(query);
     }
 
@@ -812,7 +812,7 @@
       if (Object.hasOwn(items,query) || Object.hasOwn(prepCodes.aliases,query)) return [query];
       if (/^\d{4}$/.test(query)) {
         return [...new Set([...Object.keys(prepCodes.aliases),...Object.keys(items)])]
-          .filter(code => /^[A-Z]{1,5}\d{4}$/.test(code) && code.endsWith(query));
+          .filter(code => /^[A-Z]{1,5}\d{4}$/.test(code) &amp;&amp; code.endsWith(query));
       }
       return [];
     }
@@ -832,8 +832,8 @@
       const productName = [latestGoods.get(sku)?.category || product.main || prepCodes.classifications[category]?.[3] || product.tab,latestGoods.get(sku)?.style || product.style || style].filter(Boolean).join('・');
       title.textContent = [sku,productName].filter(Boolean).join('｜');
       copy.append(title);
-      if (cardCode && cardCode !== sku) line(copy,'舊貨號 ' + cardCode,'muted');
-      const info = [product.series,product.season,product.pres && '壓力 ' + product.pres,product.list && '賣場 NT$' + product.list,product.live && '直播 NT$' + product.live].filter(Boolean);
+      if (cardCode &amp;&amp; cardCode !== sku) line(copy,'舊貨號 ' + cardCode,'muted');
+      const info = [product.series,product.season,product.pres &amp;&amp; '壓力 ' + product.pres,product.list &amp;&amp; '賣場 NT$' + product.list,product.live &amp;&amp; '直播 NT$' + product.live].filter(Boolean);
       if (info.length) line(copy,info.join('　'),'muted');
       if (product.note) line(copy,product.note);
       if (cardCode) {
@@ -901,7 +901,7 @@
       const chooser = $('#prep-photo-chooser');
       const grid = $('#prep-photo-grid');
       const picks=prepHighlights(choices);
-      if (chooser.hidden && picks.size) chooser.open = true;
+      if (chooser.hidden &amp;&amp; picks.size) chooser.open = true;
       chooser.hidden = !picks.size;
       chooser.querySelector('summary').textContent='看圖片選商品 · '+picks.size+' 款';
       $('#prep-rank-note').textContent=(prepSales?'熱銷依 '+prepSales.start+' 至 '+prepSales.end+' 直播售出件數排序。':'尚未取得直播銷量排行。')+'其他款式可用貨號查詢或下拉選單。';
@@ -962,8 +962,8 @@
       const saved = latestGoods.size ? [] : own.filter(visible);
       const available = latestGoods.size ? [...latestGoods.keys()] : Object.keys(catalog);
       const items = [...available.filter(visible),...saved];
-      if (!latestGoods.size && requested && !items.includes(requested)) items.push(requested);
-      if (!latestGoods.size && !selectedLayer && previous && !items.includes(previous)) items.push(previous);
+      if (!latestGoods.size &amp;&amp; requested &amp;&amp; !items.includes(requested)) items.push(requested);
+      if (!latestGoods.size &amp;&amp; !selectedLayer &amp;&amp; previous &amp;&amp; !items.includes(previous)) items.push(previous);
       const choices = [...new Set(items)].sort((a,b)=>(latestGoods.get(b)?.day||'').localeCompare(latestGoods.get(a)?.day||'')||sortCodes(a,b));
       select.replaceChildren(new Option('請選商品貨號',''));
       if (!choices.length) {
@@ -985,7 +985,7 @@
     function showPrepCode(sku) {
       const hint = $('#product-code-hint');
       const match = sku.match(/^([A-E])([TUFX]\d)(\d{3})$/);
-      const category = match && prepCodes.classifications[match[1] + match[2]];
+      const category = match &amp;&amp; prepCodes.classifications[match[1] + match[2]];
       hint.hidden = !sku;
       hint.textContent = category
         ? category[0] + '｜' + match[2] + ' ' + category[1].slice(2) + '第 ' + category[2] + ' 類｜順序 ' + match[3]
@@ -997,7 +997,7 @@
     }
 
     function groupStatus(count,total) {
-      return count + '/' + total + (total && count === total ? ' · 已完成' : '');
+      return count + '/' + total + (total &amp;&amp; count === total ? ' · 已完成' : '');
     }
 
     function preparedProducts(records,person) {
@@ -1043,9 +1043,9 @@
           for (const detail of details) {
             if (detail.scene) names.add(detail.scene);
             if (!detail.pain) continue;
-            const original = legacy.find(item => sceneLabel(item) === detail.pain &&
+            const original = legacy.find(item => sceneLabel(item) === detail.pain &amp;&amp;
               (!detail.scene || lifeScene(item) === detail.scene));
-            const scene = detail.scene || (original && lifeScene(original));
+            const scene = detail.scene || (original &amp;&amp; lifeScene(original));
             if (!scene) continue;
             const pain = original?.pain || detail.pain.replace(scene + '｜','');
             const id = original?.id || JSON.stringify([scene,pain]);
@@ -1094,7 +1094,7 @@
         const divider = raw.indexOf('｜');
         const name = row.scene || (divider > 0 ? raw.slice(0,divider) : '');
         let pain = divider > 0 ? raw.slice(divider + 1) : raw;
-        if (name === '上班久坐' && pain && !pain.includes('久坐')) pain = '久坐時，' + pain;
+        if (name === '上班久坐' &amp;&amp; pain &amp;&amp; !pain.includes('久坐')) pain = '久坐時，' + pain;
         return {scene:sceneName(name),pain};
       });
     }
@@ -1123,11 +1123,11 @@
         optionFeedback.textContent = '請填寫賣點要解決的問題。';
         return;
       }
-      if (!remove && [...choices.values()].some(item => item.id !== id && sceneComparison(item.label) === sceneComparison(label))) {
+      if (!remove &amp;&amp; [...choices.values()].some(item => item.id !== id &amp;&amp; sceneComparison(item.label) === sceneComparison(label))) {
         optionFeedback.textContent = '這個賣點已有相同的問題。';
         return;
       }
-      if (remove && !confirm('刪除「' + choices.get(id).label + '」？只影響這個設計點。')) return;
+      if (remove &amp;&amp; !confirm('刪除「' + choices.get(id).label + '」？只影響這個設計點。')) return;
       apply(id,label,remove);
       optionDialog.close();
     }
@@ -1149,7 +1149,7 @@
       const selected = new Map((group.problems || []).map(item => [item.id,item]));
       const choices = new Map((group.problemOptions || []).map(item => [item.id,item]));
       for (const [id,item] of selected) choices.set(id,item);
-      const legacy = group.problems == null && !!group.solution && !!group.pain && !!group.value;
+      const legacy = group.problems == null &amp;&amp; !!group.solution &amp;&amp; !!group.pain &amp;&amp; !!group.value;
       let touched = false;
 
       function apply(id,label,remove) {
@@ -1183,7 +1183,7 @@
       };
 
       function storeProblems() {
-        input.value = JSON.stringify(legacy && !touched ? {} : {problems:[...selected.values()],problemOptions:[...choices.values()]});
+        input.value = JSON.stringify(legacy &amp;&amp; !touched ? {} : {problems:[...selected.values()],problemOptions:[...choices.values()]});
       }
 
       render();
@@ -1238,15 +1238,15 @@
       const entry = optionForm.elements.entry.value;
       const label = optionForm.elements.label.value.trim();
       if (kind === 'problem') return updateProblems(entry,label,remove);
-      if (!remove && (!sceneComparison(label) || label.includes('｜'))) {
+      if (!remove &amp;&amp; (!sceneComparison(label) || label.includes('｜'))) {
         optionFeedback.textContent = '請只填寫生活場景，痛點在選完場景後輸入。';
         return;
       }
-      if (remove && (!entry || !confirm('從選單移除「' + entry + '」？已儲存的備播內容會保留。'))) return;
+      if (remove &amp;&amp; (!entry || !confirm('從選單移除「' + entry + '」？已儲存的備播內容會保留。'))) return;
       const result = change(state => {
         const data = prepLibrary(state,sku);
         const names = sceneNames(data);
-        if (!remove && editableScenes(data).some(name => name !== entry && sceneComparison(name) === sceneComparison(sceneName(label)))) {
+        if (!remove &amp;&amp; editableScenes(data).some(name => name !== entry &amp;&amp; sceneComparison(name) === sceneComparison(sceneName(label)))) {
           optionFeedback.textContent = '這個場景已經在選單中，請直接選取。';
           return false;
         }
@@ -1362,7 +1362,7 @@
       parent.append(edit);
       let current = items.find(item => !item.text || !item.rows.length);
       function save(notify = false) {
-        stored.value = JSON.stringify(items.filter(item => item.text.trim() || (!item.auto && item.rows.length))
+        stored.value = JSON.stringify(items.filter(item => item.text.trim() || (!item.auto &amp;&amp; item.rows.length))
           .map(item => ({text:item.text.trim(),links:item.rows.map(row => pairs.indexOf(row))})));
         if (notify) stored.dispatchEvent(new Event('input',{bubbles:true}));
       }
@@ -1386,10 +1386,10 @@
       }
       function render() {
         edit.replaceChildren();
-        const available = pairs.filter(row => row.scene && row.pain);
+        const available = pairs.filter(row => row.scene &amp;&amp; row.pain);
         picker.hidden = true;
-        if (!available.length && !current && items.length) current = items[0];
-        if (!available.length && !current) {
+        if (!available.length &amp;&amp; !current &amp;&amp; items.length) current = items[0];
+        if (!available.length &amp;&amp; !current) {
           line(edit,'請先在第 2 段加入一組場景和痛點。','muted');
           button(edit,'編輯好處',() => {
             picker.replaceChildren();
@@ -1400,7 +1400,7 @@
           return;
         }
         const item = current || {text:'',rows:[],auto:true};
-        if (item.auto || (!item.rows.length && !item.text && item.auto !== false)) {
+        if (item.auto || (!item.rows.length &amp;&amp; !item.text &amp;&amp; item.auto !== false)) {
           item.rows = available.slice();
           item.auto = true;
         }
@@ -1457,7 +1457,7 @@
         finish.className = 'primary complete-benefit';
         button(actions,'編輯好處',pickBenefit);
         const remove = button(actions,'刪除好處',() => {
-          if (!current || (item.text && !confirm('移除這筆好處？場景痛點會保留。'))) return;
+          if (!current || (item.text &amp;&amp; !confirm('移除這筆好處？場景痛點會保留。'))) return;
           items.splice(items.indexOf(item),1);
           current = null;
           render();
@@ -1485,7 +1485,7 @@
         .flatMap(groupsFor).flatMap(sceneRows);
       const initial = sceneRows(group);
       const pairs = initial.filter(item => item.pain);
-      let scene = group.localScene || initial.find(item => item.scene && !item.pain)?.scene || '';
+      let scene = group.localScene || initial.find(item => item.scene &amp;&amp; !item.pain)?.scene || '';
       const drafts = new Map(group.localPains || []);
       let editing = pairs[group.localEdit?.index] || null;
       let editText = editing ? group.localEdit.text : '';
@@ -1547,7 +1547,7 @@
         }
       };
       input.onkeydown = e => {
-        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addCustom(); }
+        if (e.key === 'Enter' &amp;&amp; !e.isComposing) { e.preventDefault(); addCustom(); }
       };
       const submit = button(custom,'＋ 加入',addCustom);
       submit.className = 'primary';
@@ -1591,7 +1591,7 @@
       }
 
       function hasPain(pain) {
-        return pairs.some(row => row !== editing && row.scene === scene && sceneComparison(row.pain) === sceneComparison(pain));
+        return pairs.some(row => row !== editing &amp;&amp; row.scene === scene &amp;&amp; sceneComparison(row.pain) === sceneComparison(pain));
       }
       function add(pain) {
         if (!scene || !pain || hasPain(pain)) return;
@@ -1629,7 +1629,7 @@
         }
         renderPainChoices();
         input.value = editing ? editText : drafts.get(scene) || '';
-        input.disabled = !scene && !editing;
+        input.disabled = !scene &amp;&amp; !editing;
         input.setCustomValidity('');
         panel.hidden = true;
         submit.textContent = editing ? '儲存修改' : '＋ 加入';
@@ -1644,14 +1644,14 @@
       fieldset.addEventListener('prep-scenes-changed',event => {
         library = prepLibrary(read(),sku);
         const {entry,label,targetRow} = event.detail;
-        if (entry && label) {
+        if (entry &amp;&amp; label) {
           pairs.forEach(row => { if (row.scene === entry) row.scene = label; });
           if (drafts.has(entry)) { drafts.set(label,drafts.get(entry)); drafts.delete(entry); }
           if (prior === entry) prior = label;
           if (scene === entry) scene = label;
         }
-        if (targetRow === fieldset && label) scene = label;
-        if (!label && scene === entry && !editing && !drafts.get(scene)) scene = '';
+        if (targetRow === fieldset &amp;&amp; label) scene = label;
+        if (!label &amp;&amp; scene === entry &amp;&amp; !editing &amp;&amp; !drafts.get(scene)) scene = '';
         render(true);
       });
       render();
@@ -1663,7 +1663,7 @@
     function readPrepDraft(id) {
       try {
         const draft = JSON.parse(localStorage.getItem(id));
-        return Array.isArray(draft?.groups) && draft.groups.length ? draft : null;
+        return Array.isArray(draft?.groups) &amp;&amp; draft.groups.length ? draft : null;
       } catch { return null; }
     }
     function showPeers(data) {
@@ -1695,11 +1695,11 @@
           sku === 'AU1002' ? '查看尺碼' : '身高 × 體重';
         link(title + ' ↗',sizeCards[sku] + '.html#:~:text=' + encodeURIComponent('選碼建議'));
       }
-      if (row) link('到商品庫核對／更正 ↗',source + '1926134207&range=F' + row);
+      if (row) link('到商品庫核對／更正 ↗',source + '1926134207&amp;range=F' + row);
       else {
         const [tab,n] = catalogRows[sku] || [];
         const gid = [1650428550,1881630774,954602602,889349162,396479904][tab];
-        link('到商品庫留言補充 ↗',source + (gid ? gid + '&range=E' + n : '1926134207'));
+        link('到商品庫留言補充 ↗',source + (gid ? gid + '&amp;range=E' + n : '1926134207'));
       }
       line(bar,'請先核對貨號 ' + sku + '。尺寸以商品庫最新紀錄為準，修改後此處不會即時更新。','muted');
       parent.append(bar);
@@ -1758,7 +1758,7 @@
       function choose(person) {
         owner = person;
         const peer = active();
-        if (!peer && owner !== item.person) owner = null;
+        if (!peer &amp;&amp; owner !== item.person) owner = null;
         names.replaceChildren();
         for (const id of [null,item.person,...peers.map(p => p.person)]) {
           const tag = button(names,id === null ? '共享商品知識' : id === item.person ? '我的版本' : personName(id),() => choose(id));
@@ -1795,7 +1795,7 @@
         if (start?.id !== e.pointerId) return;
         const x = e.clientX-start.x, y = e.clientY-start.y;
         reset();
-        if (Math.abs(x) >= 45 && Math.abs(x) > Math.abs(y)) move(x > 0 ? 1 : -1);
+        if (Math.abs(x) >= 45 &amp;&amp; Math.abs(x) > Math.abs(y)) move(x > 0 ? 1 : -1);
       });
       article.updatePeers(read());
       return values => {
@@ -1814,11 +1814,11 @@
     }
 
     function taskCard(parent, item, managerView) {
-      let savedSnapshot = !managerView && JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
+      let savedSnapshot = !managerView &amp;&amp; JSON.stringify(findPrepAssignment(Object.values(read().assignments),item.person,prepSku(item.product)));
       const draftId = prepDraftKey(item.person,item.product);
       const draft = managerView ? null : readPrepDraft(draftId);
       const savedGroups = draft?.groups || groupsFor(item);
-      const groups = !managerView && !savedGroups.length ? [{}] : savedGroups;
+      const groups = !managerView &amp;&amp; !savedGroups.length ? [{}] : savedGroups;
       const count = completeGroups(groups);
       const status = managerView ? productProgress(groups) + '%' : '已儲存 '+savedGroups68(groups)+'/'+groups.length+' 組 · 完整 '+count+' 組';
       const article = card(parent,item.product,status);
@@ -1924,7 +1924,7 @@
         if (keepDraft({groups:groupsFor(peer),base:baseline,baseUnused,unused:spareRows(),previous})) reopen();
       });
       const restore = button(tools,'復原套用',() => {
-        if (confirm('回到套用前的草稿？套用後的修改會一併取消。') && keepDraft(draft.previous)) reopen();
+        if (confirm('回到套用前的草稿？套用後的修改會一併取消。') &amp;&amp; keepDraft(draft.previous)) reopen();
       });
       restore.hidden = !draft?.previous;
       form.dataset.sku = prepSku(item.product);
@@ -1979,17 +1979,17 @@
       (draft ? draft.unused : item.prepUnused)?.forEach((list,k)=>list.forEach(t=>reuse(k,t)));
       let active = sets[draft?.active] ? draft.active : 0;
       function spareRows() {
-        return pool.map((list,k)=>list.filter(r=>r.text.trim() && !sets.some(s=>s.selected[k].includes(r))).map(r=>r.text));
+        return pool.map((list,k)=>list.filter(r=>r.text.trim() &amp;&amp; !sets.some(s=>s.selected[k].includes(r))).map(r=>r.text));
       }
       function groupValues() {
         return sets.map(({source,selected,links,originalPains})=>{
-          const [points,pains,perks] = selected.map((rows,k)=>pool[k].filter(r=>rows.includes(r) && r.text.trim()));
+          const [points,pains,perks] = selected.map((rows,k)=>pool[k].filter(r=>rows.includes(r) &amp;&amp; r.text.trim()));
           const sellingPoints = points.map(r=>r.text.trim());
           const sceneDetails = pains.map(r=>{
             const t = r.text.trim();
-            if (r.pair && sceneLabel(r.pair)===t) return r.pair;
+            if (r.pair &amp;&amp; sceneLabel(r.pair)===t) return r.pair;
             const split = t.indexOf('｜');
-            return split>0 && split<t.length-1 ? {scene:t.slice(0,split),pain:t.slice(split+1)} : {scene:'',pain:t};
+            return split>0 &amp;&amp; split<t.length-1 ? {scene:t.slice(0,split),pain:t.slice(split+1)} : {scene:'',pain:t};
           });
           const benefits = perks.map(r=>{
             // Keep existing partial mappings. Newly paired items apply to the whole selection.
@@ -2013,7 +2013,7 @@
       const undoDeletes = [];
       let pending = draft?.pending || null;
       let grouping = draft?.selection?.map((texts,k)=>texts.map(t=>pool[k].find(r=>r.text===t)).filter(Boolean)) || null;
-      if (grouping && draft.newSet) active=sets.length;
+      if (grouping &amp;&amp; draft.newSet) active=sets.length;
       function captureDraft() {
         return {base:baseline,baseUnused,active,groups:groupValues(),unused:spareRows(),pending,
           selection:grouping?.map(rows=>rows.map(r=>r.text)),newSet:active===sets.length};
@@ -2045,16 +2045,16 @@
         const {k,original,value}=pending;
         const old=pool[k].find(r=>r.text===original);
         const lines=[...new Set(value.split(/\r?\n/).map(t=>t.trim()).filter(Boolean))];
-        if (!lines.length && !old) {pending=null;renderBoard();return true}
+        if (!lines.length &amp;&amp; !old) {pending=null;renderBoard();return true}
         const problem=!lines.length?'請輸入內容或按取消。':
-          old && lines.length>1?'一次編輯一個標籤。':
-          !k && lines.some(t=>t.length>sellingPointLimit && t!==original)?'每個賣點限 15 字。':
-          old && pool[k].some(r=>r!==old && r.text===lines[0])?'已有相同的標籤。':'';
+          old &amp;&amp; lines.length>1?'一次編輯一個標籤。':
+          !k &amp;&amp; lines.some(t=>t.length>sellingPointLimit &amp;&amp; t!==original)?'每個賣點限 15 字。':
+          old &amp;&amp; pool[k].some(r=>r!==old &amp;&amp; r.text===lines[0])?'已有相同的標籤。':'';
         if (problem) {warning.textContent=problem;bank.querySelector('textarea').focus();return false}
         if (old) old.text=lines[0];
         else for (const t of lines) {
           const row=reuse(k,t);
-          if (grouping && !grouping[k].includes(row)) grouping[k].push(row);
+          if (grouping &amp;&amp; !grouping[k].includes(row)) grouping[k].push(row);
         }
         pending=null;
         renderBoard();
@@ -2080,7 +2080,7 @@
         const cancel=button(edit,'取消',()=>{pending=null;renderBoard()});
         input.onkeydown=e=>{
           if (e.isComposing || e.keyCode===229) return;
-          if (e.key==='Enter' && !e.shiftKey) {e.preventDefault();commit.click()}
+          if (e.key==='Enter' &amp;&amp; !e.shiftKey) {e.preventDefault();commit.click()}
           if (e.key==='Escape') {e.preventDefault();cancel.click()}
         };
         if (pending.original) {
@@ -2112,7 +2112,7 @@
         warning.textContent='';
         const title=document.createElement('strong');
         head.append(title);
-        const blank=sets.length===1 && sets[0].selected.every(list=>!list.length);
+        const blank=sets.length===1 &amp;&amp; sets[0].selected.every(list=>!list.length);
         if (grouping) {
           title.textContent='第 '+(active+1)+' 組';
           button(head,'取消',()=>{grouping=null;active=0;renderBoard()});
@@ -2166,7 +2166,7 @@
             const placeholder=sets.length ? null : importGroup({});
             if (placeholder) sets.push(placeholder);
             undoDeletes.push(()=>{
-              if (sets[0]===placeholder && placeholder.selected.every(list=>!list.length)) sets.shift();
+              if (sets[0]===placeholder &amp;&amp; placeholder.selected.every(list=>!list.length)) sets.shift();
               sets.splice(i,0,removed);
             });
             active=0;renderBoard();
@@ -2197,13 +2197,13 @@
       }
       form.addEventListener('input',e => { if (e.target !== check) edited(); });
       form.addEventListener('click',e => {
-        if (e.target.closest('button') && !tools.contains(e.target) && e.target !== saveButton) edited();
+        if (e.target.closest('button') &amp;&amp; !tools.contains(e.target) &amp;&amp; e.target !== saveButton) edited();
       });
       const saveButton = button(form,'儲存備播內容',() => {
         if (!finishGroup()) {edited();return}
         edited();
         const values = groupValues();
-        if (values.length===1 && !values[0].solution && !values[0].pain && !values[0].value) {
+        if (values.length===1 &amp;&amp; !values[0].solution &amp;&amp; !values[0].pain &amp;&amp; !values[0].value) {
           values.pop();
         }
         const missing = values.findIndex(g => !g.solution);
@@ -2218,12 +2218,12 @@
         if (change(data => {
           const current = findPrepAssignment(Object.values(data.assignments),item.person,prepSku(item.product));
           if ((JSON.stringify(groupsFor(current || {})) !== baseline ||
-               JSON.stringify(current?.prepUnused || []) !== baseUnused) &&
+               JSON.stringify(current?.prepUnused || []) !== baseUnused) &amp;&amp;
               !confirm('這個貨號已經有新版。確定要用目前的草稿取代新版嗎？取消會保留草稿。')) return false;
           const id = current?.id || item.id || JSON.stringify([item.product,item.person]);
           const previous = data.assignments[id];
           const date = today();
-          const changed = values.some(g => g.solution || g.pain || g.value) &&
+          const changed = values.some(g => g.solution || g.pain || g.value) &amp;&amp;
             JSON.stringify(values) !== storedProduct;
           if (changed) {
             const old = data.logs[hostDayId(item.person,date)]?.hostWork?.products || [];
@@ -2296,7 +2296,7 @@
         button(actions,'儲存約定',() => {
           const values = Object.fromEntries(agreementFields.map(([name]) => [name,editor.querySelector('[name="'+name+'"]').value.trim()]));
           if (change(data => {
-            if (values.nextInteraction && values.nextInteraction !== data.agreements?.nextInteraction && !data.logs[hostDayId($('#person').value,today())]?.hostWork?.interaction?.trim()) {
+            if (values.nextInteraction &amp;&amp; values.nextInteraction !== data.agreements?.nextInteraction &amp;&amp; !data.logs[hostDayId($('#person').value,today())]?.hostWork?.interaction?.trim()) {
               writeHostDay(data,$('#person').value,today(),{interaction:values.nextInteraction});
             }
             data.agreements = values;
@@ -2318,13 +2318,13 @@
       const badge = item.role === 'control'
         ? item.supervisorReport ? '需主管處理' : (item.ads === 'abnormal' || item.pace === 'blocked') ? '有異常或卡點' : ''
         : '';
-      const article = card(parent,[managerView && personName(item.person),item.date,shifts[item.shift]?.split(' · ')[0],item.session].filter(Boolean).join(' · '),badge);
+      const article = card(parent,[managerView &amp;&amp; personName(item.person),item.date,shifts[item.shift]?.split(' · ')[0],item.session].filter(Boolean).join(' · '),badge);
       if (item.role === 'control') {
         for (const [title,items,checked] of [['直播前',controlBefore,item.controlBefore],['直播中',controlDuring,item.controlDuring],['直播後',controlAfter,item.controlAfter]]) {
           const finished = items.filter(([id]) => checked?.includes(id));
           if (finished.length) line(article,title + '｜' + finished.map(([,label]) => label).join('、'));
         }
-        if (item.ads || item.pace) line(article,[item.ads && '廣告：' + ads[item.ads],item.pace && '節奏：' + pace[item.pace]].filter(Boolean).join('　'));
+        if (item.ads || item.pace) line(article,[item.ads &amp;&amp; '廣告：' + ads[item.ads],item.pace &amp;&amp; '節奏：' + pace[item.pace]].filter(Boolean).join('　'));
         if (item.reviewNotes) line(article,'直播中記錄｜' + item.reviewNotes);
         if (item.supervisorReport) line(article,'主管回報｜' + item.supervisorReport);
         if (item.issue) line(article,`遇到的問題\n${item.issue}`);
@@ -2396,7 +2396,7 @@
           if (Number.isFinite(item.assistantRates?.[id])) line(article,label + '｜' + kpiText(item.assistantRates[id],'%'));
         }
       }
-      if (!managerView && item.role !== 'host') button(article,'編輯',() => {
+      if (!managerView &amp;&amp; item.role !== 'host') button(article,'編輯',() => {
         renderLogForm(item);
         $('#log-title').scrollIntoView({block:'start'});
       });
@@ -2415,7 +2415,7 @@
       const owner = JSON.stringify([role,person]);
       const previous = owner === historyOwner ? historyDate.value : '';
       historyOwner = owner;
-      const rows = Object.values(data.logs).filter(r => r.person === person && r.role === role && r.date);
+      const rows = Object.values(data.logs).filter(r => r.person === person &amp;&amp; r.role === role &amp;&amp; r.date);
       const counts = new Map();
       for (const row of rows) counts.set(row.date,(counts.get(row.date) || 0) + 1);
       const dates = [...counts.keys()].sort().reverse();
@@ -2467,12 +2467,12 @@
     function rhythmText(rows) {
       return rows.map((row,i) => [
         (i+1) + '. ' + (row.theme || '未命名段落') + (row.duration ? ' · ' + row.duration : ''),
-        row.content,row.cue && '過品時機｜' + row.cue
+        row.content,row.cue &amp;&amp; '過品時機｜' + row.cue
       ].filter(Boolean).join('\n')).join('\n\n');
     }
 
     function rhythmRows(plans) {
-      if (plans.paceSections?.length && rhythmText(plans.paceSections) === plans.pace)
+      if (plans.paceSections?.length &amp;&amp; rhythmText(plans.paceSections) === plans.pace)
         return structuredClone(plans.paceSections);
       if (!plans.pace.trim()) return structuredClone(rhythmTemplate);
       const lines = plans.pace.split('\n');
@@ -2491,7 +2491,7 @@
       const warning = line(parent,'','muted');
       function persist() {
         const pace = rhythmText(rows);
-        const ok = role === 'host' && person === $('#person').value && date === today() && change(next => {
+        const ok = role === 'host' &amp;&amp; person === $('#person').value &amp;&amp; date === today() &amp;&amp; change(next => {
           if (personalPlans(next,person,date).pace !== snapshot) return false;
           writeHostDay(next,person,date,{pace,paceSections:structuredClone(rows)});
         },'直播節奏已自動儲存。');
@@ -2532,7 +2532,7 @@
             (row.duration ? '　' + row.duration : '');
           refreshTitle();
           button(bar,i === active ? '完成編輯' : '編輯段落',() => {
-            if (failed && !persist()) return;
+            if (failed &amp;&amp; !persist()) return;
             active = i === active ? -1 : i;
             render();
           });
@@ -2587,8 +2587,8 @@
 
     function personalPlans(data,person,date) {
       const plans = {};
-      const rows = Object.values(data.logs).filter(row => row.role === 'host' && row.person === person &&
-        row.date <= date && row.hostWork).sort((a,b) => b.date.localeCompare(a.date));
+      const rows = Object.values(data.logs).filter(row => row.role === 'host' &amp;&amp; row.person === person &amp;&amp;
+        row.date <= date &amp;&amp; row.hostWork).sort((a,b) => b.date.localeCompare(a.date));
       for (const id of ['pace',...hostReview.map(([id]) => id)]) {
         const source = rows.find(row => typeof row.hostWork[id] === 'string');
         plans[id] = source?.hostWork[id] ?? '';
@@ -2607,12 +2607,12 @@
     }
 
     function refreshHistory68(person){
-      if($('#person').value===person&&role==='host')renderMyHistory(read());
+      if($('#person').value===person&amp;&amp;role==='host')renderMyHistory(read());
     }
     function hostProgress(data,person,date) {
       const work = data.logs[hostDayId(person,date)]?.hostWork || {};
       const products = [...new Set([...(work.products || []),...Object.values(data.assignments)
-        .filter(row => row.person === person && row.prepDate === date &&
+        .filter(row => row.person === person &amp;&amp; row.prepDate === date &amp;&amp;
           groupsFor(row).some(g => g.solution?.trim() || g.pain?.trim() || g.value?.trim()))
         .map(row => row.product)])];
       const ready = id => id === 'product' ? products.length > 0 :
@@ -2653,14 +2653,14 @@
       let bank = [], selected = [], editing = '', snapshot;
       function getPlan(data) {
         const work = data.logs[id]?.hostWork || {};
-        const recent = Object.values(data.logs).filter(row => row.role === 'host' && row.person === person &&
-          row.date < date && Array.isArray(row.hostWork?.interactionBank)).sort((a,b) => b.date.localeCompare(a.date))[0];
-        const picked = Array.isArray(work.interactionItems) && work.interactionItems.join('\n') === work.interaction ? work.interactionItems :
+        const recent = Object.values(data.logs).filter(row => row.role === 'host' &amp;&amp; row.person === person &amp;&amp;
+          row.date < date &amp;&amp; Array.isArray(row.hostWork?.interactionBank)).sort((a,b) => b.date.localeCompare(a.date))[0];
+        const picked = Array.isArray(work.interactionItems) &amp;&amp; work.interactionItems.join('\n') === work.interaction ? work.interactionItems :
           work.interaction?.trim() ? [work.interaction.trim()] : [];
         return {bank:[...new Set([...(work.interactionBank || recent?.hostWork.interactionBank || interactionExamples),...picked])],selected:picked};
       }
       function commit(nextBank,nextSelected) {
-        if ((!journal && (date !== today() || person !== $('#person').value)) || role !== 'host') return;
+        if ((!journal &amp;&amp; (date !== today() || person !== $('#person').value)) || role !== 'host') return;
         if (!change(next => {
           if (JSON.stringify(getPlan(next)) !== snapshot) {
             $('#message').textContent = '互動內容剛有更新，請先核對再修改。';
@@ -2694,7 +2694,7 @@
       });
       const save = button(controls,'新增並選用',() => {
         const text = field.value.trim();
-        if (!text || (text !== editing && bank.includes(text))) {
+        if (!text || (text !== editing &amp;&amp; bank.includes(text))) {
           feedback.textContent = text ? '已有相同互動，請直接選取。' : '請先填寫互動內容。';
           return;
         }
@@ -2703,7 +2703,7 @@
       });
       save.className = 'primary';
       const remove = button(controls,'刪除互動',() => {
-        if (editing && confirm('從你的範例及今天的安排移除這項互動？過去紀錄會保留。'))
+        if (editing &amp;&amp; confirm('從你的範例及今天的安排移除這項互動？過去紀錄會保留。'))
           commit(bank.filter(v => v !== editing),selected.filter(v => v !== editing));
       });
       button(editor,'關閉',() => { editor.hidden = true; });
@@ -2712,7 +2712,7 @@
         const plan = getPlan(data);
         const version = JSON.stringify(plan);
         if (version === snapshot) return;
-        if (snapshot && !editor.hidden) {
+        if (snapshot &amp;&amp; !editor.hidden) {
           editor.hidden = true;
           $('#message').textContent = '互動清單已更新，請重新選擇要編輯的項目。';
         }
@@ -2733,7 +2733,7 @@
     function reviewMethods(work,id) {
       const saved = work?.[id+'Methods'];
       const text = work?.[id] || '';
-      if (Array.isArray(saved) && saved.join('\n') === text) return saved.slice();
+      if (Array.isArray(saved) &amp;&amp; saved.join('\n') === text) return saved.slice();
       return text.trim() ? [text] : [];
     }
 
@@ -2747,7 +2747,7 @@
       let methods = [], snapshot, active = -1, field, failed = false;
       button(tools,'＋ 新增做法',() => {
         if (failed) return field?.focus();
-        if (active === methods.length || (field && !field.value.trim())) return field.focus();
+        if (active === methods.length || (field &amp;&amp; !field.value.trim())) return field.focus();
         active = methods.length;
         render();
       });
@@ -2759,10 +2759,10 @@
       tools.append(label);
       check.onchange = () => { if (!save(methods,true)) check.checked = !check.checked; };
       function save(nextMethods,tick = false) {
-        const ok = role === 'host' && person === $('#person').value && date === today() &&
+        const ok = role === 'host' &amp;&amp; person === $('#person').value &amp;&amp; date === today() &amp;&amp;
           change(next => {
             const latest = personalPlans(next,person,date)[id+'Methods'];
-            if (JSON.stringify(latest) !== snapshot || (tick && failed)) return false;
+            if (JSON.stringify(latest) !== snapshot || (tick &amp;&amp; failed)) return false;
             const patch = {[id]:nextMethods.join('\n'),[id+'Methods']:nextMethods.slice()};
             if (tick) patch[id+'Reviewed'] = check.checked;
             writeHostDay(next,person,date,patch);
@@ -2864,7 +2864,7 @@
       panel.hidden = role !== 'host' || !person;
       if (panel.hidden) { panel.replaceChildren(); panel.updateDay = null; return; }
       const key = hostDayId(person,date);
-      if (panel.dayKey === key && panel.updateDay) return panel.updateDay(data);
+      if (panel.dayKey === key &amp;&amp; panel.updateDay) return panel.updateDay(data);
       panel.dayKey = key;
       panel.replaceChildren();
       const refs = {};
@@ -2921,10 +2921,10 @@
         if(v)return {recorded:true,done:!!v.feedback,tasks:['備播 '+v.items.filter(k=>v.prep[k]).length+'/'+Math.max(5,v.items.length),data.logs[hostDayId(person,date)].hostWork.interaction?'已選互動':'未選互動',v.feedback?'已覆盤':'待覆盤']};
       }
       if(workRole==='control'){
-        const rows=Object.values(data.logs).filter(r=>r.date===date&&r.hostWork?.journal6?.operator===person);
+        const rows=Object.values(data.logs).filter(r=>r.date===date&amp;&amp;r.hostWork?.journal6?.operator===person);
         if(rows.length)return {recorded:true,done:rows.every(r=>r.hostWork.journal6.live),tasks:rows.map(r=>r.hostWork.journal6.manual?'已交接手動覆盤':'已完成展示核對')};
       }
-      const entries = Object.values(data.logs).filter(item => item.person === person && item.date === date && item.role === workRole);
+      const entries = Object.values(data.logs).filter(item => item.person === person &amp;&amp; item.date === date &amp;&amp; item.role === workRole);
       if (workRole === 'host') {
         const {before,after,ready} = hostProgress(data,person,date);
         const summary = (title,fields,count) => {
@@ -2932,7 +2932,7 @@
           return title + ' ' + count + '/' + fields.length + (pending.length ? ' · 待完成 ' + pending.join('、') : ' · 已完成');
         };
         return {
-          recorded:entries.length > 0 || before > 0,done:before === hostPreparation.length && after === hostReview.length,
+          recorded:entries.length > 0 || before > 0,done:before === hostPreparation.length &amp;&amp; after === hostReview.length,
           tasks:[summary('直播前準備',hostPreparation,before),summary('直播後覆盤',hostReview,after)]
         };
       }
@@ -2945,7 +2945,7 @@
           return {session:item.session || '直播回報',pending};
         });
         return {
-          recorded:entries.length > 0,done:sessions.length > 0 && sessions.every(item => !item.pending.length),
+          recorded:entries.length > 0,done:sessions.length > 0 &amp;&amp; sessions.every(item => !item.pending.length),
           tasks:sessions.length ? sessions.map(item => item.session + '：' + (item.pending.length ? '待確認 ' + item.pending.join('、') : '已完成')) : ['直播回報待填']
         };
       }
@@ -2968,7 +2968,7 @@
         const eligible = Object.keys(roles).filter(item => peopleFor(item).some(([id]) => id === person));
         const duties = eligible.map(item => ({role:item,...dailyWork(data,person,item,state.date)}));
         const recorded = duties.filter(item => item.recorded);
-        if (!entry?.arrived && !recorded.length) return [];
+        if (!entry?.arrived &amp;&amp; !recorded.length) return [];
         const preferred = data.preferences[person]?.role;
         const active = recorded.length ? recorded : [duties.find(item => item.role === preferred) || duties[0]];
         return [{person,name,arrivalId:entry?.arrived ? Object.keys(state.people).find(id => state.people[id] === entry) : null,
@@ -2996,10 +2996,10 @@
       if (!person) return;
       const result = dailyWork(data,person,role,state.date);
       const row = dailyRows(data,state).find(item => item.person === person);
-      const done = result.done && (row?.done ?? true);
+      const done = result.done &amp;&amp; (row?.done ?? true);
       line(parent,state.date + ' · ' + (done ? '已完成今日工作' : '今日工作待完成'));
       if (role !== 'host') result.tasks.forEach(task => line(parent,task,'muted'));
-      if (result.done && !done) line(parent,'此職務已完成，其他已填寫職務仍有待完成事項。','muted');
+      if (result.done &amp;&amp; !done) line(parent,'此職務已完成，其他已填寫職務仍有待完成事項。','muted');
     }
 
     function renderTodayOverview(data) {
@@ -3025,11 +3025,11 @@
     function kpiNumber(value) {
       if (value == null || String(value).trim() === '') return null;
       const number = Number(String(value).replace(/^NT\$/i,'').replace(/[,$\s]/g,''));
-      return Number.isFinite(number) && number >= 0 ? number : null;
+      return Number.isFinite(number) &amp;&amp; number >= 0 ? number : null;
     }
 
     function kpiRate(count,total) {
-      return count !== null && total > 0 ? count / total * 100 : null;
+      return count !== null &amp;&amp; total > 0 ? count / total * 100 : null;
     }
 
     function parseKpiSessions(text,year) {
@@ -3057,7 +3057,7 @@
         const date = year + '-' + match[1] + '-' + match[2];
         const timestamp = Date.parse(date);
         if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0,10) !== date ||
-            !/^\d{1,2}:\d{2}(:\d{2})?$/.test(time) || (!host && !control)) {
+            !/^\d{1,2}:\d{2}(:\d{2})?$/.test(time) || (!host &amp;&amp; !control)) {
           skipped.push(code);
           continue;
         }
@@ -3070,7 +3070,7 @@
 
     function summarizeKpis(sessions,workRole,name,asOf) {
       const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);
-      const matching = Object.values(sessions || {}).filter(item => item[workRole] === kpiName(name) && item.date <= asOf)
+      const matching = Object.values(sessions || {}).filter(item => item[workRole] === kpiName(name) &amp;&amp; item.date <= asOf)
         .sort((a,b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
       const latest = matching[0];
       const recent = matching.filter(item => item.date >= firstDay);
@@ -3150,8 +3150,8 @@
       const targets = data.kpiTargets?.[role]?.[person] || {};
       drawKpis(parent,metrics.map(([id,label,unit],index) => ({label,unit,target:targets[id],...result.values[index]})));
       if (kpiError) line(parent,kpiError + (result.latest ? ' 目前顯示上次資料。' : ''),'muted');
-      if (!result.latest && !kpiError) line(parent,data.kpiLastSync ? name + ' 在所選日期前沒有相符的場次。' : '等待 Google 直播數據…','muted');
-      if (result.latest && metrics.some(([id]) => !Number.isFinite(result.latest.metrics[id]))) {
+      if (!result.latest &amp;&amp; !kpiError) line(parent,data.kpiLastSync ? name + ' 在所選日期前沒有相符的場次。' : '等待 Google 直播數據…','muted');
+      if (result.latest &amp;&amp; metrics.some(([id]) => !Number.isFinite(result.latest.metrics[id]))) {
         line(parent,'最新場次 ' + result.latest.date + ' 部分指標缺資料，各欄顯示最近可計算的場次。','muted');
       }
     }
@@ -3308,17 +3308,17 @@
         const question = values['videoQuestion'+i];
         const filmed = form.has('videoFilmed'+i);
         for (const key of ['videoSku','videoUnits','videoOrders','videoQuestion','videoFilmed']) delete values[key+i];
-        if (!sku && units === null && orders === null && !question && !filmed) continue;
+        if (!sku &amp;&amp; units === null &amp;&amp; orders === null &amp;&amp; !question &amp;&amp; !filmed) continue;
         if (!sku || units < 5 || orders < 3 || !question) return '短影片請填貨號和買家問題，並確認近 7 天至少 5 件、3 筆訂單。';
         if (values.videos.some(video => video.sku.toUpperCase() === sku.toUpperCase())) return '同一貨號只要填一次。';
         values.videos.push({sku,units,orders,question,filmed});
       }
       const videos = Object.values(read().logs)
-        .filter(item => item.role === 'assistant' && item.person === person && item.id !== editingLog && assistantWeek(item.date) === assistantWeek(values.date))
+        .filter(item => item.role === 'assistant' &amp;&amp; item.person === person &amp;&amp; item.id !== editingLog &amp;&amp; assistantWeek(item.date) === assistantWeek(values.date))
         .flatMap(item => item.videos || []).concat(values.videos);
       const filmed = new Set(videos.filter(video => video.filmed).map(video => video.sku.toUpperCase()));
       if (filmed.size > 2) return '這週已達 2 款實拍上限，可以先保留候選選題。';
-      if (!values.completed.length && !values.handoff && !values.productNotes && !values.videos.length && !Object.keys(values.assistantRates).length) return '請填當班工作、交接、短影片或更新的指標。';
+      if (!values.completed.length &amp;&amp; !values.handoff &amp;&amp; !values.productNotes &amp;&amp; !values.videos.length &amp;&amp; !Object.keys(values.assistantRates).length) return '請填當班工作、交接、短影片或更新的指標。';
       return '';
     }
 
@@ -3337,7 +3337,7 @@
     // 本地規則：實際資料只用來找出要驗證的差距，不把相關性當作原因。
     function assistantRateStats(data,person,asOf) {
       const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);
-      const entries = newest(data.logs).filter(item => item.person === person && item.role === 'assistant' && item.date <= asOf);
+      const entries = newest(data.logs).filter(item => item.person === person &amp;&amp; item.role === 'assistant' &amp;&amp; item.date <= asOf);
       return assistantRates.map(([id,label]) => {
         const valid = entries.filter(item => Number.isFinite(item.assistantRates?.[id]));
         const recent = valid.filter(item => item.date >= firstDay);
@@ -3383,13 +3383,13 @@
     function buildImprovement(data,person,workRole,asOf) {
       const metrics = improvementMetrics(data,person,workRole,asOf);
       const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);
-      const eligible = metrics.filter(item => item.date >= firstDay && Number.isFinite(item.latest));
+      const eligible = metrics.filter(item => item.date >= firstDay &amp;&amp; Number.isFinite(item.latest));
       const direction = workRole === 'assistant' ? -1 : 1;
       const gaps = eligible.flatMap(item => {
-        if (Number.isFinite(item.target) && (item.target - item.latest) * direction > 0) {
+        if (Number.isFinite(item.target) &amp;&amp; (item.target - item.latest) * direction > 0) {
           return [{item,benchmark:item.target,label:'已設定目標',priority:2,gap:Math.abs(item.target-item.latest)/Math.max(Math.abs(item.target),1e-9)}];
         }
-        if (item.count >= 2 && Number.isFinite(item.average) && (item.average - item.latest) * direction > 0) {
+        if (item.count >= 2 &amp;&amp; Number.isFinite(item.average) &amp;&amp; (item.average - item.latest) * direction > 0) {
           return [{item,benchmark:item.average,label:'近 30 天平均（'+item.count+' 筆有效數據）',priority:1,gap:Math.abs(item.average-item.latest)/Math.max(Math.abs(item.average),1e-9)}];
         }
         return [];
@@ -3431,9 +3431,9 @@
       const context = improvementContext();
       section.hidden = !context;
       if (!context) { improvementView = null;parent.replaceChildren();return; }
-      if (improvementView?.key === context.key && (!refresh || improvementView.dirty)) return;
+      if (improvementView?.key === context.key &amp;&amp; (!refresh || improvementView.dirty)) return;
       const saved = data.aiImprovementRecords?.[context.key];
-      const hasSaved = saved && Array.isArray(saved.plan?.tasks) && saved.plan.tasks.length === 3;
+      const hasSaved = saved &amp;&amp; Array.isArray(saved.plan?.tasks) &amp;&amp; saved.plan.tasks.length === 3;
       const plan = hasSaved ? saved.plan : buildImprovement(data,context.person,context.role,context.date);
       const view = {key:context.key,dirty:false};
       improvementView = view;
@@ -3450,7 +3450,7 @@
       const checklist = document.createElement('div');
       checklist.className = 'checks';
       const inputs = plan.tasks.map((title,index) => {
-        return addCheck(checklist,'improvementTask'+index,title,hasSaved && saved.checked?.includes(index));
+        return addCheck(checklist,'improvementTask'+index,title,hasSaved &amp;&amp; saved.checked?.includes(index));
       });
       card.append(checklist);
       const status = line(card,'','muted');
@@ -3496,7 +3496,7 @@
       data.logs[id]={id,role:'offer',person:'team-offer',date:item.updated||today(),updated:new Date().toISOString(),offer:{...item}};
     }
     function teamOffers(data){
-      return Object.values(data.logs).filter(r=>r.role==='offer'&&r.offer?.id).map(r=>r.offer);
+      return Object.values(data.logs).filter(r=>r.role==='offer'&amp;&amp;r.offer?.id).map(r=>r.offer);
     }
     function importLocalOffers(){
       const data=read(),old=data.muroOffers||[];
@@ -3514,8 +3514,8 @@
     }
     function offerState(item,day=today()){
       if(!item.active)return '已暫停';
-      if(item.starts&&day<item.starts)return '未開始';
-      if(item.ends&&day>item.ends)return '已結束';
+      if(item.starts&amp;&amp;day<item.starts)return '未開始';
+      if(item.ends&amp;&amp;day>item.ends)return '已結束';
       return '使用中';
     }
     function shownOffers(offers) {
@@ -3527,7 +3527,7 @@
         const price = Number.isFinite(item.price) ? ' · 直播價 NT$' + item.price.toLocaleString('zh-TW') : '';
         line(article,'貨號 ' + item.sku + price);
       }
-      line(article,!item.starts&&!item.ends?'常駐':(item.starts||'不限')+' ～ '+(item.ends||'不限'),'muted');
+      line(article,!item.starts&amp;&amp;!item.ends?'常駐':(item.starts||'不限')+' ～ '+(item.ends||'不限'),'muted');
       if (item.conditions) line(article,item.conditions);
       line(article,'更新於 ' + item.updated,'muted');
     }
@@ -3544,7 +3544,7 @@
 
     function renderMuroOffers(offers) {
       const panel = $('#muro-offers');
-      panel.hidden = role !== 'host' && role !== 'control';
+      panel.hidden = role !== 'host' &amp;&amp; role !== 'control';
       if (panel.hidden) return;
       const parent = $('#muro-offer-list');
       list(parent,shownOffers(offers),'目前沒有優惠、贈品或引流款。',(target,item) => {
@@ -3602,7 +3602,7 @@
       event.preventDefault();
       const form = new FormData(offerForm);
       const starts=form.get('starts'),ends=form.get('ends');
-      if(starts&&ends&&starts>ends){
+      if(starts&amp;&amp;ends&amp;&amp;starts>ends){
         offerForm.elements.ends.setCustomValidity('結束日期不可早於開始日期');
         offerForm.elements.ends.reportValidity();return;
       }
@@ -3653,7 +3653,7 @@
         const data = read();
         data.kpiSessions ||= {};
         for (const [id,row] of Object.entries(data.kpiSessions)) {
-          if (row.fromLiveSheet || /^2026-(11|12)\d{4}$/.test(id) && rows.some(r => r.id.startsWith(id + '-'))) delete data.kpiSessions[id];
+          if (row.fromLiveSheet || /^2026-(11|12)\d{4}$/.test(id) &amp;&amp; rows.some(r => r.id.startsWith(id + '-'))) delete data.kpiSessions[id];
         }
         for (const row of rows) data.kpiSessions[row.id] = {...row,fromLiveSheet:true};
         data.kpiLastSync = Date.now();
@@ -3688,13 +3688,13 @@
       if (lookupForm.parentElement !== lookupLocation) lookupLocation.append(lookupForm,lookupResult);
       $('#control-agreements').hidden = role !== 'control';
       if (role === 'control') showAgreements($('#control-agreement-content'),false);
-      if (role === 'host' && refreshTasks) {
+      if (role === 'host' &amp;&amp; refreshTasks) {
         const productChoice = $('#product-choice');
         const lastKey = key + ':prep-last:' + person;
-        if (!productChoice.dataset.started && !requestedProduct) {
+        if (!productChoice.dataset.started &amp;&amp; !requestedProduct) {
           let last;
           try { last = sessionStorage.getItem(lastKey); } catch {}
-          if (last && readPrepDraft(prepDraftKey(person,last))) requestedProduct = last;
+          if (last &amp;&amp; readPrepDraft(prepDraftKey(person,last))) requestedProduct = last;
         }
         productChoice.dataset.started = '1';
         fillPrepProducts(productChoice,data,person,requestedProduct);
@@ -3705,10 +3705,10 @@
         const records = Object.values(data.assignments);
         const item = findPrepAssignment(records,person,product);
         const mounted = $('#my-tasks').firstElementChild;
-        if (product && person) { try { sessionStorage.setItem(lastKey,product); } catch {} }
+        if (product &amp;&amp; person) { try { sessionStorage.setItem(lastKey,product); } catch {} }
         if (!product || !person || mounted?.dataset.draftId !== prepDraftKey(person,product)) {
           team?.resetPrep();
-          list($('#my-tasks'),product && person ? [{...item,person,product}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '可直接輸入完整貨號，也可先選層級和部位＋種類。' : '商品庫暫時無法載入，請重新整理後再試。',taskCard);
+          list($('#my-tasks'),product &amp;&amp; person ? [{...item,person,product}] : [],productChoice.options.length > 1 ? '選擇貨號後即可填寫。' : $('#product-layer').options.length > 1 ? '可直接輸入完整貨號，也可先選層級和部位＋種類。' : '商品庫暫時無法載入，請重新整理後再試。',taskCard);
         }
       }
       showPeers(data);
@@ -3738,7 +3738,7 @@
         article.append(detail);
       });
       for (const role of Object.keys(roles)) {
-        const items = newest(data.logs).filter(item => item.role === role && matchesPerson(item) && (!date || item.date === date));
+        const items = newest(data.logs).filter(item => item.role === role &amp;&amp; matchesPerson(item) &amp;&amp; (!date || item.date === date));
         list($(`#${role}-logs`),items,'目前沒有符合條件的紀錄。',(parent,item) => logCard(parent,item,true));
       }
     }
@@ -3749,13 +3749,13 @@
       const date = item?.date || today();
       $('#routine-form').hidden = role === 'host';
       $('#routine-form').after($('#ai-improvement'));
-      if (!item && role === 'assistant') {
-        item = newest(data.logs).find(row => row.person === person && row.role === role && row.date === date);
+      if (!item &amp;&amp; role === 'assistant') {
+        item = newest(data.logs).find(row => row.person === person &amp;&amp; row.role === role &amp;&amp; row.date === date);
       }
       editingLog = item?.id || null;
       editingSnapshot = JSON.stringify(item);
       log.dataset.historical = String(date !== today());
-      $('#new-log').hidden = !editingLog || (role !== 'control' && date === today());
+      $('#new-log').hidden = !editingLog || (role !== 'control' &amp;&amp; date === today());
       $('#new-log').textContent = date === today() ? '填下一筆' : '回到今日';
       $('#log-title').textContent = date === today() ? '今日例行工作' : '編輯紀錄 · ' + date;
       log.elements.shift.value = item?.shift || 'daily';
@@ -3794,7 +3794,7 @@
       if (role === 'host') return;
       const person = $('#person').value;
       if (!person) return;
-      if (log.elements.date.value !== today() && log.dataset.historical === 'false') {
+      if (log.elements.date.value !== today() &amp;&amp; log.dataset.historical === 'false') {
         if (!confirm('已跨日。按「確定」存回 ' + log.elements.date.value + '，或按「取消」保留內容並顯示回到今日按鈕。')) {
           $('#new-log').hidden = false;
           $('#new-log').textContent = '放棄本次修改，回到今日';
@@ -3813,28 +3813,28 @@
       if (role === 'control') {
         for (const name of ['controlBefore','controlDuring','controlAfter']) values[name] = form.getAll(name);
       }
-      if (role === 'control' && !values.session) {
+      if (role === 'control' &amp;&amp; !values.session) {
         $('#message').textContent = '請填寫當班內容、直播場次或需要交接的事項。';
         return;
       }
-      if (role === 'control' && (values.ads === 'abnormal' || values.pace === 'blocked') &&
-          !values.reviewNotes && !values.supervisorReport && !(editingLog && read().logs[editingLog]?.issue)) {
+      if (role === 'control' &amp;&amp; (values.ads === 'abnormal' || values.pace === 'blocked') &amp;&amp;
+          !values.reviewNotes &amp;&amp; !values.supervisorReport &amp;&amp; !(editingLog &amp;&amp; read().logs[editingLog]?.issue)) {
         $('#message').textContent = '請補上廣告異常或直播卡點的情況。';
         log.elements.reviewNotes.focus();
         return;
       }
       const id = JSON.stringify([person,role,values.date,values.shift,values.session || '']);
       if (change(data => {
-        if (id !== editingLog && data.logs[id]) {
+        if (id !== editingLog &amp;&amp; data.logs[id]) {
           $('#message').textContent = '今天的紀錄或場次已存在，請從「我的紀錄」開啟編輯。';
           return false;
         }
         const previous = editingLog ? data.logs[editingLog] : null;
-        if (editingLog && JSON.stringify(previous) !== editingSnapshot) {
+        if (editingLog &amp;&amp; JSON.stringify(previous) !== editingSnapshot) {
           $('#message').textContent = '團隊已更新此筆日誌。請先保留草稿，再從「我的紀錄」重新開啟。';
           return false;
         }
-        if (editingLog && id !== editingLog) delete data.logs[editingLog];
+        if (editingLog &amp;&amp; id !== editingLog) delete data.logs[editingLog];
         data.logs[id] = {...previous,...values,id,person,role,updated:new Date().toISOString()};
         data.preferences[person] = {...data.preferences[person],role};
       },'工作日誌已儲存。')) {
@@ -3860,7 +3860,7 @@
       return teamRoleNames[selectedRole].map(([name,...aliases]) => {
         const matchingNames = [name,...aliases].map(label => label.toLowerCase());
         const member = people.find(([id,label]) => [id,label].some(value => matchingNames.includes(value.trim().toLowerCase())));
-        return [member?.[0] || name,selectedRole==='host'&&name==='小美'?'Joanne':name];
+        return [member?.[0] || name,selectedRole==='host'&amp;&amp;name==='小美'?'Joanne':name];
       });
     }
 
@@ -3969,3 +3969,4 @@
 </html>
 
 
+</textarea></body></html>

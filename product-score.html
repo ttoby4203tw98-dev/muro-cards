@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js"></script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4a2c3a">
@@ -166,7 +166,7 @@ footer{text-align:center;font-size:11px;color:var(--ink2);margin:6px 0 14px;line
 </div>
 
   <button class="rst" onclick="reset()"><span class="t">清空重來</span><span class="s">清空重来</span></button>
-  <footer><span class="t">客觀 ＝ 定位×0.9 ＋ 物流×0.1　｜　主題 ＝ √(qmax × 內部透氣)　｜　主觀 ＝ ³√(舒服×好看×記憶點)<br>≥8 主推｜5–7.9 觀察｜&lt;5 汰換</span><span class="s">客观 ＝ 定位×0.9 ＋ 物流×0.1　｜　主题 ＝ √(qmax × 内部透气)　｜　主观 ＝ ³√(舒服×好看×记忆点)<br>≥8 主推｜5–7.9 观察｜&lt;5 淘汰</span><br>MURO 暮若 · 2026-08</footer>
+  <footer><span class="t">客觀 ＝ 定位×0.9 ＋ 物流×0.1　｜　主題 ＝ √(qmax × 內部透氣)　｜　主觀 ＝ ³√(舒服×好看×記憶點)<br>≥8 主推｜5–7.9 觀察｜&amp;lt;5 汰換</span><span class="s">客观 ＝ 定位×0.9 ＋ 物流×0.1　｜　主题 ＝ √(qmax × 内部透气)　｜　主观 ＝ ³√(舒服×好看×记忆点)<br>≥8 主推｜5–7.9 观察｜&amp;lt;5 淘汰</span><br>MURO 暮若 · 2026-08</footer>
 </div>
 
 <div class="res"><div class="inner">
@@ -328,7 +328,7 @@ function calc(){
 
  // 到貨前判定：材質、包裝 vs 成本等級
  var vE=document.getElementById('vd');
- if(ct&&S.mat!==null&&S.pkg!==null){
+ if(ct&amp;&amp;S.mat!==null&amp;&amp;S.pkg!==null){
   var M=MAT[S.mat].p,P=PKG[S.pkg].p,r=rule([M,P],ct);
   var dT='材質 '+M+'（'+TN[M]+'）　包裝 '+P+'（'+TN[P]+'）　價位 '+TN[ct];
   var dS='材质 '+M+'（'+TN[M]+'）　包装 '+P+'（'+TN[P]+'）　价位 '+TN[ct];
@@ -338,9 +338,9 @@ function calc(){
  }else{vE.className='verdict idle';vE.innerHTML='<b>'+bi('選完品類、定價、材質、包裝','选完品类、定价、材质、包装')+'</b><span>'+bi('這四項在 1688 頁面上就問得到','这四项在 1688 页面上就问得到')+'</span>'}
 
  // 客觀
- var wFail=(S.wrk!==null&&WRK[S.wrk].p<0);
+ var wFail=(S.wrk!==null&amp;&amp;WRK[S.wrk].p<0);
  var vt=0;
- if(!wFail&&S.mat!==null&&S.wrk!==null&&S.pkg!==null){
+ if(!wFail&amp;&amp;S.mat!==null&amp;&amp;S.wrk!==null&amp;&amp;S.pkg!==null){
   var sum=MAT[S.mat].p+WRK[S.wrk].p+PKG[S.pkg].p;
   vt={sum:sum,tier:toTier(sum)};
  }
@@ -350,38 +350,38 @@ function calc(){
  else{tE.className='tier none';tE.innerHTML=bi('做工選完才會出價值等級','做工选完才会出价值等级')}
 
  var pos=null,info=null;
- if(ct&&vt&&!wFail){info=POS[String(vt.tier-ct)];pos=info[0]}
+ if(ct&amp;&amp;vt&amp;&amp;!wFail){info=POS[String(vt.tier-ct)];pos=info[0]}
  var log=S.log===null?null:LOG[S.log].v;
- if(log!==null&&log>0&&S.spl===0)log=Math.max(0,log-2);
+ if(log!==null&amp;&amp;log>0&amp;&amp;S.spl===0)log=Math.max(0,log-2);
  var failed=(log===-1)||wFail;
- var obj=(pos!==null&&log!==null&&!failed)?pos*0.9+log*0.1:null;
+ var obj=(pos!==null&amp;&amp;log!==null&amp;&amp;!failed)?pos*0.9+log*0.1:null;
 
  // 主題
  var air=null,conflict=false;
  var aE=document.getElementById('airT');
- if(S.ws!==null&&S.cd!==null){
+ if(S.ws!==null&amp;&amp;S.cd!==null){
   var w=WS[S.ws].p,c2=CD[S.cd].p;air=(w+c2)/2;conflict=Math.abs(w-c2)>=6;
   if(conflict){aE.className='tier warn';aE.innerHTML='⚠ '+bi('兩個方法差太多——八成是布沒繃緊漏氣，請重測','两个方法差太多——八成是布没绷紧漏气，请重测')}
   else{aE.className='tier';aE.innerHTML=bi('內部透氣分：','内部透气分：')+'<b>'+air.toFixed(1)+'</b>　<span style="font-weight:400;font-size:11.5px;opacity:.7">('+w+' + '+c2+') ÷ 2</span>'}
  }else{aE.className='tier none';aE.innerHTML=bi('風速比與蠟燭都要選','风速比与蜡烛都要选')}
  var qm=S.qm===null?null:QM[S.qm].p;
- var thm=(qm!==null&&air!==null)?Math.sqrt(qm*air):null;
+ var thm=(qm!==null&amp;&amp;air!==null)?Math.sqrt(qm*air):null;
 
  // 主觀
  var sub3=null,sE=document.getElementById('subT');
- if(S.sf!==null&&S.lk!==null&&S.mk!==null){
+ if(S.sf!==null&amp;&amp;S.lk!==null&amp;&amp;S.mk!==null){
   var a=SF[S.sf].p,b=LK[S.lk].p,c3=MK[S.mk].p;
   sub3=Math.cbrt(a*b*c3);
   sE.className='tier';sE.innerHTML=bi('主觀分：','主观分：')+'<b>'+sub3.toFixed(2)+'</b>　<span style="font-weight:400;font-size:11.5px;opacity:.7">³√('+a+' × '+b+' × '+c3+')</span>'
  }else{sE.className='tier none';sE.innerHTML=bi('三項都選才會出分','三项都选才会出分')}
  var sn=parseFloat(document.getElementById('subjN').value);
- var sub=(sn>=0&&sn<=10)?sn:sub3;
+ var sub=(sn>=0&amp;&amp;sn<=10)?sn:sub3;
 
- var fin=(obj!==null&&thm!==null&&sub!==null)?Math.cbrt(obj*thm*sub):null;
+ var fin=(obj!==null&amp;&amp;thm!==null&amp;&amp;sub!==null)?Math.cbrt(obj*thm*sub):null;
 
  // 到貨後的上架判定（材質、做工、包裝 三項 vs 價位）
  var v2=document.getElementById('vd2');
- if(ct&&vt&&!wFail){
+ if(ct&amp;&amp;vt&amp;&amp;!wFail){
   var r2=rule([MAT[S.mat].p,WRK[S.wrk].p,PKG[S.pkg].p],ct);
   var t2='材質 '+MAT[S.mat].p+'　做工 '+WRK[S.wrk].p+'　包裝 '+PKG[S.pkg].p+'　價位 '+TN[ct];
   var s2='材质 '+MAT[S.mat].p+'　做工 '+WRK[S.wrk].p+'　包装 '+PKG[S.pkg].p+'　价位 '+TN[ct];
@@ -396,13 +396,13 @@ function calc(){
  document.getElementById('rFin').textContent=fin===null?'–':fin.toFixed(2);
 
  var tabs=document.querySelectorAll('.tab');
- tabs[0].classList.toggle('done',!!(ct&&S.mat!==null&&S.pkg!==null));
+ tabs[0].classList.toggle('done',!!(ct&amp;&amp;S.mat!==null&amp;&amp;S.pkg!==null));
  tabs[1].classList.toggle('done',fin!==null);
 
  var r=document.getElementById('rRole'),m=document.getElementById('rMiss');
  if(failed){r.className='role fail';r.innerHTML=(wFail?bi('車工爆線 → 直接淘汰','车工爆线 → 直接淘汰'):bi('物流超過 4 天 → 直接淘汰','物流超过 4 天 → 直接淘汰'));m.innerHTML='';return}
  if(conflict){r.className='role fail';r.innerHTML=bi('兩個透氣測試矛盾，請重測','两个透气测试矛盾，请重测');m.innerHTML='';return}
- if(ct&&vt&&!wFail&&rule([MAT[S.mat].p,WRK[S.wrk].p,PKG[S.pkg].p],ct)===0){
+ if(ct&amp;&amp;vt&amp;&amp;!wFail&amp;&amp;rule([MAT[S.mat].p,WRK[S.wrk].p,PKG[S.pkg].p],ct)===0){
   r.className='role fail';r.innerHTML=bi('低於自己的價位 → 不上架','低于自己的价位 → 不上架');m.innerHTML='';return}
  if(fin!==null){
   var v=fin>=8?['主推','主推','ok']:fin>=5?['觀察','观察','']:['汰換','淘汰','fail'];
@@ -422,3 +422,4 @@ build();calc();
 </script>
 </body>
 </html>
+</textarea></body></html>

@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js"></script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4a2c3a">
@@ -171,7 +171,7 @@ const pct = x => (x*100).toFixed(1)+"%";
 const $ = id => document.getElementById(id);
 let byId = {};
 const isOff = p => /下架/.test(p.status);
-const usable = p => p.L && p.cost;
+const usable = p => p.L &amp;&amp; p.cost;
 
 /* 成本(人民幣)：一單固定費只算一次，重量照總重 */
 const orderCost = items => items.reduce((s,x)=>s+x.cost+x.w*P.perKg,0) + P.fixed;
@@ -278,10 +278,10 @@ function renderAdds(){
     if(d.k==="coupon") ctl = `<span>折</span><input type="number" id="couponFace" min="0" step="1" value="${a.face}" aria-label="券面額"><span>元</span>`;
     if(d.k==="coins")  ctl = `<span>回饋</span><input type="number" id="coinsN" min="0" step="1" value="${a.n}" aria-label="蝦幣數量"><span>枚</span>`;
     if(d.k==="addon"){
-      const opts = DATA.products.filter(x=>x.id!==p.id && usable(x) && (S.showOff||!isOff(x)))
+      const opts = DATA.products.filter(x=>x.id!==p.id &amp;&amp; usable(x) &amp;&amp; (S.showOff||!isOff(x)))
         .map(x=>`<option value="${x.id}" ${x.id===a.id?"selected":""}>${label(x)}</option>`).join("");
       const ad = byId[a.id];
-      if(ad && !a.price) a.price = Math.round(ad.L*0.9);
+      if(ad &amp;&amp; !a.price) a.price = Math.round(ad.L*0.9);
       ctl = `<select id="addonSel" style="flex:1 1 220px"><option value="">— 選加購品 —</option>${opts}</select>`+
         (ad ? `<span>加購價</span><input type="number" id="addonPrice" min="0" step="1" value="${a.price}" aria-label="加購價"><span>元（原 ${fmt(ad.L)}）</span>` : "");
     }
@@ -319,7 +319,7 @@ function update(){
 
   // ② 加碼
   const A = S.add;
-  const ad = A.addon.on && byId[A.addon.id];
+  const ad = A.addon.on &amp;&amp; byId[A.addon.id];
   if(ad){
     items.push(ad); R0 += ad.L; pay += A.addon.price;
     lines.push(["加價購", ad.L - A.addon.price, `${ad.id} ${ad.tab} ${fmt(ad.L)} → ${fmt(A.addon.price)}`]);
@@ -328,14 +328,14 @@ function update(){
   let extraRMB = 0;   // 贈品成本(含重量運費)，固定費不重算
   [["gift","見面禮"],["bonus","贈品"]].forEach(([k,nm])=>{
     if(!A[k].on) return;
-    const g = A[k].sel && DATA.gifts.find(x=>x.id===A[k].sel);
+    const g = A[k].sel &amp;&amp; DATA.gifts.find(x=>x.id===A[k].sel);
     const rmb = g ? giftCost(g) : A[k].rmb;
     extraRMB += rmb;
     lines.push([nm, rmb*P.rate, `${g ? g.id+" "+(g.desc||g.tab)+"，" : ""}成本 ¥${rmb.toFixed(1)} × ${P.rate}`]);
     head.push(`送${nm}`);
   });
-  if(A.coupon.on && A.coupon.face){ pay -= A.coupon.face; lines.push(["直播優惠券", A.coupon.face, `整單折 ${fmt(A.coupon.face)} 元`]); head.push(`直播券折 ${fmt(A.coupon.face)}`); }
-  if(A.coins.on && A.coins.n){ lines.push(["蝦幣回饋", A.coins.n, `下單後回饋 ${fmt(A.coins.n)} 蝦幣`]); head.push(`回饋 ${fmt(A.coins.n)} 蝦幣`); }
+  if(A.coupon.on &amp;&amp; A.coupon.face){ pay -= A.coupon.face; lines.push(["直播優惠券", A.coupon.face, `整單折 ${fmt(A.coupon.face)} 元`]); head.push(`直播券折 ${fmt(A.coupon.face)}`); }
+  if(A.coins.on &amp;&amp; A.coins.n){ lines.push(["蝦幣回饋", A.coins.n, `下單後回饋 ${fmt(A.coins.n)} 蝦幣`]); head.push(`回饋 ${fmt(A.coins.n)} 蝦幣`); }
 
   // ③ 整單利潤：成本相加、固定費一單一次；所有讓利合計後才扣一次 5% 預留
   const cost = orderCost(items) + extraRMB;
@@ -344,7 +344,7 @@ function update(){
   const room = (bMaxFor(p0) - b)*R0;
 
   R.innerHTML = `<div class="headline">${head.join(" ＋ ")}</div>
-    <div class="note">買家實付 <b>${fmt(pay)}</b> 元${A.coins.on&&A.coins.n?`，另得 ${fmt(A.coins.n)} 蝦幣`:""}・整單 ${items.length} 件${extraRMB?"＋贈品":""}</div>
+    <div class="note">買家實付 <b>${fmt(pay)}</b> 元${A.coins.on&amp;&amp;A.coins.n?`，另得 ${fmt(A.coins.n)} 蝦幣`:""}・整單 ${items.length} 件${extraRMB?"＋贈品":""}</div>
     ${lines.length ? `<div class="tbl-wrap"><table class="lines"><tr><th>讓利項目</th><th>內容</th><th>台幣</th></tr>
       ${lines.map(l=>`<tr><td>${l[0]}</td><td>${l[2]}</td><td>${fmt(l[1])}</td></tr>`).join("")}
       <tr class="sum"><td>合計</td><td>佔整單原價 ${fmt(R0)} 元</td><td>${fmt(D)}</td></tr></table></div>` : `<div class="note">沒有任何讓利，只用到定價預留的 0%。</div>`}
@@ -358,13 +358,13 @@ function update(){
 /* ── 單品區啟動(資料到位後才跑) ── */
 function startItems(){
 byId = Object.fromEntries(DATA.products.map(p=>[p.id,p]));
-if(!byId[S.sku]) S.sku = (DATA.products.find(p=>!isOff(p)&&usable(p))||DATA.products[0]||{}).id || "";
+if(!byId[S.sku]) S.sku = (DATA.products.find(p=>!isOff(p)&amp;&amp;usable(p))||DATA.products[0]||{}).id || "";
 $("lockBox").hidden = true; $("itemArea").hidden = false; $("calcArea").hidden = false;
 fillList();
 $("showOff").checked = S.showOff;
 $("showOff").onchange = e=>{ S.showOff=e.target.checked; fillList(); renderAdds(); update(); };
 $("sku").value = byId[S.sku] ? label(byId[S.sku]) : "";
-$("sku").oninput = e=>{ const id=parseSku(e.target.value); if(id && id!==S.sku) selectSku(id); };
+$("sku").oninput = e=>{ const id=parseSku(e.target.value); if(id &amp;&amp; id!==S.sku) selectSku(id); };
 $("sku").onchange = e=>{ const id=parseSku(e.target.value); if(id){ e.target.value=label(byId[id]); if(id!==S.sku) selectSku(id); } };
 $("copyBtn").onclick = ()=>{
   if(!copyText){ $("copyMsg").textContent="還沒有可複製的內容"; return; }
@@ -423,3 +423,4 @@ if(ENC){
 </script>
 
 </html>
+</textarea></body></html>

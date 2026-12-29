@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js"></script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>每日出貨流程</title>
@@ -137,7 +137,7 @@
 
   <div class="card">
     <div class="flabel" id="noteLabel">備註（缺貨、異常、要交代的事）</div>
-    <textarea id="note" placeholder="例：#3021 黑色 M 未到，包裹已寫 9/6"></textarea>
+    <textarea id="note" placeholder="例：#3021 黑色 M 未到，包裹已寫 9/6">&lt;/textarea>
     <div class="btnrow">
       <button class="btn done-all" id="saveBtn">儲存備註</button>
       <button class="btn reset" id="resetBtn">清空今天重來</button>
@@ -164,7 +164,7 @@
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
 var SCRIPT_URL='https://script.google.com/macros/s/AKfycbxujluuIzHbqtxJJtssliT1bOiU8Q8J0NWhAbYJzGTueqUWaEKFhzraBMapcGLBq95QMg/exec';
 var TOKEN='muro2026';
-var SHIP_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('物流');
+var SHIP_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&amp;sheet='+encodeURIComponent('物流');
 
 var DMB='https://www.damaibb.com';
 // 12/5 拆成兩塊：下單（電腦作業）／出貨（倉庫現場，包裹到了掃碼就出）。兩塊各存一列，兩個人同時做不會互蓋
@@ -213,7 +213,7 @@ function pidx(n){var i=PEOPLE.indexOf(n);if(i<0){i=0;for(var j=0;j<n.length;j++)
 function pad(n){return (n<10?'0':'')+n;}
 function todayKey(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function nowHM(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());}
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function esc(s){return String(s==null?'':s).replace(/[&amp;<>"]/g,function(c){return {'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;'}[c];});}
 function LS(k){return 'muro_ship2_'+todayKey()+'_'+k;}
 
 (function(){var d=new Date(),w=['日','一','二','三','四','五','六'][d.getDay()];
@@ -231,7 +231,7 @@ function buildWho(){
 function hideMsg(){var m=document.getElementById('msg');m.className='';m.style.display='none';}
 function showMsg(cls,text){var m=document.getElementById('msg');m.className=cls;m.style.display='block';m.textContent=text;}
 
-function isSkip(s,st){return !!(s.skipIf&&s.skipIf(st));}
+function isSkip(s,st){return !!(s.skipIf&amp;&amp;s.skipIf(st));}
 function counts(b,st){var d=0;b.all.forEach(function(s){if(isSkip(s,st)||st.steps[s.id])d++;});return {d:d,n:b.all.length};}
 function statusText(b,st){var c=counts(b,st);return c.d===c.n?'完成 '+c.n+'/'+c.n:'進行中 '+c.d+'/'+c.n;}
 
@@ -269,17 +269,17 @@ function render(forceNote){
           return '<button class="pill'+(on?' on':'')+(o.warn?' warn':'')+'" data-v="'+esc(o.v)+'">'+esc(o.l)+'</button>';
         }).join('')+'</div>';
       }
-      if(s.tools&&s.tools.length){
+      if(s.tools&amp;&amp;s.tools.length){
         html+='<div class="tools">'+s.tools.map(function(t){
           return t.u?'<a class="tool link" href="'+t.u+'" target="_blank" rel="noopener">↗ '+esc(t.l)+'</a>':'<span class="tool bat">🖥 '+esc(t.l)+'</span>';
         }).join('')+'</div>';
       }
       if(skip)html+='<div class="stamp">略過（台灣倉沒有要出的單）</div>';
-      else if(rec)html+='<div class="stamp">✓ '+esc(rec.t)+'　'+esc(rec.by||'')+(s.q&&st.ans[s.q]?'　→ '+esc(st.ans[s.q]):'')+'</div>';
+      else if(rec)html+='<div class="stamp">✓ '+esc(rec.t)+'　'+esc(rec.by||'')+(s.q&amp;&amp;st.ans[s.q]?'　→ '+esc(st.ans[s.q]):'')+'</div>';
       html+='</div>';
       el.innerHTML=html;
-      if(!skip&&!s.opts){el.onclick=function(e){if(e.target.closest('a'))return;toggle(s);};}
-      if(!skip&&s.opts){el.onclick=function(e){if(e.target.closest('a'))return;var p=e.target.closest('.pill');if(!p)return;answer(s,p.getAttribute('data-v'));};}
+      if(!skip&amp;&amp;!s.opts){el.onclick=function(e){if(e.target.closest('a'))return;toggle(s);};}
+      if(!skip&amp;&amp;s.opts){el.onclick=function(e){if(e.target.closest('a'))return;var p=e.target.closest('.pill');if(!p)return;answer(s,p.getAttribute('data-v'));};}
       box.appendChild(el);
     });
     wrap.appendChild(box);host.appendChild(wrap);
@@ -287,7 +287,7 @@ function render(forceNote){
   document.getElementById('noteLabel').textContent='「'+cur+'」備註（缺貨、異常、要交代的事）';
   document.getElementById('resetBtn').textContent='清空今天「'+cur+'」重來';
   var ta=document.getElementById('note');
-  if((forceNote||document.activeElement!==ta)&&ta.value!==(st.note||''))ta.value=st.note||'';
+  if((forceNote||document.activeElement!==ta)&amp;&amp;ta.value!==(st.note||''))ta.value=st.note||'';
 }
 
 function needWho(){if(!who){showMsg('warn','先選一下你是誰再打勾喔');window.scrollTo({top:0,behavior:'smooth'});return true;}return false;}
@@ -300,7 +300,7 @@ function answer(s,v){
   if(needWho())return;var st=S[cur];
   if(st.ans[s.q]===v){delete st.ans[s.q];delete st.steps[s.id];}
   else{st.ans[s.q]=v;st.steps[s.id]={t:nowHM(),by:who};}
-  if(s.q==='q2'&&v==='沒有'){delete st.steps.s3;}
+  if(s.q==='q2'&amp;&amp;v==='沒有'){delete st.steps.s3;}
   render();persist(cur);
 }
 
@@ -338,7 +338,7 @@ function parseKey(s){s=(s||'').trim();var m=s.match(/^(\d{4})[\/\-](\d{1,2})[\/\
   return m?{date:m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]),k:m[4]||'舊版'}:null;}
 
 function loadRecords(){
-  fetch(SHIP_CSV+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+  fetch(SHIP_CSV+'&amp;t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
     var rows=parseCSV(t);allRec={};
     if(!rows.length||(rows[0][0]||'').indexOf('訂單')===-1){sheetReady=false;renderRec();return;} // 分頁尚未建立
     sheetReady=true;
@@ -353,7 +353,7 @@ function loadRecords(){
       var r=today[b.k];if(!r||!r.bag||!r.bag.steps)return;
       var local=Object.keys(S[b.k].steps).length,remote=Object.keys(r.bag.steps).length;
       if(remote>=local){
-        var keepNote=(b.k===cur&&document.activeElement===document.getElementById('note'));
+        var keepNote=(b.k===cur&amp;&amp;document.activeElement===document.getElementById('note'));
         S[b.k]={steps:r.bag.steps,ans:r.bag.ans||{},note:keepNote?S[b.k].note:(r.note||S[b.k].note||'')};
         saveLocal(b.k);changed=true;
       }
@@ -365,8 +365,8 @@ function loadRecords(){
 }
 function namesOf(day){
   var w={};['下單','出貨','舊版'].forEach(function(k){var r=day[k];if(!r)return;
-    var st=(r.bag&&r.bag.steps)||{};Object.keys(st).forEach(function(x){if(st[x].by)w[st[x].by]=1;});
-    if(!Object.keys(st).length&&r.who)w[r.who]=1;});
+    var st=(r.bag&amp;&amp;r.bag.steps)||{};Object.keys(st).forEach(function(x){if(st[x].by)w[st[x].by]=1;});
+    if(!Object.keys(st).length&amp;&amp;r.who)w[r.who]=1;});
   return Object.keys(w).map(personLabel).join('・');
 }
 function tagOf(label,r){
@@ -386,7 +386,7 @@ function renderRec(){
     var day=allRec[dk],tags,notes=[];
     if(day['下單']||day['出貨']){tags=tagOf('下單',day['下單'])+tagOf('出貨',day['出貨']);}
     else tags=tagOf('整份',day['舊版']);
-    ['下單','出貨','舊版'].forEach(function(k){if(day[k]&&day[k].note)notes.push(day[k].note);});
+    ['下單','出貨','舊版'].forEach(function(k){if(day[k]&amp;&amp;day[k].note)notes.push(day[k].note);});
     var note=notes.join('｜');
     return '<div class="trow" data-d="'+dk+'"><span class="tdate">'+dk.slice(5).replace('-','/')+'</span><span class="twho">'+esc(namesOf(day))+'</span>'+
       '<span class="tsts">'+tags+'</span>'+
@@ -403,12 +403,12 @@ document.getElementById('note').addEventListener('input',function(){
 document.getElementById('note').addEventListener('blur',function(){clearTimeout(noteTimer);if(who)persist(cur);});
 /* ---------- 查某一天 ---------- */
 function blockRows(b,r){
-  var st=(r&&r.bag&&r.bag.steps)||{},ans=(r&&r.bag&&r.bag.ans)||{},html='';
+  var st=(r&amp;&amp;r.bag&amp;&amp;r.bag.steps)||{},ans=(r&amp;&amp;r.bag&amp;&amp;r.bag.ans)||{},html='';
   b.sections.forEach(function(sec){
     sec.steps.forEach(function(s){
-      var rec=st[s.id],skip=!!(s.skipIf&&s.skipIf({ans:ans,steps:st}));
+      var rec=st[s.id],skip=!!(s.skipIf&amp;&amp;s.skipIf({ans:ans,steps:st}));
       var cls=rec?'ok':(skip?'skip':'no');
-      var right=rec?('✓ '+esc(rec.t)+' '+esc(rec.by||'')+(s.q&&ans[s.q]?' → '+esc(ans[s.q]):'')):(skip?'略過':'未勾');
+      var right=rec?('✓ '+esc(rec.t)+' '+esc(rec.by||'')+(s.q&amp;&amp;ans[s.q]?' → '+esc(ans[s.q]):'')):(skip?'略過':'未勾');
       html+='<div class="vrow '+cls+'"><div class="vi">'+(rec?'✓':(skip?'－':(b.all.indexOf(s)+1)))+'</div><div class="vt">'+esc(s.t)+'</div><div class="vs">'+right+'</div></div>';
     });
   });
@@ -423,9 +423,9 @@ function showDay(d){
   var html='<div class="vsum"><b>'+esc(d)+'</b>　'+esc(namesOf(day))+'</div>',notes=[];
   if(day['下單']||day['出貨']){
     BLOCKS.forEach(function(b){var r=day[b.k];
-      html+='<div class="vsec">'+b.k+'　'+(r?esc(r.st):'未開始')+(r&&r.upd?'　<span style="font-weight:600;color:var(--ink2)">最後更新 '+esc(r.upd)+'</span>':'')+'</div>';
+      html+='<div class="vsec">'+b.k+'　'+(r?esc(r.st):'未開始')+(r&amp;&amp;r.upd?'　<span style="font-weight:600;color:var(--ink2)">最後更新 '+esc(r.upd)+'</span>':'')+'</div>';
       html+=blockRows(b,r);
-      if(r&&r.note)notes.push(b.k+'：'+r.note);
+      if(r&amp;&amp;r.note)notes.push(b.k+'：'+r.note);
     });
   }else{
     var r=day['舊版'];
@@ -449,7 +449,7 @@ document.getElementById('resetBtn').onclick=function(){
 // 讀本機暫存
 BLOCKS.forEach(function(b){
   S[b.k]=emptyS();
-  try{var c=JSON.parse(localStorage.getItem(LS(b.k))||'null');if(c&&c.steps)S[b.k]={steps:c.steps,ans:c.ans||{},note:c.note||''};}catch(e){}
+  try{var c=JSON.parse(localStorage.getItem(LS(b.k))||'null');if(c&amp;&amp;c.steps)S[b.k]={steps:c.steps,ans:c.ans||{},note:c.note||''};}catch(e){}
 });
 try{who=localStorage.getItem('muro_ship_who')||null;}catch(e){}
 try{var tb=localStorage.getItem('muro_ship_tab');if(tb==='下單'||tb==='出貨')cur=tb;}catch(e){}
@@ -467,3 +467,4 @@ setInterval(loadRecords,60000);
 </script>
 </body>
 </html>
+</textarea></body></html>

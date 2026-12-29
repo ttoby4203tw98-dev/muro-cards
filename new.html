@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js"></script>
+
 <script src="new-goods.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -66,12 +66,12 @@
 
 <div class="wrap">
   <div class="sec">
-    <h2>&#127381; <span class="t">本週新品</span><span class="s">本周新品</span></h2>
+    <h2>&amp;#127381; <span class="t">本週新品</span><span class="s">本周新品</span></h2>
     <div class="nwhead"><span class="nwlbl"><span class="t">本週新品數</span><span class="s">本周新品数</span></span><span class="big" id="nwN1">–</span><span class="unit">件</span><span class="nwrange" id="nwR1">–</span></div>
     <div id="nwB1" class="nwempty"></div>
   </div>
   <div class="sec">
-    <h2 class="plum">&#128230; <span class="t">上週新品</span><span class="s">上周新品</span></h2>
+    <h2 class="plum">&amp;#128230; <span class="t">上週新品</span><span class="s">上周新品</span></h2>
     <div class="nwhead"><span class="nwlbl"><span class="t">上週新品數</span><span class="s">上周新品数</span></span><span class="big" id="nwN2">–</span><span class="unit">件</span><span class="nwrange" id="nwR2">–</span></div>
     <div id="nwB2" class="nwempty"></div>
   </div>
@@ -88,11 +88,11 @@ function nwDate(s){ s=(s||'').trim().replace(/[.\-]/g,'/');
  var m=s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/); return m?new Date(+m[1],+m[2]-1,+m[3]):null; }
 function nwMon(d){ var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-(x.getDay()+6)%7); return x; }
 function nwFull(d){ return (d.getMonth()+1)+'/'+d.getDate()+'（'+NW_WD[d.getDay()]+'）'; }
-function nwEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function nwEsc(s){ return String(s).replace(/&amp;/g,'&amp;amp;').replace(/</g,'&amp;lt;').replace(/>/g,'&amp;gt;').replace(/"/g,'&amp;quot;'); }
 function nwCard(it){
   var code=nwEsc(it.code), name=[it.main,it.style].filter(Boolean).join(' · ');
   var price=+it.live>0?it.live:it.list;
-  var h='<div class="nw"><img class="nw-img" loading="lazy" src="img/'+encodeURIComponent(it.code)+'.jpg" alt="'+code+'" onerror="this.outerHTML=\'<div class=&quot;nw-ph&quot;>'+code+'</div>\'">';
+  var h='<div class="nw"><img class="nw-img" loading="lazy" src="img/'+encodeURIComponent(it.code)+'.jpg" alt="'+code+'" onerror="this.outerHTML=\'<div class=&amp;quot;nw-ph&amp;quot;>'+code+'</div>\'">';
   h+='<div class="nw-main"><div class="nw-top"><span class="nw-code">'+code+'</span>';
   if(it.pos) h+='<span class="nw-pos">'+nwEsc(it.pos)+'</span>';
   if(it.st) h+='<span class="nw-st'+(it.st.indexOf('已上架')>=0?'':' off')+'">'+nwEsc(it.st)+'</span>';
@@ -100,13 +100,13 @@ function nwCard(it){
   if(name) h+='<div class="nw-name">'+nwEsc(name)+'</div>';
   h+='<div class="nw-bot">';
   if(price) h+='<span class="nw-price">NT$'+nwEsc(Math.round(+price))+'</span>';
-  if(it.list&&+it.list!==+price) h+='<span class="nw-was">NT$'+nwEsc(it.list)+'</span>';
+  if(it.list&amp;&amp;+it.list!==+price) h+='<span class="nw-was">NT$'+nwEsc(it.list)+'</span>';
   if(/^https?:/.test(it.url)) h+='<a class="nw-go" href="'+nwEsc(it.url)+'" target="_blank" rel="noopener">蝦皮 ›</a>';
   return h+'</div></div></div>'; }
 function nwRender(n,a,b){
   var t0=a.getTime(), t1=b.getTime()+864e5-1, tot=0, h='';
   (window.NEW_GOODS?NEW_GOODS.cats:[]).forEach(function(c){
-    var g=c.items.map(function(it){it.dt=nwDate(it.d);return it;}).filter(function(it){return it.dt&&it.dt>=t0&&it.dt<=t1;});
+    var g=c.items.map(function(it){it.dt=nwDate(it.d);return it;}).filter(function(it){return it.dt&amp;&amp;it.dt>=t0&amp;&amp;it.dt<=t1;});
     if(!g.length) return; tot+=g.length;
     h+='<div class="nwgrp"><h4>'+nwEsc(c.name)+'<span class="n">'+g.length+'</span></h4>';
     g.sort(function(x,y){return y.dt-x.dt;}).forEach(function(it){h+=nwCard(it);});
@@ -120,9 +120,10 @@ function nwRender(n,a,b){
   var mon=nwMon(new Date()), sun=new Date(mon); sun.setDate(sun.getDate()+6);
   var pmon=new Date(mon); pmon.setDate(pmon.getDate()-7); var psun=new Date(mon); psun.setDate(psun.getDate()-1);
   nwRender(1,mon,sun); nwRender(2,pmon,psun);
-  var u=(window.NEW_GOODS&&NEW_GOODS.updated)||'—';
+  var u=(window.NEW_GOODS&amp;&amp;NEW_GOODS.updated)||'—';
   document.getElementById('nwUpd').innerHTML='<span class="t">商品庫資料時間 '+u+'</span><span class="s">商品库资料时间 '+u+'</span>';
 })();
 </script>
 </body>
 </html>
+</textarea></body></html>

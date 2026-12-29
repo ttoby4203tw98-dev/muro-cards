@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js"></script>
+
 <script src="card-goods.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -51,7 +51,7 @@
 (function(){
   var app=document.getElementById('app');
   var D=window.CARD_GOODS||{goods:{},scenes:[]}, G=D.goods||{}, SC=D.scenes||[];
-  var m=new Date().getMonth()+1, NOW=(m>=4&&m<=10)?'春夏':'秋冬';   // 台灣：4~10 月春夏、11~3 月秋冬
+  var m=new Date().getMonth()+1, NOW=(m>=4&amp;&amp;m<=10)?'春夏':'秋冬';   // 台灣：4~10 月春夏、11~3 月秋冬
   var LV=['輕','中','強'];
   // 依主分類大類帶保養與不能講
   var CARE_BASE=['冷水手洗，或裝洗衣袋用輕柔模式','不用熱水、不烘乾——彈性纖維遇熱會鬆，壓力就跑掉','不漂白、不加柔軟精——柔軟精會讓彈性變差','陰乾，避免直接曝曬','2~3 件輪流穿，讓布料有時間回彈，比較耐穿'];
@@ -62,11 +62,11 @@
     '連身塑身衣':{care:CARE_BASE.concat(['排扣／拉鍊先扣好再洗，避免勾到布面']),avoid:['瘦身、燃脂','豐胸、防下垂','產後修復','矯正體態']},
     '壓力襪':{care:CARE_HOSE,avoid:['治療靜脈曲張','消水腫、促進循環（醫療功效）','瘦腿']}
   };
-  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function esc(s){return String(s==null?'':s).replace(/[&amp;<>"]/g,function(c){return{'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;'}[c]})}
   function big(main){return String(main||'').split(/\s*-\s*/)[0].trim()}
   function lv(x){var p=LV.filter(function(c){return String(x).indexOf(c)>=0});return p.length?LV.slice(LV.indexOf(p[0]),LV.indexOf(p[p.length-1])+1):LV}
   function imgOf(code,g){var short=code.replace(/^[A-D](?=[A-Z]?\d)/,'');return g.img||('img/'+short+'.jpg')}
-  var code=decodeURIComponent((location.search||'').replace(/^\?/,'').split('&')[0]).trim().toUpperCase();
+  var code=decodeURIComponent((location.search||'').replace(/^\?/,'').split('&amp;')[0]).trim().toUpperCase();
   var g=G[code];
 
   if(!g){
@@ -77,7 +77,7 @@
     h+='<div class="season">現在是 '+NOW+'，卡片顯示當季場景</div>';
     Object.keys(groups).forEach(function(t){
       h+='<h2>'+esc(t)+' <small>'+groups[t].length+' 款</small></h2><div class="box">';
-      groups[t].forEach(function(k){var x=G[k];h+='<a class="li" href="card.html?'+encodeURIComponent(k)+'"><b>'+esc(k)+'</b><span>'+esc([x.main,x.style].filter(Boolean).join(' · '))+'</span><i>'+esc([x.series,x.pres&&('壓力'+x.pres)].filter(Boolean).join('・'))+'</i></a>'});
+      groups[t].forEach(function(k){var x=G[k];h+='<a class="li" href="card.html?'+encodeURIComponent(k)+'"><b>'+esc(k)+'</b><span>'+esc([x.main,x.style].filter(Boolean).join(' · '))+'</span><i>'+esc([x.series,x.pres&amp;&amp;('壓力'+x.pres)].filter(Boolean).join('・'))+'</i></a>'});
       h+='</div>';
     });
     app.innerHTML=h;
@@ -107,9 +107,9 @@
   else{
     var pl=g.pres?lv(g.pres)[0]:null;
     var list=SC.filter(function(s){
-      return s.series===g.series && (s.season===season||s.season==='四季')
-        && (!pl||lv(s.pres).indexOf(pl)>=0)
-        && s.cats.split(/[、,，\s]+/).indexOf(cat)>=0;
+      return s.series===g.series &amp;&amp; (s.season===season||s.season==='四季')
+        &amp;&amp; (!pl||lv(s.pres).indexOf(pl)>=0)
+        &amp;&amp; s.cats.split(/[、,，\s]+/).indexOf(cat)>=0;
     });
     if(!list.length)h+='<div class="empty">場景庫沒有對得上的場景</div>';
     else{
@@ -129,3 +129,4 @@
 </script>
 </body>
 </html>
+</textarea></body></html>

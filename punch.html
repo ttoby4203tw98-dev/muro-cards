@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js?v=learn2" data-learning></script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>暮若打卡</title>
@@ -161,7 +161,7 @@
 <script>
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
 var SCRIPT_URL='https://script.google.com/macros/s/AKfycbxujluuIzHbqtxJJtssliT1bOiU8Q8J0NWhAbYJzGTueqUWaEKFhzraBMapcGLBq95QMg/exec';
-var PUNCH_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('打卡');
+var PUNCH_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&amp;sheet='+encodeURIComponent('打卡');
 var MAIN_CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv';
 
 var menu=MuroOptions.connect({csv:MAIN_CSV,script:SCRIPT_URL,token:'muro2026'});
@@ -195,9 +195,9 @@ function buildRecordPeople(records){
   select.disabled=!people.length;
 }
 function loadRecords(){
-  fetch(PUNCH_CSV+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+  fetch(PUNCH_CSV+'&amp;t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
     var rows=parseCSV(t),map={};
-    if(rows.length&&(rows[0][0]||'').indexOf('日期')===-1){allPunch=[];renderRec();return;}
+    if(rows.length&amp;&amp;(rows[0][0]||'').indexOf('日期')===-1){allPunch=[];renderRec();return;}
     for(var i=1;i<rows.length;i++){var d=normDate(rows[i][0]);if(!d)continue;
       var n=(rows[i][1]||'').trim(),ty=(rows[i][2]||'').trim(),tm=(rows[i][3]||'').trim();
       if(ty!=='上班'||!n||!tm)continue;
@@ -209,7 +209,7 @@ function renderRec(){
   var list=document.getElementById('recList'),stat=document.getElementById('statLine');if(!list)return;
   if(!allPunch){list.className='empty';list.textContent='載入中…';return;}
   var start=periodStart(),today=todayKey();
-  var recs=allPunch.filter(function(record){return record.date>=start&&record.date<=today;});
+  var recs=allPunch.filter(function(record){return record.date>=start&amp;&amp;record.date<=today;});
   buildRecordPeople(recs);
   if(!recs.length){list.className='empty';list.textContent='這段期間沒有打卡紀錄。';stat.innerHTML='';return;}
   if(!recWho){list.className='empty';list.textContent='選擇打卡人以查詢紀錄。';stat.innerHTML='';return;}
@@ -258,14 +258,14 @@ function normDate(s){s=(s||'').trim();var m=s.match(/(\d{4})[\/\-年\.](\d{1,2})
   return m?m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]):null;}
 
 function loadToday(){
-  fetch(PUNCH_CSV+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+  fetch(PUNCH_CSV+'&amp;t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
     var rows=parseCSV(t);
-    if(rows.length&&(rows[0][0]||'').indexOf('日期')===-1){renderToday({});return;} // 分頁尚未建立
+    if(rows.length&amp;&amp;(rows[0][0]||'').indexOf('日期')===-1){renderToday({});return;} // 分頁尚未建立
     var tk=todayKey(),rec=Object.create(null);
     for(var i=1;i<rows.length;i++){
       if(normDate(rows[i][0])!==tk)continue;
       var n=(rows[i][1]||'').trim(),ty=(rows[i][2]||'').trim(),tm=(rows[i][3]||'').trim();
-      if(ty==='上班'&&n&&tm&&!rec[n])rec[n]=tm;
+      if(ty==='上班'&amp;&amp;n&amp;&amp;tm&amp;&amp;!rec[n])rec[n]=tm;
     }
     renderToday(rec);
   }).catch(function(){renderToday({});});
@@ -362,7 +362,7 @@ document.getElementById('btnIn').onclick=punch;
     input.replaceChildren(new Option('未設定',''));
     slots().forEach(function(t){input.add(new Option(menu.label('shift',t),t));});
     input.add(new Option('自訂時間','custom'));
-    input.value=current&&current!=='custom'&&!slots().includes(current)?'custom':current;
+    input.value=current&amp;&amp;current!=='custom'&amp;&amp;!slots().includes(current)?'custom':current;
   }
   function drawSlots(){
     var box=element('slotList');
@@ -385,10 +385,10 @@ document.getElementById('btnIn').onclick=punch;
     });
     syncSave();
   }
-  menu.onChange(function(){if(dialog.open&&!busy&&!panel.hidden)drawSlots();});
+  menu.onChange(function(){if(dialog.open&amp;&amp;!busy&amp;&amp;!panel.hidden)drawSlots();});
   async function updateSlot(t,remove){
     if(busy)return;
-    if(!remove&&slots().includes(t)){slotStatus.textContent='已有 '+t+' 時段。';return;}
+    if(!remove&amp;&amp;slots().includes(t)){slotStatus.textContent='已有 '+t+' 時段。';return;}
     busy=true;syncSave();element('managerClose').disabled=true;
     panel.querySelectorAll('input,button').forEach(function(el){el.disabled=true;});
     slotStatus.textContent='正在同步時段…';
@@ -467,7 +467,7 @@ document.getElementById('btnIn').onclick=punch;
       if(!result[1])slotStatus.textContent='無法更新共用時段，請關閉後重試。';
       status.textContent='';
       dialog.scrollTop=0;
-    }).catch(function(error){if(dialog.open&&id===generation)status.textContent=error.message;});
+    }).catch(function(error){if(dialog.open&amp;&amp;id===generation)status.textContent=error.message;});
   }
   editor.addEventListener('submit',function(event){
     event.preventDefault();
@@ -481,10 +481,10 @@ document.getElementById('btnIn').onclick=punch;
       if(!dialog.open||session!==activeSession)return;
       schedules=data.schedules;version=data.version;fill();
       status.textContent='已儲存 '+updates.length+' 人的班表。';
-    }).catch(function(error){if(dialog.open&&session===activeSession)status.textContent=error.message;}).finally(function(){
+    }).catch(function(error){if(dialog.open&amp;&amp;session===activeSession)status.textContent=error.message;}).finally(function(){
       if(session!==activeSession)return;
       busy=false;element('managerClose').disabled=false;
-      dialog.querySelectorAll('select,input,#slotPanel button').forEach(function(input){input.disabled=input.type==='time'&&!input.required;});drawSlots();
+      dialog.querySelectorAll('select,input,#slotPanel button').forEach(function(input){input.disabled=input.type==='time'&amp;&amp;!input.required;});drawSlots();
     });
   });
 })();
@@ -507,3 +507,4 @@ setInterval(loadRecords,60000);
 </script>
 <script src="muro-learn.js?v=cloud2"></script></body>
 </html>
+</textarea></body></html>

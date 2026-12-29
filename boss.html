@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant" data-theme="light">
 <head>
-<script src="gate.js"></script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -452,7 +452,7 @@ function lineChart(host,o){
 
   S.forEach(s=>{
     const pts = s.data.map((v,i)=>[X(i),Y(v)]);
-    if(o.area!==false && S.length===1){
+    if(o.area!==false &amp;&amp; S.length===1){
       const d = `M${pts[0][0]},${PT+ph} ` + pts.map(p=>`L${p[0]},${p[1]}`).join(" ") + ` L${pts[n-1][0]},${PT+ph} Z`;
       svg.appendChild(sv("path",{d,fill:s.color,opacity:.10}));
     }
@@ -538,7 +538,7 @@ function chartCard(title, sub, opts, renderer, tableData){
   const btn = el("button","tablebtn","表格"); btn.setAttribute("aria-pressed","false");
   h.appendChild(btn); card.appendChild(h);
   if(sub) card.appendChild(el("p","sub",sub));
-  if(opts.series && opts.series.length>1){
+  if(opts.series &amp;&amp; opts.series.length>1){
     const lg=el("ul","legend");
     opts.series.forEach(s=>lg.appendChild(el("li","",`<span class="sw ${opts.lineLegend?"line":""}" style="background:${s.color}"></span>${s.name}`)));
     card.appendChild(lg);
@@ -615,7 +615,7 @@ function viewFinance(){
     it.appendChild(tile("訂單數", fmtN(I.orders), "最新一批"));
     ic.appendChild(it);
     v.appendChild(ic);
-    if(I.trendCats&&I.trendCats.length>1)
+    if(I.trendCats&amp;&amp;I.trendCats.length>1)
       v.appendChild(chartCard("每日進帳","錢包入帳金額．單位 NT$",{
         cats:I.trendCats, prefix:"NT$ ",
         series:[{name:"進帳",color:cssVar("--s1"),data:I.trend}]
@@ -750,7 +750,7 @@ function viewData(){
   });
   v.appendChild(seg);
 
-  if(dataTab!=="live" && !DB.shopeeReal){
+  if(dataTab!=="live" &amp;&amp; !DB.shopeeReal){
     const bn=el("div","card");
     bn.style.cssText="border-style:dashed;background:transparent;box-shadow:none";
     bn.innerHTML=`<div style="font-size:12.5px;color:var(--text-2);line-height:1.6">⚠️ <b>示意資料</b>　此頁數字為打樣示意，把蝦皮匯出的 CSV 放進 shopee/ 後執行更新即為真實數據。</div>`;
@@ -776,7 +776,7 @@ function secSales(v){
   t.appendChild(tile("轉換率",(yc!=null?yc+"%":"—"),"訂單轉換"));
   v.appendChild(t);
 
-  if(s.trendCats&&s.trendCats.length)
+  if(s.trendCats&amp;&amp;s.trendCats.length)
     v.appendChild(chartCard("每日成交趨勢","每日累積回填．單位 千元",{
       cats:s.trendCats, suffix:" 千", lineLegend:true,
       series:[{name:"每日成交",color:cssVar("--s1"),data:s.trend}]
@@ -821,9 +821,9 @@ function secLive(v){
   t.appendChild(tile("每小時產值",fmtC(M.perHr),P?deltaHTML(M.perHr,P.perHr,MS[iM-1]):"",null,"NT$"));
   v.appendChild(t);
   const t2=el("div","tiles t3");
-  t2.appendChild(tile("觀看人次",fmtC(M.views),P&&P.views?deltaHTML(M.views,P.views,MS[iM-1]):""));
-  t2.appendChild(tile("下單轉換率",M.cvr?M.cvr+"%":"—",M.cvr&&P&&P.cvr?deltaHTML(M.cvr,P.cvr,MS[iM-1]):""));
-  t2.appendChild(tile("廣告 ROI",M.roi?M.roi+"x":"—",M.roi&&P&&P.roi?deltaHTML(M.roi,P.roi,MS[iM-1]):""));
+  t2.appendChild(tile("觀看人次",fmtC(M.views),P&amp;&amp;P.views?deltaHTML(M.views,P.views,MS[iM-1]):""));
+  t2.appendChild(tile("下單轉換率",M.cvr?M.cvr+"%":"—",M.cvr&amp;&amp;P&amp;&amp;P.cvr?deltaHTML(M.cvr,P.cvr,MS[iM-1]):""));
+  t2.appendChild(tile("廣告 ROI",M.roi?M.roi+"x":"—",M.roi&amp;&amp;P&amp;&amp;P.roi?deltaHTML(M.roi,P.roi,MS[iM-1]):""));
   v.appendChild(t2);
   const t3=el("div","tiles t3");
   t3.appendChild(tile("平均停留",fmtDur(M.stay)));
@@ -970,7 +970,7 @@ function secBuyers(v){
     }, hbarChart, {head:["品類","成交金額","佔比"],rows:cats.map(c=>[c.n,fmtN(c.v),(c.v/tot*100).toFixed(1)+"%"])}));
   }
 
-  if(B.trendCats&&B.trendCats.length)
+  if(B.trendCats&amp;&amp;B.trendCats.length)
     v.appendChild(chartCard("買家數趨勢",`${pd}`,{
       cats:B.trendCats, lineLegend:true,
       series:[{name:"買家數",color:cssVar("--s1"),data:B.trend}]
@@ -1023,7 +1023,7 @@ function ccField(label, key, step, unit){
 }
 
 function costClass(rate){
-  for(const c of CC.classes) if(rate>=c.lo && rate<c.hi) return c;
+  for(const c of CC.classes) if(rate>=c.lo &amp;&amp; rate<c.hi) return c;
   return rate<CC.classes[0].lo ? {n:"低於引流",c:"var(--bad)"} : CC.classes[CC.classes.length-1];
 }
 
@@ -1099,7 +1099,7 @@ function renderCostResult(){
    補齊財務期間標籤（update.py 未輸出 unit/note，避免顯示 undefined）
    ============================================================ */
 ["month","quarter"].forEach(k=>{
-  const o=DB.finance&&DB.finance[k]; if(!o) return;
+  const o=DB.finance&amp;&amp;DB.finance[k]; if(!o) return;
   if(!o.unit) o.unit = k==="month"?"月":"季";
   if(!o.note) o.note = k==="month"?`近 ${o.cats.length} 個月`:`近 ${o.cats.length} 季`;
 });
@@ -1141,7 +1141,7 @@ function viewHome(){
   const hb=el("div","hero"); hb.style.padding="4px 0 2px";
   hb.innerHTML=`<div class="lab">${homeMonth}損益${isCur?"（本月至今）":""}</div>`+
     `<div class="val"><span class="cur">NT$</span>${fmtC(cNet)}</div>`+
-    `<div class="row">${(hasPrev&&!isCur)?deltaHTML(cNet,pNet,pl):`<span class="n">${isCur?"當月累計，未滿月不與上月比較":"入賬減支出"}</span>`}</div>`;
+    `<div class="row">${(hasPrev&amp;&amp;!isCur)?deltaHTML(cNet,pNet,pl):`<span class="n">${isCur?"當月累計，未滿月不與上月比較":"入賬減支出"}</span>`}</div>`;
   pc.appendChild(hb);
   const ov=DB.overall, t3=el("div","tiles t3"); t3.style.marginTop="10px";
   t3.appendChild(tile(`${homeMonth}入賬`,fmtC(cIn),"","var(--s1)","NT$"));
@@ -1210,3 +1210,4 @@ render();
 </script>
 </body>
 </html>
+</textarea></body></html>

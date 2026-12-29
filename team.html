@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js?v=learn2" data-learning></script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>暮若團隊</title>
@@ -84,7 +84,41 @@
   .prog .rf:disabled{opacity:.5}
 </style>
 <link rel="stylesheet" href="muro-learn.css?v=cloud2"></head>
+
 <body>
+<style>
+[hidden]{display:none!important}
+.brand .muro-signout{margin-left:auto;border:1px solid #ffffff77;border-radius:24px;background:none;color:#fff;padding:6px 12px;cursor:pointer}
+#siwei .badge{margin-left:auto;white-space:nowrap}
+#siwei .badge:not([hidden])+.arrow{margin-left:0}
+@media(max-width:390px){#siwei{gap:10px;padding:14px}}
+@scope (#access) {
+*{box-sizing:border-box}:scope{margin:0;background:#faf6f2;color:#422d37;font:16px/1.6 "Microsoft JhengHei",sans-serif}header{background:linear-gradient(110deg,#482a39,#774659);color:#fff;padding:21px;letter-spacing:2px;font-size:12px}header b{font-size:23px}header div,main{max-width:840px;margin:auto}main{padding:20px 14px 60px}section,article,details{border:1px solid #eadbd5;border-radius:16px;padding:20px;background:#fffdfb;margin:0 0 14px}article{background:white;padding:16px}h1,h2,h3,p{margin:0 0 10px}h1{font-size:24px}h2{font-size:19px}h3{font-size:16px}small,.muted{color:#735f69;font-size:14px}button,input,select,a{font:inherit;color:inherit;padding:9px 14px;border:1px solid #d9c2ca;border-radius:10px;background:#fff;max-width:100%}button,a,summary,label{cursor:pointer}button:hover,a:hover{border-color:#582e42}button.primary,a,button[aria-pressed=true]{background:#532e41;color:white;border-color:#532e41}button.danger{color:#a03a32}a{text-decoration:none;display:inline-block}input[type=text]{display:block;width:100%;margin:6px 0 14px}input[type=checkbox]{accent-color:#552c40;width:17px;height:17px;vertical-align:middle}label{display:block}.row,.between{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.row{margin-top:12px}.chip{padding:4px 11px;font-size:14px;border-radius:30px;color:#614054;background:#f5e8ee}.active{color:#20654e;background:#dff2e9}.pending{color:#834f0c;background:#fff0d3}#demo section{background:#f6ecef;padding:14px 18px}#notice:empty{display:none}#notice{background:#fff1d3;padding:10px 14px;border-radius:10px;position:sticky;top:5px}article,p,small{overflow-wrap:anywhere}article:last-child{margin:0}summary{font-weight:700}details[open] summary{margin-bottom:15px}.login{max-width:480px;margin:35px auto;text-align:center;padding:32px 20px}#google{display:flex;justify-content:center;margin:20px auto 0}.check{border-radius:8px;background:#faf5f2;padding:8px 12px}
+@media(max-width:520px){section,article{padding:14px}button{font-size:14px;padding:9px 11px}.row{gap:6px}h1{font-size:21px}}
+.binding{max-width:430px;margin:24px auto;background:#fffdfb;border:1px solid #eadbd5;border-radius:18px;padding:24px}
+.binding h1{margin:0;font-size:22px}.binding label{font-size:14px;font-weight:600;margin-top:18px}
+.binding input{width:100%;display:block;font-size:16px;font-weight:400;margin:6px 0 0}
+.binding input:read-only{background:#faf6f2;color:#69555e}
+.binding .primary{width:100%;margin-top:24px}.binding .switch{border:none;background:transparent;font-size:14px;color:#78475e;padding:4px}
+[hidden]{display:none!important}
+.binding .digits{letter-spacing:.28em;font-size:22px;font-variant-numeric:tabular-nums;text-align:center}
+.binding .muted{margin:12px 0}
+.binding .between{margin-top:10px}.binding button:disabled{opacity:.6;cursor:default}
+.inbox{background:#faf3e4;padding:14px;border-radius:12px;margin-top:12px;overflow-wrap:anywhere}
+.inbox strong{display:block;font-size:24px;letter-spacing:.2em}
+
+
+.back-home{background:none;color:#613447;padding:4px 0;border:none}
+.owner-title{margin:16px 0;font-size:26px}
+.owner-tabs{display:flex;border-bottom:1px solid #ded0d6;margin-bottom:16px}
+.owner-tabs a{background:transparent;color:#552c40;font-weight:700;border:0;border-radius:0;padding:10px 16px;border-bottom:3px solid #552c40}
+
+}
+</style>
+<div id="access"><header><div><b>暮若</b>　MURO TEAM</div></header>
+<main><p id="notice" role="status"></p><div id="view">確認登入狀態中…</div></main></div>
+<div id="team-portal" hidden></div>
+<template id="team-template">
 <div class="hero">
   <div class="wrap" style="padding-bottom:0">
     <div class="brand"><h1>暮若</h1><span>MURO&nbsp;TEAM</span></div>
@@ -229,5 +263,223 @@
   window.addEventListener('pageshow',refreshWorkReminder);
   window.addEventListener('storage',refreshWorkReminder);
 </script>
-<script src="muro-learn.js?v=cloud2"></script></body>
-</html>
+<script src="muro-learn.js?v=cloud2"></script></template>
+<script>(()=>{const roles = {host:'主播',control:'中控',assistant:'營運助理'};
+
+const states={new:'尚未綁定',pending:'待審核',active:'已開通',rejected:'未通過',disabled:'已停權',released:'已解除綁定'};
+function transition(rows,actor,body){
+  const fail=msg=>{throw Error(msg)};
+  const admin=actor.admin===true;
+  const target=admin?rows.find(r=>r.id===body.id):actor;
+  if(!target||target.admin||target.rev!==body.rev)fail('資料已更新，請重新整理。');
+  const next={...target,rev:target.rev+1,updated:new Date().toISOString()};
+  const action=body.action;
+  function workName(value){
+    const name=typeof value==='string'?value.trim().normalize('NFKC'):'';
+    if(!/^[\p{L}\p{N} ._-]{1,32}$/u.test(name))fail('請輸入正確的工作姓名。');
+    return name;
+  }
+  if(!admin){
+    if(action!=='apply'||!['new','rejected'].includes(target.state))fail('無法送出申請。');
+    const name=workName(body.name);
+    Object.assign(next,{name,submittedName:name,state:'pending',roles:[]});
+  }else if(action==='approve'||action==='roles'){
+    if(target.state!==(action==='approve'?'pending':'active'))fail('請先確認帳號狀態。');
+    if(!Array.isArray(body.roles)||!body.roles.length||body.roles.some(k=>!Object.hasOwn(roles,k)))fail('請指定有效職務。');
+    if(action==='approve'){next.submittedName=target.submittedName||target.name;next.name=workName(body.name===undefined?target.name:body.name)}
+    Object.assign(next,{state:'active',roles:[...new Set(body.roles)]});
+  }else{
+    const rule={reject:['pending','rejected'],disable:['active','disabled'],restore:['disabled','active'],release:['disabled','released']}[action];
+    if(!Array.isArray(rule)||target.state!==rule[0])fail('無法執行此操作。');
+    next.state=rule[1];
+    if(action==='release')next.roles=[];
+  }
+  if(next.state==='active'&&rows.some(r=>r.id!==next.id&&['active','disabled'].includes(r.state)&&r.name.toLowerCase()===next.name.toLowerCase()))fail('此姓名已綁定，換帳號請先停權並解除舊綁定。');
+  return next;
+}
+
+const $=s=>document.querySelector(s),view=$('#view');
+const el=(p,t,s='',cls='')=>{const n=document.createElement(t);n.textContent=s;n.className=cls;p.append(n);return n};
+function btn(p,s,fn,cls=''){const b=el(p,'button',s,cls);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){notice(e.message)}finally{b.disabled=false}};return b}
+function notice(s){$('#notice').textContent=s}
+const verbs={gaBind:'綁定動態碼',gaRevoke:'登出共用裝置',apply:'送出申請',approve:'通過申請',reject:'拒絕',disable:'停權',restore:'恢復權限',release:'解除綁定',roles:'更新職務'};
+async function changeUser(user,action,extra={}){
+ if(['disable','release','reject','restore','approve','roles'].includes(action)&&!confirm('確認'+verbs[action]+'？\n'+(extra.name??user.name)+' · '+user.email+'\n'+(extra.roles||[]).map(r=>roles[r]).join('、')))return;
+ await api('change',{id:user.id,rev:user.rev,action,...extra});await refresh();notice(action==='apply'?'已送出，等待主管審核。':'已完成'+verbs[action]+'。');
+}
+function userCard(p,u){
+ const card=el(p,'article'),top=el(card,'div','','between');
+ el(top,'strong',u.state==='pending'?'申請姓名 · '+u.name:u.name);el(top,'span',states[u.state],'chip '+u.state);
+ el(card,'div',u.email);
+ if(u.submittedName&&u.submittedName!==u.name)el(card,'p','原申請姓名 · '+u.submittedName,'muted');
+ if(u.updated)el(card,'small',new Date(u.updated).toLocaleString('zh-TW'));
+ if(['pending','active'].includes(u.state)){
+  let nameInput;
+  if(u.state==='pending'){
+   const label=el(card,'label','核准後顯示的工作姓名');
+   label.style.marginTop='12px';
+   nameInput=el(label,'input');nameInput.type='text';nameInput.maxLength=32;nameInput.value=u.name;
+   el(card,'small','改名後請核對下方職務，勾選內容會保留。');
+  }
+  const checks=el(card,'div','','row');
+  const defaults=u.state==='pending'?[]:u.roles;
+  for(const [key,title] of Object.entries(roles)){
+   const label=el(checks,'label','','check'),c=el(label,'input');c.type='checkbox';c.checked=defaults.includes(key);c.value=key;label.append(' '+title);
+  }
+  const row=el(card,'div','','row'),pending=u.state==='pending';
+  btn(row,pending?'通過並開通':'儲存職務',()=>{
+   const name=nameInput?.value.trim().normalize('NFKC');
+   if(pending&&!name){nameInput.focus();return notice('請填寫工作姓名。')}
+   return changeUser(u,pending?'approve':'roles',{name,roles:[...checks.querySelectorAll(':checked')].map(c=>c.value)})},'primary');
+  btn(row,pending?'拒絕申請':'停用帳號',()=>changeUser(u,pending?'reject':'disable'),'danger');
+ }else if(u.state==='disabled'){
+  const row=el(card,'div','','row');btn(row,'恢復權限',()=>changeUser(u,'restore'));btn(row,'解除舊綁定',()=>changeUser(u,'release'),'danger');
+ }
+}
+function dashboard(me,users,audit){
+
+ const pending=users.filter(r=>r.state==='pending'),section=el(view,'section');
+ el(section,'h2','待審核 · '+pending.length);
+ el(section,'p','請核對信箱與工作姓名，選好職務後按「通過並開通」儲存。','muted');
+ pending.forEach(r=>userCard(section,r));
+ const active=users.filter(r=>['active','disabled'].includes(r.state)),members=el(view,'section');
+ el(members,'h2','團隊成員 · '+active.length);
+ if(!active.length)el(members,'p','通過審核的成員會顯示在這裡。','muted');
+ active.forEach(r=>userCard(members,r));
+ const log=el(view,'details');el(log,'summary','最近操作紀錄');
+ for(const a of audit)el(log,'p',[new Date(a.at).toLocaleString('zh-TW'),a.actor,verbs[a.event],a.subject,JSON.parse(a.roles).map(r=>roles[r]).join('、')].join(' · '),'muted');
+}
+function login({configured,clientId,nonce}){
+ const panel=el(view,'section','','login');
+ el(panel,'h1','登入暮若團隊');
+ el(panel,'p','首次登入會自動送出申請，由主管核准後開通。','muted');
+ const slot=el(panel,'div');slot.id='google';
+
+ if(!configured){
+  el(panel,'p','Google 登入尚未啟用，等待設定網頁用戶端 ID。','muted');
+  btn(panel,'重新檢查',refresh);
+  return;
+ }
+ function initialize(){
+  google.accounts.id.initialize({client_id:clientId,nonce,auto_select:false,callback:async({credential})=>{
+   try{await api('google',{credential});await refresh()}
+   catch(err){slot.replaceChildren();notice(err.message);btn(slot,'重新登入',()=>location.reload())}
+  }});
+  google.accounts.id.renderButton(slot,{theme:'outline',size:'large',locale:'zh_TW',text:'signin_with',width:Math.max(200,Math.min(330,slot.clientWidth-8))});
+ }
+ if(window.google?.accounts?.id){initialize();return}
+ const script=el(document.head,'script');script.onload=initialize;
+ script.onerror=()=>notice('Google 登入載入失敗，請檢查網路後重新整理。');
+ script.src='https://accounts.google.com/gsi/client';
+}
+const endpoint='https://script.google.com/macros/s/AKfycbweAUhzBWH408I7f15_0wRawkMTwQN8CfVIsJW2QHFlhsQmd_luoof-AAGm70-Tw5iXUQ/exec';
+const storageKey='muro-team-google-approval-v1';
+const stagingKey='muro-team-google-approval-test-v1';
+if(!localStorage.getItem(storageKey)&&localStorage.getItem(stagingKey))localStorage.setItem(storageKey,localStorage.getItem(stagingKey));
+localStorage.removeItem(stagingKey);
+localStorage.removeItem('muro-gate');
+function enableSync(){
+ const key=Object.keys(localStorage).find(k=>/^muro-work-v2-[a-f0-9]+$/i.test(k));
+ if(key)window.muroWorkLogin=()=>localStorage.getItem(key);
+}
+let nonce='',timer,identity,rendered,screen=0;
+async function api(op,fields={}){
+ const session=localStorage.getItem(storageKey);
+ if(op==='me'&&!session)op='begin';
+ const response=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...fields,op,session,nonce}),signal:AbortSignal.timeout(45000)});
+ if(!response.ok)throw Error('登入服務連線失敗，請稍後再試。');
+ const data=await response.json();
+ if(data.expired){if(localStorage.getItem(storageKey)===session)localStorage.removeItem(storageKey);location.reload();throw Error('請重新登入')}
+ if(data.error)throw Error(data.error);
+ if(op==='begin')nonce=data.nonce;
+ if(op==='google'){
+  if(!data.session)throw Error('沒有取得登入授權。');
+  localStorage.setItem(storageKey,data.session);
+ }
+ return data;
+}
+async function logout(){
+ window.google?.accounts?.id?.disableAutoSelect();
+ try{await api('logout')}finally{localStorage.removeItem(storageKey);location.replace(location.pathname)}
+}
+const portal=document.getElementById('team-portal'),auth=document.getElementById('access');
+const pending=data=>data.users.filter(u=>u.state==='pending').length;
+function badge(data){
+ const chip=document.getElementById('owner-count');
+ if(!chip)return;
+ const n=pending(data);chip.hidden=n===0;chip.textContent=n+' 筆待審核';
+}
+async function renderHome(data){
+ if(rendered){
+  if(rendered!==data.me.id){location.reload();return}
+  badge(data);return;
+ }
+ rendered=data.me.id;enableSync();
+ const fragment=document.getElementById('team-template').content.cloneNode(true);
+ const scripts=Array.from(fragment.querySelectorAll('script'));
+ scripts.forEach(tag=>tag.remove());
+ portal.append(fragment);
+ const brand=portal.querySelector('.brand');
+ btn(brand,'登出',logout,'muro-signout');
+ portal.querySelector('.hero p').textContent='團隊工作台｜'+(data.me.admin?'思維':data.me.name);
+ if(data.me.admin){
+  const owner=document.createElement('a');
+  owner.className='card';owner.id='siwei';owner.href='#siwei/approvals';
+  owner.innerHTML='<div class="ico c3" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="#94642f" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 5 9 9 10 5-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/></svg></div><div><b>思維專用</b><small>登入審核</small></div><span id="owner-count" class="badge" hidden></span><div class="arrow">›</div>';
+  portal.querySelector('a[href^="punch.html"]').before(owner);badge(data);
+ }
+ for(const src of scripts){
+  if(!data.me.admin&&src.textContent.includes('muro-personal-report'))continue;
+  if(src.getAttribute('src')?.startsWith('muro-learn.js')&&!window.muroWorkLogin)continue;
+  const tag=document.createElement('script');
+  if(src.src){
+   const loaded=new Promise(resolve=>{tag.onload=tag.onerror=resolve});
+   tag.src=src.src;document.body.append(tag);await loaded;
+  }else{tag.textContent=src.textContent;document.body.append(tag)}
+ }
+}
+async function refresh(){
+ const turn=++screen;
+ clearInterval(timer);
+ const data=await api('me');
+ if(turn!==screen)return;
+ const {me,users,audit}=data;identity=me;
+ notice('');view.replaceChildren();
+ const approval=me?.admin&&location.hash==='#siwei/approvals';
+ const home=me?.state==='active'&&!approval;
+ auth.hidden=!!home;portal.hidden=!home;
+ if(!me){login(data);return}
+ timer=setInterval(checkStatus,60000);
+ if(home){document.title='暮若團隊';await renderHome(data);return}
+ if(approval){
+  document.title='思維專用 · 登入審核';
+  const title=el(view,'div','','between');
+  el(title,'a','‹ 返回暮若首頁','back-home').href='#home';
+  btn(title,'更新名單',refresh);
+  el(view,'h1','思維專用','owner-title');
+  const tabs=el(view,'nav','','owner-tabs');
+  const tab=el(tabs,'a','登入審核');tab.href='#siwei/approvals';tab.setAttribute('aria-current','page');
+  dashboard(me,users,audit);return;
+ }
+ const head=el(view,'section'),top=el(head,'div','','between');
+ el(top,'h1',me.name);btn(top,'登出',logout);
+ el(head,'p',me.email,'muted');el(head,'span',states[me.state],'chip '+me.state);
+ el(head,'p',me.state==='pending'?'申請已送出，主管核准後即可進入暮若首頁。':'請聯絡主管確認工作身分。');
+ if(me.state==='rejected')btn(head,'重新申請',()=>changeUser(me,'apply',{name:me.name}));
+ else btn(head,'重新查詢狀態',refresh);
+}
+async function checkStatus(){
+ if(document.hidden||!identity)return;
+ try{
+  const d=await api('me');
+  if(d.me?.id!==identity.id||d.me?.rev!==identity.rev){location.reload();return}
+  if(identity.admin)badge(d);
+ }catch{portal.hidden=true;auth.hidden=false;view.replaceChildren();notice('無法確認登入狀態。');btn(view,'重新整理',()=>location.reload())}
+}
+addEventListener('hashchange',()=>{scrollTo(0,0);refresh().catch(e=>notice(e.message))});
+addEventListener('storage',e=>{if(!e.key||e.key===storageKey)location.reload()});
+addEventListener('pageshow',e=>{if(e.persisted)checkStatus()});
+document.addEventListener('visibilitychange',checkStatus);
+refresh().catch(e=>{notice(e.message);btn(view,'重新整理',()=>location.reload())});
+})();</script>
+</body></html>

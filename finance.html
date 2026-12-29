@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js"></script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>財務總覽｜暮若</title>
@@ -149,9 +149,9 @@ const API = "https://script.google.com/macros/s/AKfycbzLo_qUekF345A28WAiQbC1Bhxi
 const KEY = "muro_fin_pw", DKEY = "muro_fin_data"; // 記住裝置時，也存上次的資料讓頁面秒開
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => (typeof n === "number" ? Math.round(n).toLocaleString("zh-TW") : n === "" || n == null ? "" : String(n));
-const cls = (n) => (typeof n === "number" && n < 0 ? "neg" : typeof n === "number" && n > 0 ? "pos" : "");
+const cls = (n) => (typeof n === "number" &amp;&amp; n < 0 ? "neg" : typeof n === "number" &amp;&amp; n > 0 ? "pos" : "");
 const pct = (n) => (typeof n === "number" ? (n * 100).toFixed(1) + "%" : "");
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = (s) => String(s).replace(/[&amp;<>"]/g, (c) => ({ "&amp;": "&amp;amp;", "<": "&amp;lt;", ">": "&amp;gt;", '"': "&amp;quot;" }[c]));
 const COLORS = ["#4a2c3a", "#9c5c6e", "#d6a680", "#6b8fa3", "#7a9e7e", "#c98b6b", "#8e7cc3", "#b8a99a", "#5f8a8b", "#d4b35f"];
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
@@ -166,8 +166,8 @@ async function enter(pw, remember, fresh = true) { // 一律跳過伺服器 5 �
   $("#err").textContent = "讀取中…"; setSync("更新中…");
   try {
     let d = await call({ action: "overview", pw, fresh: !!fresh });
-    if (d.ok && !valid(d)) d = await call({ action: "overview", pw, fresh: true }); // 偶爾回到非財務資料 → 重抓一次
-    if (d.ok && !valid(d)) throw new Error("財會表回應格式不對，請按重新整理");
+    if (d.ok &amp;&amp; !valid(d)) d = await call({ action: "overview", pw, fresh: true }); // 偶爾回到非財務資料 → 重抓一次
+    if (d.ok &amp;&amp; !valid(d)) throw new Error("財會表回應格式不對，請按重新整理");
     if (!d.ok) { if (/密碼|設定/.test(d.err || "")) { set(KEY, null); set(DKEY, null); showGate(); } $("#err").textContent = d.err || "讀取失敗"; setSync(""); return; }
     if (remember) { set(KEY, pw); set(DKEY, JSON.stringify(d)); }
     render(d); setSync(""); lastAt = Date.now();
@@ -175,7 +175,7 @@ async function enter(pw, remember, fresh = true) { // 一律跳過伺服器 5 �
     if ($("#sync")) setSync("連不到財會表，顯示的是上次的資料"); else if (!$("#main").hidden) { shell(); $("#finPane").innerHTML = `<div class="box"><p class="muted" style="text-align:center">連不到財會表，請稍後重新整理。</p></div>`; } }
   finally { busy = false; }
 }
-const valid = (d) => !!(d && d.ok && d.wallet && Array.isArray(d.struct) && Array.isArray(d.detail) && Array.isArray(d.offbook));
+const valid = (d) => !!(d &amp;&amp; d.ok &amp;&amp; d.wallet &amp;&amp; Array.isArray(d.struct) &amp;&amp; Array.isArray(d.detail) &amp;&amp; Array.isArray(d.offbook));
 function showGate() { $("#gate").hidden = false; $("#main").hidden = true; $("#logout").hidden = true; }
 function setSync(t) { const el = $("#sync"); if (el) el.textContent = t; }
 function pie(items, center) { // items: [{name, v}] 正數；center = 中間顯示的數字（預設加總）
@@ -194,13 +194,13 @@ function render(d) {
   $("#gate").hidden = true; $("#main").hidden = false; $("#logout").hidden = false;
   if (d.title) $("#sub").textContent = String(d.title).replace(/^財務總覽2｜/, "") + "・資料即時讀自財會表";
   const w = d.wallet.val, fx = (x, cur) => (typeof x === "number" ? (x < 0 ? "-" : "") + cur + Math.abs(Math.round(x)).toLocaleString("zh-TW") : x);
-  const st = d.struct.filter((r) => r[0] && r[0] !== "合計"), stSum = d.struct.find((r) => r[0] === "合計") || [];
+  const st = d.struct.filter((r) => r[0] &amp;&amp; r[0] !== "合計"), stSum = d.struct.find((r) => r[0] === "合計") || [];
   // 支出明細：依大類分組（大類列 A 有字、科目列 A 空白 B 有字）
-  const groups = []; d.detail.forEach((r) => { if (!r[0] && !r[1]) return; if (r[0] && r[0] !== "支出合計") groups.push({ r, subs: [] }); else if (!r[0] && groups.length) groups[groups.length - 1].subs.push(r); });
+  const groups = []; d.detail.forEach((r) => { if (!r[0] &amp;&amp; !r[1]) return; if (r[0] &amp;&amp; r[0] !== "支出合計") groups.push({ r, subs: [] }); else if (!r[0] &amp;&amp; groups.length) groups[groups.length - 1].subs.push(r); });
   const detTotal = d.detail.find((r) => r[0] === "支出合計");
-  const grpHtml = (g, withPct) => `<details><summary><span class="l">${esc(g.r[0])}</span><span class="${cls(g.r[2])}">${fmt(g.r[2])}</span>${withPct ? `<span class="p">${pct(g.r[3])}</span>` : ""}</summary><table>${g.subs.filter((s) => !(String(s[1]).startsWith("其他") && Math.round(s[2]) === 0)).map((s) => `<tr><td>${esc(s[1])}</td><td class="${cls(s[2])}">${fmt(s[2])}</td>${withPct ? `<td>${pct(s[3])}</td>` : ""}</tr>`).join("")}</table></details>`;
+  const grpHtml = (g, withPct) => `<details><summary><span class="l">${esc(g.r[0])}</span><span class="${cls(g.r[2])}">${fmt(g.r[2])}</span>${withPct ? `<span class="p">${pct(g.r[3])}</span>` : ""}</summary><table>${g.subs.filter((s) => !(String(s[1]).startsWith("其他") &amp;&amp; Math.round(s[2]) === 0)).map((s) => `<tr><td>${esc(s[1])}</td><td class="${cls(s[2])}">${fmt(s[2])}</td>${withPct ? `<td>${pct(s[3])}</td>` : ""}</tr>`).join("")}</table></details>`;
   // ⑤ 只顯示蝦幣充值、廣告充值（其餘內部轉帳、蝦皮客人退款留在財會表）
-  const OFF_SHOW = ["蝦幣充值", "廣告充值"], offShow = d.offbook.filter((r) => !r[0] && OFF_SHOW.includes(r[1])), offSum = offShow.reduce((s, r) => s + (Number(r[2]) || 0), 0);
+  const OFF_SHOW = ["蝦幣充值", "廣告充值"], offShow = d.offbook.filter((r) => !r[0] &amp;&amp; OFF_SHOW.includes(r[1])), offSum = offShow.reduce((s, r) => s + (Number(r[2]) || 0), 0);
   shell(); renderPlan(d);
   $("#finPane").innerHTML = `
   <div class="box"><h2>① 收支總覽</h2><div id="period"></div></div>
@@ -235,7 +235,7 @@ function renderPeriod(d) {
   if (!P.year) P.year = years.includes(today.slice(0, 4)) ? today.slice(0, 4) : years[years.length - 1] || today.slice(0, 4);
   let inc = 0, exp = 0, pl = 0, label = "", note = "", gross, fail, fee; // 總銷售額／不成立金額／蝦皮抽成：舊版 API 或「日」沒有的就是 undefined，顯示「—」
   if (P.mode === "日") { const r = d.days.find((x) => x[0] === P.day) || [P.day, 0, 0, 0]; [inc, exp, pl, gross] = [r[1], r[2], r[3], r[4]]; label = P.day.replace(/-/g, "/");
-    const b = r[5] && typeof r[5] === "object" ? r[5] : null; // 舊版 API 沒有支出拆分
+    const b = r[5] &amp;&amp; typeof r[5] === "object" ? r[5] : null; // 舊版 API 沒有支出拆分
     const parts = b ? ["商品", "物流", "廣告", "蝦幣", "獎金"].filter((k) => b[k]).map((k) => `${k} ${fmt(b[k])}`).join("、") : "";
     note = (r[6] ? `更新於 ${esc(String(r[6]).slice(5).replace("-", "/"))}（每 15 分鐘自動更新）。<br>` : "") + (parts ? `支出：${parts}。<br>` : "")
       + "日收入 = 當天蝦皮實際撥進錢包的錢（不管是哪天的訂單）。日支出 = 當天付出去、跟業績有關的錢：商品貨款（含 1688 退款）、物流、獎金、廣告扣款、蝦幣；薪水、房租等固定開銷看月。總銷售額 = 當天下單金額。"; }
@@ -245,14 +245,14 @@ function renderPeriod(d) {
     note = "年 = 各月加總。"; }
   // 月／年另外顯示「實際入帳」= 日層（現金制，依撥款日）加總；舊版 API 的日層不是現金制就不顯示
   const pre = P.mode === "月" ? P.month : P.mode === "年" ? P.year : null;
-  const cashRows = pre && d.days.some((r) => r[5] && typeof r[5] === "object") ? d.days.filter((r) => r[0].startsWith(pre)) : [];
+  const cashRows = pre &amp;&amp; d.days.some((r) => r[5] &amp;&amp; typeof r[5] === "object") ? d.days.filter((r) => r[0].startsWith(pre)) : [];
   const cash = cashRows.length ? cashRows.reduce((t, r) => t + (r[1] || 0), 0) : undefined; // 2025 沒有日層資料 → 維持依訂單月
   // 2026-10-22 使用者：月／年的損益改用實際入帳算（收入格換成實際入帳，原本依訂單月的收入移到下面那格）
   const orderInc = inc; if (cash !== undefined) { inc = cash; pl = cash + exp; }
   // 2026-10-24 使用者：分兩種損益
   //   現金損益 = 實際入帳 − 實際支出（2026-10-25 改：三錢包付出去的錢，依付款月，d.fixed.cash；舊版 API 沒有就用帳上已記支出）
   //   實際經營損益 = 訂單收入 − 變動支出 − 固定開支（當月按已過天數攤，不再月初整筆先扣）；變動支出 = 支出 + 帳上已記的固定開支(扣掉避免重複)
-  const F = cash !== undefined && d.fixed ? d.fixed : null; let fixedAmt, varExp, cashExp, cashPl, opPl, fixedLbl = "固定開支";
+  const F = cash !== undefined &amp;&amp; d.fixed ? d.fixed : null; let fixedAmt, varExp, cashExp, cashPl, opPl, fixedLbl = "固定開支";
   if (F) { const yms = P.mode === "月" ? [P.month] : months.filter((m) => m.ym.startsWith(P.year)).map((m) => m.ym), cur = today.slice(0, 7);
     const dim = (k) => new Date(+k.slice(0, 4), +k.slice(5), 0).getDate(), share = (k) => (k < cur ? 1 : k === cur ? +today.slice(8) / dim(k) : 0);
     varExp = exp + yms.reduce((t, k) => t + (F.booked[k.replace("-", "/")] || 0), 0); fixedAmt = -Math.round(F.total * yms.reduce((t, k) => t + share(k), 0));
@@ -262,14 +262,14 @@ function renderPeriod(d) {
       + "總銷售額 = 下單金額；不成立金額、蝦皮抽成（成交手續費＋服務費＋金流費）依訂單月，當月訂單還沒撥完前是估計。" + (P.mode === "年" ? "<br>年 = 各月加總。" : ""); }
   // 2026-11-08 使用者：不成立金額、蝦皮抽成來自訂單結構（要手動更新、常只到月中），佔比分母改用訂單結構自己的金額，不跟總銷售額混除
   //   不成立 ÷ 訂單商品總價(全部)；抽成 ÷ 成立商品總價。商品總價(全部) 由 不成立金額 ÷ 不成立率(d.fixed.est[ym][0]) 反推
-  let ordAll; if (F && F.est && P.mode !== "日") { const yms2 = P.mode === "月" ? [P.month] : months.filter((m) => m.ym.startsWith(P.year)).map((m) => m.ym);
-    ordAll = months.filter((m) => yms2.includes(m.ym)).reduce((t, m) => { const e = F.est[m.ym.replace("-", "/")]; return t + (e && e[0] ? (m.fail || 0) / e[0] : 0); }, 0) || undefined; }
-  const amt = (x) => (x === undefined ? "—" : fmt(x)), ofX = (x, base, lbl) => (x !== undefined && base ? `<small>${lbl} ${(x / base * 100).toFixed(1)}%</small>` : "");
+  let ordAll; if (F &amp;&amp; F.est &amp;&amp; P.mode !== "日") { const yms2 = P.mode === "月" ? [P.month] : months.filter((m) => m.ym.startsWith(P.year)).map((m) => m.ym);
+    ordAll = months.filter((m) => yms2.includes(m.ym)).reduce((t, m) => { const e = F.est[m.ym.replace("-", "/")]; return t + (e &amp;&amp; e[0] ? (m.fail || 0) / e[0] : 0); }, 0) || undefined; }
+  const amt = (x) => (x === undefined ? "—" : fmt(x)), ofX = (x, base, lbl) => (x !== undefined &amp;&amp; base ? `<small>${lbl} ${(x / base * 100).toFixed(1)}%</small>` : "");
   const failPct = ordAll ? ofX(fail, ordAll, "佔訂單金額") : ofX(fail, gross, "佔總銷售額"), feePct = ordAll ? ofX(fee, ordAll - (fail || 0), "佔成立訂單") : ofX(fee, gross, "佔總銷售額");
   const picker = P.mode === "日" ? `<input type="date" id="pp" value="${P.day}" min="2026-01-01" max="${today}">`
     : P.mode === "月" ? `<select id="pp">${months.map((m) => `<option value="${m.ym}" ${m.ym === P.month ? "selected" : ""}>${m.ym.replace("-", "/")}</option>`).join("")}</select>`
     : `<select id="pp">${years.map((y) => `<option value="${y}" ${y === P.year ? "selected" : ""}>${y}</option>`).join("")}</select>`;
-  const rate = inc && P.mode !== "日" && !F ? ` <span style="font-size:12px;color:var(--ink2)">淨利率 ${(pl / inc * 100).toFixed(1)}%</span>` : "";
+  const rate = inc &amp;&amp; P.mode !== "日" &amp;&amp; !F ? ` <span style="font-size:12px;color:var(--ink2)">淨利率 ${(pl / inc * 100).toFixed(1)}%</span>` : "";
   box.innerHTML = `<div class="seg">${["日", "月", "年"].map((k) => `<button data-m="${k}" class="${P.mode === k ? "on" : ""}">${k}</button>`).join("")}${picker}</div>
     <div style="font-size:14px;font-weight:600;margin-bottom:8px">${esc(label)}${rate}</div>
     <div class="kpi" style="margin-bottom:8px"><div><small>總銷售額</small><b>${amt(gross)}</b></div><div><small>不成立金額</small><b>${amt(fail)}</b>${failPct}</div><div><small>蝦皮抽成</small><b>${amt(fee)}</b>${feePct}</div></div>
@@ -344,7 +344,7 @@ function renderExp(d) {
     return { name, t: x.t / div, subs: subs.map(([k, n]) => [k, n / div]) };
   }).filter((c) => Math.round(c.t)).sort((a, b) => b.t - a.t);
   const bi = cats.findIndex((c) => c.name === "獎金"); // 獎金固定排在人事下面
-  if (bi >= 0 && cats.some((c) => c.name === "人事")) { const [b] = cats.splice(bi, 1); cats.splice(cats.findIndex((c) => c.name === "人事") + 1, 0, b); }
+  if (bi >= 0 &amp;&amp; cats.some((c) => c.name === "人事")) { const [b] = cats.splice(bi, 1); cats.splice(cats.findIndex((c) => c.name === "人事") + 1, 0, b); }
   const tot = cats.reduce((s, c) => s + c.t, 0), pc = (n) => (tot ? (n / tot * 100).toFixed(1) + "%" : "");
   const basis = `<p class="muted">商品成本＝1688 出貨訂單實際付款；囤貨＝付款當月就算支出；退款單獨一行（退回的錢，減少支出）。</p>`;
   const note = P.mode === "日" ? `<p class="muted">日模式看的是這個月平均每天的支出結構（月支出 ÷ 天數），不是當天實際付款。${div < 28 ? "本月還沒結束，薪水等月底／下月才記帳的費用還沒進來，平均會偏低。" : ""}</p>` : "";
@@ -378,7 +378,7 @@ let PV = null;
 function renderPlan(d) {
   const box = $("#budPane"), PL = d.plan;
   if (!PL) { box.innerHTML = `<div class="box"><p class="muted">財會表 API 還是舊版，請到 Apps Script「管理部署作業」更新成新版本後，才看得到預算分佈。</p></div>`; return; }
-  if (!PV) { PV = { ...PL.defaults }; try { const s = JSON.parse(get("muro_fin_plan") || "null"); if (s) PLAN_IDS.forEach(([k]) => { if (typeof s[k] === "number" && s[k] >= 0) PV[k] = s[k]; }); } catch {} if (!(PV.aov > 0)) PV.aov = PL.defaults.aov; }
+  if (!PV) { PV = { ...PL.defaults }; try { const s = JSON.parse(get("muro_fin_plan") || "null"); if (s) PLAN_IDS.forEach(([k]) => { if (typeof s[k] === "number" &amp;&amp; s[k] >= 0) PV[k] = s[k]; }); } catch {} if (!(PV.aov > 0)) PV.aov = PL.defaults.aov; }
   box.innerHTML = `<div class="box"><h2>可調整的數字</h2><div class="drivers">${PLAN_IDS.map(([k, n, st, mn, mx, u]) => `<div class="drv"><label for="pv-${k}">${n}</label><small>現況 ${esc(PL.now[k] || "")}</small>
       <div class="in"><input type="number" id="pv-${k}" step="${st}" min="0"><span style="font-size:13px;color:var(--ink2)">${u}</span></div><input type="range" id="pv-${k}-r" min="${mn}" max="${mx}" step="${st}" aria-label="${n}"></div>`).join("")}</div>
     <div class="bud-derived"><span>成立銷售額 <b id="pv-net"></b></span><span>實收 <b id="pv-inc"></b></span><span>單數 <b id="pv-ord"></b>（現況 ${esc(PL.now.orders || "")}）</span><button type="button" id="pv-reset">回到新預算設定</button></div></div>
@@ -391,7 +391,7 @@ function renderPlan(d) {
   const sync = () => PLAN_IDS.forEach(([k]) => { $("#pv-" + k).value = PV[k]; $("#pv-" + k + "-r").value = PV[k]; });
   PLAN_IDS.forEach(([k]) => {
     const n = $("#pv-" + k), r = $("#pv-" + k + "-r");
-    n.oninput = () => { const x = parseFloat(n.value); if (isNaN(x) || x < 0 || (k === "aov" && x === 0)) return; PV[k] = x; r.value = x; calcPlan(PL); };
+    n.oninput = () => { const x = parseFloat(n.value); if (isNaN(x) || x < 0 || (k === "aov" &amp;&amp; x === 0)) return; PV[k] = x; r.value = x; calcPlan(PL); };
     r.oninput = () => { PV[k] = parseFloat(r.value); n.value = PV[k]; calcPlan(PL); };
   });
   $("#pv-reset").onclick = () => { PV = { ...PL.defaults }; sync(); calcPlan(PL); };
@@ -468,7 +468,7 @@ function renderBonus() {
     row.querySelector(".x").onclick = () => { box.removeChild(row); if (!box.children.length) makeRow(box, tom, onChange); onChange(); };
     box.appendChild(row); return row; };
   const readRow = (row) => { const [a, b] = row.querySelectorAll("input"); a.classList.remove("bad"); b.classList.remove("bad");
-    return { f: b, empty: !a.value.trim() && !b.value.trim(), sv: num(a.value), fv: num(b.value) }; };
+    return { f: b, empty: !a.value.trim() &amp;&amp; !b.value.trim(), sv: num(a.value), fv: num(b.value) }; };
   const nR = $("#naby-rows"), nOut = $("#naby-result"), tR = $("#tom-rows"), tOut = $("#tom-result");
   const upN = () => { let th = 0, tc = 0, cnt = 0, warn = false;
     [...nR.children].forEach((row) => { const r = readRow(row), out = row.querySelector(".out");
@@ -503,9 +503,10 @@ if (saved) {
   enter(saved, true);
 }
 // 手機切回來（App 沒被關掉、只是放背景）也重抓：超過 30 秒沒更新就讀最新
-const again = () => { const pw = get(KEY); if (pw && !document.hidden && Date.now() - lastAt > 30000) enter(pw, true); };
+const again = () => { const pw = get(KEY); if (pw &amp;&amp; !document.hidden &amp;&amp; Date.now() - lastAt > 30000) enter(pw, true); };
 document.addEventListener("visibilitychange", again);
 window.addEventListener("pageshow", (e) => { if (e.persisted) again(); });
 </script>
 </body>
 </html>
+</textarea></body></html>

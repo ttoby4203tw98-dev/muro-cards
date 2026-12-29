@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js"></script>
+
 <script src="battle-goods.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -234,7 +234,7 @@
     <div class="flabel">🎁 本場活動</div>
     <div class="aimgrow">
       <div class="fgrow"><label class="lab">只限這一場的活動</label>
-        <textarea class="txt" id="sessAct"></textarea></div>
+        <textarea class="txt" id="sessAct">&lt;/textarea></div>
     </div>
     </div>
     </div>
@@ -247,9 +247,9 @@
     <div class="lockbody">
       <div class="aimgrow">
         <div class="fgrow"><label class="lab">① 今天最有效的：哪個商品或哪一招最留得住人</label>
-          <textarea class="txt" id="fbGood" rows="2"></textarea></div>
+          <textarea class="txt" id="fbGood" rows="2">&lt;/textarea></div>
         <div class="fgrow"><label class="lab">② 今天最卡的：哪裡出狀況、當場怎麼處理</label>
-          <textarea class="txt" id="fbStuck" rows="2"></textarea></div>
+          <textarea class="txt" id="fbStuck" rows="2">&lt;/textarea></div>
       </div>
       <div id="fbOld" class="hint" style="display:none;margin-top:9px;white-space:pre-wrap"></div>
       <button class="savebtn ghost" id="saveFb">儲存下播復盤</button>
@@ -283,11 +283,11 @@
     <div class="hint">開場選的品＝排品順序第 1 個，收尾選的品＝最後一個，講完就進收尾環節。</div>
     <div class="aimgrow">
       <div class="fgrow"><label class="lab">🎬 開場環節（見面禮等）</label>
-        <textarea class="txt" id="openAct" rows="2" data-always></textarea>
+        <textarea class="txt" id="openAct" rows="2" data-always>&lt;/textarea>
         <label class="lab" style="margin-top:6px">第一個品</label>
         <select class="txt" id="openSku" data-always></select></div>
       <div class="fgrow"><label class="lab">🏁 收尾環節（孤品、清倉等）</label>
-        <textarea class="txt" id="endAct" rows="2" data-always></textarea>
+        <textarea class="txt" id="endAct" rows="2" data-always>&lt;/textarea>
         <label class="lab" style="margin-top:6px">最後一個品</label>
         <select class="txt" id="endSku" data-always></select></div>
     </div>
@@ -325,27 +325,27 @@
 var SHEET_ID='1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE';
 var SCRIPT_URL='https://script.google.com/macros/s/AKfycbxujluuIzHbqtxJJtssliT1bOiU8Q8J0NWhAbYJzGTueqUWaEKFhzraBMapcGLBq95QMg/exec';
 var TOKEN='muro2026';
-var CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('作戰卡');
-var CSV_BAND='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('價格帶');
+var CSV='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&amp;sheet='+encodeURIComponent('作戰卡');
+var CSV_BAND='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&amp;sheet='+encodeURIComponent('價格帶');
 
 /* 其他＝不屬於前面任何一類的都算（睡衣也併進來）；舊卡的「睡衣」「其他（非內衣類）」打開時自動歸到其他 */
 var CATS=['內衣','內褲','上衣','下身','塑身','其他'];
 /* 利潤帶：低 20~24／一般 25~30／高 31~45，上下各留 1.5% 空間；低於 18.5% 只警示不擋交卡（清庫存品也要排）*/
 var RATE_MIN=18.5;
-function parseRate(v){var x=parseFloat(String(v==null?'':v).replace('%',''));return (!isNaN(x)&&x>-1000&&x<100)?x:null;}
+function parseRate(v){var x=parseFloat(String(v==null?'':v).replace('%',''));return (!isNaN(x)&amp;&amp;x>-1000&amp;&amp;x<100)?x:null;}
 /* 定價3.0（跟商品庫利潤率公式一致）：總成本(RMB)=商品成本+固定費+重量kg×12；
    利潤率=(直播價×0.6−總成本×匯率÷(1−退貨率))÷直播價。數字讀 battle-goods.js 的 rules(商品庫「定價規則」)。成本只拿來算，不顯示。
    折數沒改＝直接用商品庫的直播價與利潤率；改了折數才重算 */
-function sameDisc(g,disc){return !!g&&String(parseFloat(disc))===String(parseFloat(g.disc));}
+function sameDisc(g,disc){return !!g&amp;&amp;String(parseFloat(disc))===String(parseFloat(g.disc));}
 function calcRate(g,lp,disc){
-  if(sameDisc(g,disc)&&parseRate(g.rate)!==null)return parseRate(g.rate);
+  if(sameDisc(g,disc)&amp;&amp;parseRate(g.rate)!==null)return parseRate(g.rate);
   var c=g?parseFloat(g.cost):NaN; if(!(c>0)||!(lp>0))return null;
-  var R=(window.BATTLE_GOODS&&BATTLE_GOODS.rules)||{}, fx=R.fx||4.9, ret=R.ret>=0?R.ret:0.1;
+  var R=(window.BATTLE_GOODS&amp;&amp;BATTLE_GOODS.rules)||{}, fx=R.fx||4.9, ret=R.ret>=0?R.ret:0.1;
   var tc=c+(R.fixed||3.5)+(parseFloat(g.wt)||0)*12;
   return Math.round((lp*(R.keep||0.6)-tc*fx/(1-ret))/lp*1000)/10;
 }
 function cardLive(g,price,disc){
-  if(sameDisc(g,disc)&&parseFloat(g.live)>0&&String(parseFloat(price))===String(parseFloat(g.price)))return Math.round(parseFloat(g.live));
+  if(sameDisc(g,disc)&amp;&amp;parseFloat(g.live)>0&amp;&amp;String(parseFloat(price))===String(parseFloat(g.price)))return Math.round(parseFloat(g.live));
   return livePrice(price,disc);
 }
 var RATE_COLOR={'低':'#bf9000','一般':'#38761d','高':'#674ea7','不能排':'#c0392b'};
@@ -389,8 +389,8 @@ var BANDNAME={low:'低價帶',mid:'中價帶',high:'高價帶',gap:'跨帶'};
 var POOLS=[{k:'lead',name:'引流款'},{k:'brand',name:'品牌款'},{k:'profit',name:'利潤款'}];
 
 function pad(n){return (n<10?'0':'')+n;}
-function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
-  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function esc(s){return String(s==null?'':s).replace(/[&amp;<>"']/g,function(c){
+  return {'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c];});}
 function safeUrl(u){u=String(u||'').trim();return /^https?:\/\//i.test(u)?u:'';}
 function opts(list,ph){return '<option value="">'+ph+'</option>'+list.map(function(c){
   return '<option value="'+esc(c)+'">'+esc(c)+'</option>';}).join('');}
@@ -434,15 +434,15 @@ function onSess(){
 
 
 function bandsFor(cat,noAlias){
-  if(BANDS_DEAL&&BANDS_DEAL[cat])return BANDS_DEAL[cat];
-  if(BANDS_MARKET&&BANDS_MARKET[cat])return BANDS_MARKET[cat];
-  if(cat==='其他'&&!noAlias)return bandsFor('其他（非內衣類）',true);   /* Sheet「價格帶」分頁還是舊名 */
+  if(BANDS_DEAL&amp;&amp;BANDS_DEAL[cat])return BANDS_DEAL[cat];
+  if(BANDS_MARKET&amp;&amp;BANDS_MARKET[cat])return BANDS_MARKET[cat];
+  if(cat==='其他'&amp;&amp;!noAlias)return bandsFor('其他（非內衣類）',true);   /* Sheet「價格帶」分頁還是舊名 */
   return BANDS_BUILTIN[cat]||null;
 }
 function bandOf(cat,price){
   var b=bandsFor(cat); if(!b||!(price>0))return null;
   if(price<=b.low[1])return 'low';
-  if(price>=b.mid[0]&&price<=b.mid[1])return 'mid';
+  if(price>=b.mid[0]&amp;&amp;price<=b.mid[1])return 'mid';
   if(price>=b.high)return 'high';
   return 'gap';
 }
@@ -462,8 +462,8 @@ function marketRef(cat,k){
 function bnum(v){v=parseFloat(String(v||'').replace(/[^0-9.]/g,''));return (v>0)?v:0;}
 function mkBand(lo1,lo2,mi1,mi2,hi){
   lo1=bnum(lo1);lo2=bnum(lo2);mi1=bnum(mi1);mi2=bnum(mi2);hi=bnum(hi);
-  if(!(lo2>0&&mi1>0&&mi2>0&&hi>0))return null;
-  if(!(mi2>=mi1&&hi>=mi2&&lo2<=mi1))return null;
+  if(!(lo2>0&amp;&amp;mi1>0&amp;&amp;mi2>0&amp;&amp;hi>0))return null;
+  if(!(mi2>=mi1&amp;&amp;hi>=mi2&amp;&amp;lo2<=mi1))return null;
   return {low:[0,lo2],mid:[mi1,mi2],high:hi,
           t:[(lo1>0?lo1+'–'+lo2:'≤'+lo2), mi1+'–'+mi2, hi+'+']};
 }
@@ -477,7 +477,7 @@ function daysSince(str){
   return Math.floor((new Date()-d)/86400000);
 }
 function loadBands(){
-  fetch(CSV_BAND+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();})
+  fetch(CSV_BAND+'&amp;t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();})
   .then(function(t){
     var rows=parseCSV(t);
     if(!rows.length||(rows[0][0]||'').indexOf('類別')===-1)throw 0;
@@ -487,7 +487,7 @@ function loadBands(){
       if(!cat||CATS.indexOf(cat)<0)continue;
       var mb=mkBand(r[1],r[2],r[3],r[4],r[5]); if(mb)m[cat]=mb;
       var db=mkBand(r[6],r[7],r[8],r[9],r[10]); if(db)d[cat]=db;
-      var dd=daysSince(r[11]); if(dd!==null&&(days===null||dd<days))days=dd;
+      var dd=daysSince(r[11]); if(dd!==null&amp;&amp;(days===null||dd<days))days=dd;
     }
     BANDS_MARKET=Object.keys(m).length?m:null;
     BANDS_DEAL=Object.keys(d).length?d:null;
@@ -573,8 +573,8 @@ function itemEl(data){
   d.querySelector('.it-del').onclick=function(){d.parentNode.removeChild(d);refresh();};
   d.addEventListener('click',function(ev){          /* 手動改／改回自動 */
     var t=ev.target;
-    if(t.closest&&t.closest('[data-man-btn]')){d.setAttribute('data-man','1');refresh();}
-    if(t.closest&&t.closest('[data-auto-btn]')){
+    if(t.closest&amp;&amp;t.closest('[data-man-btn]')){d.setAttribute('data-man','1');refresh();}
+    if(t.closest&amp;&amp;t.closest('[data-auto-btn]')){
       d.removeAttribute('data-man');d.removeAttribute('data-gsku');refresh();}
   });
   [].forEach.call(d.querySelectorAll('input,select'),function(el){
@@ -584,7 +584,7 @@ function itemEl(data){
 function livePrice(price,disc){
   var p=parseFloat(price); if(!(p>0))return null;
   var x=parseFloat(disc); if(!(x>0))return Math.round(p);
-  if(x>10)x=x/10; if(x>1&&x<=10)x=x/10;
+  if(x>10)x=x/10; if(x>1&amp;&amp;x<=10)x=x/10;
   return Math.round(p*x);
 }
 function buildPools(){
@@ -646,7 +646,7 @@ function fillEnds(cand,byKey,slots){
   [['openSku',0,1],['endSku',slots-1,slots-2]].forEach(function(a){
     var sel=document.getElementById(a[0]),idx=a[1],nb=a[2];
     if(!sel)return;
-    if(slots<=0||idx<0||(a[0]==='endSku'&&slots<2)){
+    if(slots<=0||idx<0||(a[0]==='endSku'&amp;&amp;slots<2)){
       sel.innerHTML='<option value="">—</option>';sel.disabled=true;
       sel.title=slots<=0?'商品池填了貨號才選得到品':'至少要有 2 個品才分得出收尾';
       return;
@@ -655,14 +655,14 @@ function fillEnds(cand,byKey,slots){
     var nc=byKey[order[nb]]?byKey[order[nb]].cat:'';
     var h='<option value="">—</option>';
     cand.forEach(function(c){
-      var clash=c.cat!==FREE_CAT&&c.cat===nc;
+      var clash=c.cat!==FREE_CAT&amp;&amp;c.cat===nc;
       h+='<option value="'+esc(c.key)+'"'+(clash?' disabled':'')+'>'+esc(c.label)+
          (clash?'（和隔壁同品類）':'')+'</option>';
     });
     sel.innerHTML=h;sel.value=order[idx]||'';
     sel.onchange=function(){
       var v=sel.value;   /* 已經排在中間的品，選成開場／收尾就直接搬過來，不重複 */
-      if(v)for(var j=0;j<order.length;j++)if(j!==idx&&order[j]===v)order[j]='';
+      if(v)for(var j=0;j<order.length;j++)if(j!==idx&amp;&amp;order[j]===v)order[j]='';
       order[idx]=v;refresh();
     };
   });
@@ -690,10 +690,10 @@ function renderOrder(all){
     var row=document.createElement('div');row.className='ordrow';
     var h='<option value="">—</option>';
     cand.forEach(function(c){
-      var used=order.indexOf(c.key)>=0&&order[i]!==c.key;
-      var clash=c.cat!==FREE_CAT&&(c.cat===catAt(i-1)||c.cat===catAt(i+1));
+      var used=order.indexOf(c.key)>=0&amp;&amp;order[i]!==c.key;
+      var clash=c.cat!==FREE_CAT&amp;&amp;(c.cat===catAt(i-1)||c.cat===catAt(i+1));
       h+='<option value="'+esc(c.key)+'"'+((used||clash)?' disabled':'')+'>'+esc(c.label)+
-         (clash&&!used?'（和前後同品類）':'')+'</option>';
+         (clash&amp;&amp;!used?'（和前後同品類）':'')+'</option>';
     });
     var tag=(i===0)?'開場':(last?'收尾':String(i+1));
     row.innerHTML='<span class="ordno'+((i===0||last)?' end':'')+'">'+tag+'</span>'+
@@ -737,7 +737,7 @@ function refresh(){
       rw.style.display=(rb==='不能排')?'block':'none';
       rw.textContent=(rb==='不能排')?('⚠ 利潤率 '+rt+'% 低於 '+RATE_MIN+'%，需重新定價；清庫存要排的話可以交卡'):'';
       var au=c.querySelector('[data-auto]'), sk=c.querySelector('.f-sku').value.trim();
-      if(gd&&c.getAttribute('data-man')!=='1'){
+      if(gd&amp;&amp;c.getAttribute('data-man')!=='1'){
         var lk=safeUrl(gd.url);
         au.style.display='';
         au.innerHTML='<span class="tag">商品庫</span>'+
@@ -746,10 +746,10 @@ function refresh(){
           '<span style="font-weight:800;color:'+(RATE_COLOR[rb]||'inherit')+'">利潤率 '+
             (rt===null?'—':esc(rt)+'%')+(rb?'（'+esc(bandLabel(rb))+'）':'')+'</span>'+
           (gd.st?'<span>'+esc(gd.st)+'</span>':'')+
-          (gd.cat&&gd.cat!==cat?'<span class="warn">商品庫歸在「'+esc(gd.cat)+'」</span>':'')+
+          (gd.cat&amp;&amp;gd.cat!==cat?'<span class="warn">商品庫歸在「'+esc(gd.cat)+'」</span>':'')+
           (lk?'<a href="'+esc(lk)+'" target="_blank" rel="noopener">蝦皮 ↗</a>':'')+
           '<button type="button" class="lnk" data-man-btn>手動改</button>';
-      }else if(sk&&GOODS&&!gd){
+      }else if(sk&amp;&amp;GOODS&amp;&amp;!gd){
         au.style.display='';
         au.innerHTML='<span class="warn">商品庫查不到這個貨號</span><span>下面自己填</span>';
       }else{au.style.display='none';au.innerHTML='';}
@@ -768,28 +768,28 @@ function refresh(){
 
   var nm=readNames();
   var total=all.length, nnew=all.filter(function(x){return x.isNew;}).length;
-  var miss=all.filter(function(x){return !(x.sku&&x.url&&x.price&&parseRate(x.rate)!==null);}).length;
+  var miss=all.filter(function(x){return !(x.sku&amp;&amp;x.url&amp;&amp;x.price&amp;&amp;parseRate(x.rate)!==null);}).length;
   var rates=all.map(function(x){return parseRate(x.rate);}).filter(function(x){return x!==null;});
   var avg=rates.length?Math.round(rates.reduce(function(a,b){return a+b;},0)/rates.length*10)/10:null;
-  lowRate=all.filter(function(x){var r=parseRate(x.rate);return r!==null&&r<RATE_MIN;}).length;
+  lowRate=all.filter(function(x){var r=parseRate(x.rate);return r!==null&amp;&amp;r<RATE_MIN;}).length;
   var kinds=['low','mid','high'].filter(function(k){return bandCount[k]>0;});
 
   /* 只列已完成的，沒完成的不顯示（滿排叉叉會讓人沮喪） */
   var done=[], need=8;
   if(sess)done.push('🎬 日期和場次選好了');
-  if(nm.anchor&&nm.ops)done.push('👥 主播／中控選齊了');
+  if(nm.anchor&amp;&amp;nm.ops)done.push('👥 主播／中控選齊了');
   if(aim)done.push('🎯 主目標選好了');
   if(nnew>=1)done.push('🆕 新品 '+nnew+' 款');
-  if(bandCount.low>=1&&kinds.length>=2)
+  if(bandCount.low>=1&amp;&amp;kinds.length>=2)
     done.push('💰 價格分佈：低 '+bandCount.low+' · 中 '+bandCount.mid+' · 高 '+bandCount.high);
-  if(total&&!miss)done.push('📝 '+total+' 品都填完了');
+  if(total&amp;&amp;!miss)done.push('📝 '+total+' 品都填完了');
   if(avg!==null)done.push('📊 整場平均利潤率 '+avg+'%（'+bandLabel(rateBand(avg))+'）· 已填 '+rates.length+' / '+total+' 品');
-  if(BAND_SRC.mode==='deal'&&!(BAND_SRC.days!==null&&BAND_SRC.days>14))done.push('📐 價格帶讀的是最新成交帶');
+  if(BAND_SRC.mode==='deal'&amp;&amp;!(BAND_SRC.days!==null&amp;&amp;BAND_SRC.days>14))done.push('📐 價格帶讀的是最新成交帶');
   var ready=done.length===need;
   if(ordered)done.push('🔢 排品順序排好了（'+ordered+' 品）');
-  if(document.getElementById('openAct').value.trim()&&order[0])done.push('🎬 開場定好了');
-  if(document.getElementById('endAct').value.trim()&&order.length>1&&order[order.length-1])done.push('🏁 收尾定好了');
-  if(document.getElementById('fbGood').value.trim()&&document.getElementById('fbStuck').value.trim())
+  if(document.getElementById('openAct').value.trim()&amp;&amp;order[0])done.push('🎬 開場定好了');
+  if(document.getElementById('endAct').value.trim()&amp;&amp;order.length>1&amp;&amp;order[order.length-1])done.push('🏁 收尾定好了');
+  if(document.getElementById('fbGood').value.trim()&amp;&amp;document.getElementById('fbStuck').value.trim())
     done.push('🗣 下播復盤填好了');
 
   var ul=document.getElementById('chkList');ul.innerHTML='';
@@ -836,7 +836,7 @@ function paintPhase(){
 
 }
 
-function jparse(s){try{var o=JSON.parse(s||'{}');return (o&&typeof o==='object')?o:{};}catch(e){return {};}}
+function jparse(s){try{var o=JSON.parse(s||'{}');return (o&amp;&amp;typeof o==='object')?o:{};}catch(e){return {};}}
 function parseFocus(focus){
   var out={pools:null,legacy:''};
   if(!focus||!focus.trim())return out;
@@ -846,13 +846,13 @@ function parseFocus(focus){
       out.legacy=p.map(function(b){
         var t=[];
         if(b.theme)t.push('【'+b.theme+'】');
-        if(b.goods&&b.goods.length)t.push('商品：'+b.goods.join('、'));
-        if(b.knows&&b.knows.length)t.push('知識點：'+b.knows.join(' / '));
+        if(b.goods&amp;&amp;b.goods.length)t.push('商品：'+b.goods.join('、'));
+        if(b.knows&amp;&amp;b.knows.length)t.push('知識點：'+b.knows.join(' / '));
         return t.join('\n');
       }).join('\n\n');
       return out;
     }
-    if(p&&typeof p==='object'){
+    if(p&amp;&amp;typeof p==='object'){
       var ps=p.pools||p,o={};
       POOLS.forEach(function(q){
         var g=ps[q.k];
@@ -865,7 +865,7 @@ function parseFocus(focus){
   return out;
 }
 function fill(){
-  var c=(sess&&sdate)?(cards[sdate+'|'+sess]||{}):{};
+  var c=(sess&amp;&amp;sdate)?(cards[sdate+'|'+sess]||{}):{};
   var f=parseFocus(c.focus||'');
   setPools(f.pools);
   var g=jparse(c.strategy);
@@ -880,9 +880,9 @@ function fill(){
   keepWhy=n.why||'';                               /* 運營總結拿掉了，舊值原樣留著 */
   keepCost={ad:n.ad||'',coin:n.coin||''};   /* 花費改到直播數據表填，舊值原樣保留 */
   keepPools={};                                    /* 機會款等已移除的池，資料原樣留著 */
-  if(f.pools)for(var pk in f.pools)if(pk!=='unset'&&!POOLS.some(function(q){return q.k===pk;}))keepPools[pk]=f.pools[pk];
+  if(f.pools)for(var pk in f.pools)if(pk!=='unset'&amp;&amp;!POOLS.some(function(q){return q.k===pk;}))keepPools[pk]=f.pools[pk];
   var sa=g.sessAct||'';
-  if(!sa&&f.pools){                        /* 舊版「款式活動」搬進本場活動，不遺失 */
+  if(!sa&amp;&amp;f.pools){                        /* 舊版「款式活動」搬進本場活動，不遺失 */
     var old=[];
     POOLS.forEach(function(q){var pa=(f.pools[q.k]||{}).act;if(pa)old.push(q.name+'：'+pa);});
     sa=old.join('\n');
@@ -908,7 +908,7 @@ function fill(){
 var GOODS=null;
 /* 商品庫 2026-10-01 改不公開：資料由 暮若ai\battle_goods_build.mjs 產生成 battle-goods.js（商品庫有變動就重跑再 push） */
 function loadGoods(){
-  if(window.BATTLE_GOODS&&BATTLE_GOODS.map){GOODS=BATTLE_GOODS.map;
+  if(window.BATTLE_GOODS&amp;&amp;BATTLE_GOODS.map){GOODS=BATTLE_GOODS.map;
     try{localStorage.removeItem('muroGoods');}catch(e){}}
   refresh();
 }
@@ -923,7 +923,7 @@ function applyGoods(c){
   var raw=c.querySelector('.f-sku').value, key=(skuList(raw)[0]||''), g=goodsOf(raw);
   var man=c.getAttribute('data-man')==='1';
   var mbox=c.querySelector('[data-manual]');
-  if(g&&!man){
+  if(g&amp;&amp;!man){
     if(c.getAttribute('data-gsku')!==key){
       c.querySelector('.f-url').value=g.url||'';
       c.querySelector('.f-price').value=g.price||'';
@@ -938,7 +938,7 @@ function applyGoods(c){
     c.removeAttribute('data-gsku');
     mbox.style.display='';
   }
-  mbox.querySelector('[data-auto-btn]').style.display=(g&&man)?'':'none';
+  mbox.querySelector('[data-auto-btn]').style.display=(g&amp;&amp;man)?'':'none';
   return g;
 }
 function parseCSV(text){
@@ -954,9 +954,9 @@ function parseCSV(text){
 function normDate(s){s=(s||'').trim();var m=s.match(/(\d{4})[\/\-年.](\d{1,2})[\/\-月.](\d{1,2})/);
   return m?m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]):null;}
 function load(){
-  fetch(CSV+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+  fetch(CSV+'&amp;t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
     var rows=parseCSV(t);cards={};
-    if(rows.length&&(rows[0][0]||'').indexOf('日期')===-1){renderLog();return;}
+    if(rows.length&amp;&amp;(rows[0][0]||'').indexOf('日期')===-1){renderLog();return;}
     for(var i=1;i<rows.length;i++){
       var d=normDate(rows[i][0]);if(!d)continue;
       cards[d+'|'+(rows[i][1]||'').trim()]={
@@ -1043,7 +1043,7 @@ function doSave(quiet,okText,echo){
 document.getElementById('submitBtn').onclick=function(){
   if(!sess){showMsg('warn','先選日期和場次');return;}
   var nm=readNames();
-  if(!(nm.anchor&&nm.ops)){showMsg('warn','主播和中控都要選');return;}
+  if(!(nm.anchor&amp;&amp;nm.ops)){showMsg('warn','主播和中控都要選');return;}
   /* 低於 18.5% 只提醒不擋：有些品是清庫存，交卡的人自己判斷 */
   gate.sub=stamp();paintPhase();doSave(false,lowRate?('📤 已交卡（有 '+lowRate+' 品利潤率低於 '+RATE_MIN+'%，清庫存品請注意）'):'📤 已交卡');
 };
@@ -1081,3 +1081,4 @@ load();
 </script>
 </body>
 </html>
+</textarea></body></html>

@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="gate.js?v=google1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="gate.js"></script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>暮若行事曆</title>
@@ -231,13 +231,13 @@ function normDate(s){
 }
 
 function load(){
-  fetch(CSV_URL+'&t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+  fetch(CSV_URL+'&amp;t='+Math.floor(Math.random()*1e9)).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
     var rows=parseCSV(t); events={};
     for(var i=1;i<rows.length;i++){
       var c0=(rows[i][0]||'').trim();
       var d=normDate(c0); if(!d)continue;
       var name=(rows[i][1]||'').trim(), what=(rows[i][2]||'').trim(), note=(rows[i][3]||'').trim();
-      if(!name&&!what)continue;
+      if(!name&amp;&amp;!what)continue;
       (events[d]=events[d]||[]).push({name:name,what:what,note:note});
     }
     // 套用 10 分鐘內的暫存操作（Google 資料有時慢幾秒才更新）
@@ -246,9 +246,9 @@ function load(){
     pending.forEach(function(p){
       var list=events[p.date]=events[p.date]||[];
       var hit=-1;
-      for(var x=0;x<list.length;x++){if(list[x].name===p.name&&list[x].what===p.what){hit=x;break;}}
-      if(p.op==='add'&&hit===-1)list.push({name:p.name,what:p.what,note:p.note||''});
-      if(p.op==='del'&&hit>-1)list.splice(hit,1);
+      for(var x=0;x<list.length;x++){if(list[x].name===p.name&amp;&amp;list[x].what===p.what){hit=x;break;}}
+      if(p.op==='add'&amp;&amp;hit===-1)list.push({name:p.name,what:p.what,note:p.note||''});
+      if(p.op==='del'&amp;&amp;hit>-1)list.splice(hit,1);
     });
     document.getElementById('status').textContent=SCRIPT_URL?'✅ 可直接在此新增／刪除，資料即時同步':'資料來源：暮若行事曆試算表';
     render(); if(selKey)showDetail(selKey);
@@ -334,7 +334,7 @@ function buildOpts(){
     b.onclick=function(){fWhat=t;[].forEach.call(wr.children,function(x){x.classList.remove('on');});b.classList.add('on');
       var isB=bannerKind({what:t});
       document.getElementById('fnote').placeholder=isB?'例如：9.9 超級購物節':'例如：晚上8點開播';
-      if(isB&&PEOPLE.indexOf('全體')>-1){fWho='全體';[].forEach.call(document.getElementById('whoRow').children,function(x){x.classList.toggle('on',x.dataset.person==='全體');});}
+      if(isB&amp;&amp;PEOPLE.indexOf('全體')>-1){fWho='全體';[].forEach.call(document.getElementById('whoRow').children,function(x){x.classList.toggle('on',x.dataset.person==='全體');});}
     };
     wr.appendChild(b);
   });
@@ -411,3 +411,4 @@ setInterval(load,60000);
 </script>
 </body>
 </html>
+</textarea></body></html>
