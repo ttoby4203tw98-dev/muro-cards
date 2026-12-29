@@ -136,7 +136,7 @@ function draw(){
  const blank=auto&&!hostBind;
  const a=blank?anonymous():current(),mgr=role==='mgr';
 
- $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.9 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
+ $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.10 · 按「結束並儲存」後，商品成效會隨日誌同步至團隊總覽。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
  if($('interact68')){
   const el=$('interact68');
   el.update=interactionEditor(el,idOf(host),date,true);
@@ -152,7 +152,7 @@ function journal(a){
  return '<div class="layout"><section class="panel"><div class="steps">'+['商品備播','播後覆盤'].map((x,i)=>{let ok=[done,a.feedback][i];return btn('<span class="num '+(ok?'ok':'')+'">'+(ok?'✓':i+1)+'</span>'+x,'s:'+i,step===i?'on':'')}).join('')+'</div>'+
  (step===0?'<div class="pad"><div class="between"><h2>本場商品　<span class="count">已儲存 '+count+'/'+target+' 款</span></h2><div class="actions">'+btn('沿用上場','reuse','',locked(a))+btn('＋ 選商品','add','main',locked(a))+'</div></div><div class="track"><div style="width:'+(count/target*100)+'%"></div></div><small>'+ (Object.keys(a.pins).length?'公司指定 '+Object.keys(a.pins).length+' 款 · 主播自選 '+(n-Object.keys(a.pins).length)+' 款':'今天沒有指定款，全部由你自選。')+'　建議約 5 款</small></div><div class="list">'+
  (a.items.map(k=>{const p=a.prep[k],pin=has(a,k);
- return '<div class="row">'+pic(k)+'<div class="info"><div class="sku">'+k+'　'+(pin?tag('★ 公司指定','company'):!prev().prep[k]?tag('首次備播','amber'):'')+'</div><strong>'+products[k].title+'</strong><small>'+esc(pin?a.pins[k]:p?p.way+' · '+p.question:plan(k,a))+'</small></div><div class="actions">'+(p?tag('✓ 已備妥','good'):tag('待準備','amber'))+btn(p?'查看':'備播','edit:'+k,p?'':'main')+(pin||locked(a)?'':btn('移除','del:'+k,'link'))+'</div></div>'}).join('')||'<div class="box">可沿用上場或選商品，未選款也能直接監控。</div>')+'</div><div class="pad"><h2>互動環節</h2><div id="interact68"></div></div><div class="bar between"><small>'+(done?'商品已備妥。':'已選 '+n+' 款 · 距備播目標還差 '+(target-count)+' 款')+'</small>'+btn('查看中控 →','ctrl','main')+'</div>':
+ return '<div class="row">'+pic(k)+'<div class="info"><div class="sku">'+k+'　'+(pin?tag('★ 公司指定','company'):!prev().prep[k]?tag('首次備播','amber'):'')+'</div><strong>'+products[k].title+'</strong><small>'+esc(pin?a.pins[k]:p?p.way+' · '+p.question:plan(k,a))+'</small></div><div class="actions">'+(p?tag('✓ 已備妥','good'):tag('待準備','amber'))+btn(p?(locked(a)?'查看':'編輯'):'備播','edit:'+k,p?'':'main')+(pin||locked(a)?'':btn('移除','del:'+k,'link'))+'</div></div>'}).join('')||'<div class="box">可沿用上場或選商品，未選款也能直接監控。</div>')+'</div><div class="pad"><h2>互動環節</h2><div id="interact68"></div></div><div class="bar between"><small>'+(done?'商品已備妥。':'已選 '+n+' 款 · 距備播目標還差 '+(target-count)+' 款')+'</small>'+btn('查看中控 →','ctrl','main')+'</div>':
  review(a))+'</section><aside class="aside"><div class="goal"><div class="between"><b>單場銷售目標</b><small>'+(a.goal?'主管設定':'待設定')+'</small></div><div class="value"><span>NT$</span> '+(go?go.toLocaleString('zh-TW'):'—')+'</div><small>以客單 $1,700 估算，約需 '+(go?Math.ceil(go/1700):'—')+' 單</small><hr><b>本場策略</b><p>'+ (Object.keys(a.pins).length?'優先示範 '+Object.keys(a.pins).join('、')+'，請中控同步掛品。依觀眾反應決定要不要繼續講。':'先講最熟悉的主推款，觀察點擊和提問，再決定下一款。')+'</p></div><section class="panel pad"><div class="between"><h2>今日改善任務</h2><span class="count">'+focus(a).filter(k=>a.prep[k]?.note).length+' / '+focus(a).length+'</span></div>'+
  (focus(a).map(k=>'<div class="task"><b>'+k+'　'+products[k].title+'</b><p>'+esc(plan(k,a))+'</p>'+(a.prep[k]?.note?tag('✓ 已有展示計畫','good'):btn('準備這款 →','edit:'+k,'link'))+'</div>').join('')||'<small>選款後帶出 1–2 個準備重點。</small>')+'</section><div class="panel pad"><h3>共用商品心得</h3><small>查看其他主播留下的有效做法。</small>'+btn('開啟商品庫 →','library','link')+'</div></aside></div>'
 }
@@ -220,16 +220,90 @@ function library(k){
  const extra=(db.shared[k]||[]).map(x=>'<div class="box"><small>'+esc(x.h)+'　'+esc(x.date)+' · 主播自評有效</small>'+esc(x.note)+'</div>').join('');
  return '<div class="box"><small>展示靈感 · 試用範例</small>'+products[k].idea+'</div>'+extra
 }
+const prepDefaults={
+ way:['實穿對比','搭配展示','細節近拍','尺寸示範','價格與優惠'],
+ question:['尺寸怎麼挑','怎麼搭配','活動價格','穿起來舒服嗎','材質與洗護']
+};
+function prepValues(record,field){
+ const values=record?.[field+'List'];
+ return Array.isArray(values)?values.filter(v=>typeof v==='string'&&v.trim()):record?.[field]?[record[field]]:[];
+}
+function prepChoices(field,title,last){
+ const box=$(field+'Choices'),pool=temp.options[field],selected=temp[field];
+ const make=(tag,text,parent,style='')=>{
+  const n=document.createElement(tag);n.textContent=text;n.className=style;parent.append(n);return n
+ };
+ function action(parent,label,fn,style='link'){
+  const button=make('button',label,parent,style);button.type='button';button.onclick=fn;return button
+ }
+ const head=make('div','',box,'between field');
+ make('b',title,head);
+ const count=make('small','',head);
+ const list=make('div','',box);
+ const tools=make('div','',box,'actions');
+ let editing=false;
+ function paint(){
+  count.textContent=editing?'點選要修改的選項':'可複選 · 已選 '+selected.size;
+  list.replaceChildren();
+  for(const [i,text] of pool.entries()){
+   const on=selected.has(text);
+   const b=action(list,text,()=>{
+    if(editing)return begin(i);
+    if(on)selected.delete(text);else selected.add(text);
+    $('err').textContent='';paint();list.children[i].focus({preventScroll:true});
+   },'chip '+(on?'selected':''));
+   b.setAttribute('aria-pressed',String(on));
+   b.style.overflowWrap='anywhere';
+   if(editing)b.textContent='✎ '+text;else if(on)b.textContent='✓ '+text;
+  }
+ }
+ const editor=make('div','',box,'box');editor.hidden=true;
+ const input=make('input','',editor);input.maxLength=48;input.style.width='100%';input.setAttribute('aria-label',title+'選項');
+ const warn=make('div','',editor,'error');warn.setAttribute('role','status');
+ let index=-1;
+ function begin(i){
+  index=i;editor.hidden=false;input.value=pool[i]||'';warn.textContent='';
+  input.placeholder=field==='way'?'例如：坐下測試腰頭':'例如：久坐會捲邊嗎？';
+  apply.textContent=i<0?'新增並選用':'套用修改';input.focus();input.select();
+ }
+ function finish(){editor.hidden=true;editing=false;toggle.textContent='編輯選項';paint()}
+ const apply=action(editor,'套用修改',()=>{
+  const text=input.value.trim();
+  if(!text||pool.some((v,i)=>i!==index&&v===text)){warn.textContent=text?'已有相同選項':'請輸入選項內容';return}
+  if(index<0){pool.push(text);selected.add(text)}
+  else{const old=pool[index];pool[index]=text;if(selected.delete(old))selected.add(text)}
+  $('err').textContent='';finish()
+ },'main');
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();apply.click()}};
+ action(editor,'取消',finish);
+ if(last&&field==='way')action(tools,'沿用上次',()=>{
+  for(const v of prepValues(last,field)){if(!pool.includes(v))pool.push(v);selected.add(v)}
+  if(!$('note').value)$('note').value=last.note||'';paint()
+ });
+ action(tools,'＋ 新增',()=>begin(-1));
+ const toggle=action(tools,'編輯選項',()=>{
+  if(editing)return finish();
+  editing=true;toggle.textContent='返回複選';paint()
+ });
+ 
+ paint()
+}
 function edit(k){
  const a=current(),last=prev().prep[k],p=a.prep[k],need=focus(a).includes(k);
- temp={k,way:p?.way||'',question:p?.question||last?.question||'',need};
- const chips=(arr,field)=>arr.map(x=>btn(x,field+':'+x,'chip '+(temp[field]===x?'selected':''))).join('');
+ const recent=Object.keys(db.sessions).filter(key=>key.endsWith('|'+host)&&key.slice(0,10)<=date&&db.sessions[key].prepOptions).sort().pop();
+ const bank=db.sessions[recent]?.prepOptions||prepDefaults;
+ temp={k,need,options:{}};
+ for(const field of ['way','question']){
+  temp[field]=new Set(prepValues(p||(field==='question'?last:null),field));
+  temp.options[field]=[...new Set([...(Array.isArray(bank[field])?bank[field]:prepDefaults[field]),...temp[field]])];
+ }
  pop('商品備播','<div class="flex">'+pic(k)+'<div><small>'+k+'</small><h2>'+products[k].title+'</h2></div></div>'+
  (has(a,k)?'<div class="tip"><b>公司指定</b>　'+esc(a.pins[k])+'</div>':'')+
  (last?'<div class="box"><small>上場方式</small>'+esc([last.way,last.question,last.note].filter(Boolean).join(' · '))+'</div>':'<p class="tip">首次準備這款，請留下實穿觀察和展示方法。</p>')+
  '<details><summary>查看商品庫展示靈感</summary>'+library(k)+'</details>'+
- (locked(a)?'<div class="hint">'+esc([p?.way,p?.question,p?.note].filter(Boolean).join(' · '))+'</div>':'<div class="field">今天準備怎麼展示？</div><div>'+chips([...(last?['沿用上次']:[]),'實穿對比','搭配展示','細節近拍','尺寸示範','價格與優惠'],'way')+'</div><div class="field">主要回答哪個疑問？</div><div>'+chips(['尺寸怎麼挑','怎麼搭配','活動價格','穿起來舒服嗎','材質與洗護'],'question')+'</div><label class="field" for="note">'+(need?'今天要做的具體動作或實穿觀察':'補充心得（選填）')+'</label><textarea id="note" rows="2" maxlength="180" placeholder="例如：坐下再起身，近拍腰頭有沒有往下捲。">'+esc(p?.note||'')+'</textarea><small>'+(need?'本款需留一句具體做法，方便播後核對。':'熟悉的款式可直接沿用。')+'</small>'),
+ (locked(a)?'<div class="hint">'+esc([p?.way,p?.question,p?.note].filter(Boolean).join(' · '))+'</div>':'<div id="wayChoices"></div><div id="questionChoices"></div><small>確認備播後，選項會保留給你下次使用。已儲存的其他商品不受影響。</small><label class="field" for="note">'+(need?'今天要做的具體動作或實穿觀察':'補充心得（選填）')+'</label><textarea id="note" rows="2" maxlength="180" placeholder="例如：坐下再起身，近拍腰頭有沒有往下捲。">'+esc(p?.note||'')+'</textarea><small>'+(need?'本款需留一句具體做法，方便播後核對。':'熟悉的款式可直接沿用。')+'</small>'),
  locked(a)?btn('返回','close','main'):btn('確認備播','commit','main'));
+ if(!locked(a)){prepChoices('way','今天準備怎麼展示？',last);prepChoices('question','主要回答哪些疑問？',last)}
 }
 function pin(k){
  const a=current();temp={k};
@@ -442,15 +516,15 @@ function handle(cmd,el){
  temp={items};return pop('沿用上場商品','<p>保留公司指定款及相同商品已完成的備播，其他自選款會換成上場清單。</p><div class="box">'+items.map(k=>k+'　'+products[k].title).join('<br>')+'</div><small>建議約 5 款，加入指定款後可以自行移除其他商品。</small>',btn('套用清單','apply','main'))
  }
  if(op==='apply'){a.items=temp.items;a.prep=Object.fromEntries(Object.entries(a.prep).filter(([k])=>a.items.includes(k)));markChanged(a);close()}
- if(op==='way'||op==='question'){
- temp[op]=k;for(const b of el.parentElement.children)b.classList.toggle('selected',b===el);
- if(op==='way'&&k==='沿用上次'&&!$('note').value)$('note').value=prev().prep[temp.k]?.note||'';
- return
- }
  if(op==='commit'){
- const {k:id,way,question,need}=temp,note=$('note').value.trim();
+ if(locked(a))return;
+ const pending=$('modal').querySelector('#wayChoices .box:not([hidden]) input,#questionChoices .box:not([hidden]) input');
+ if(pending){$('err').textContent='請先套用或取消選項修改';pending.focus();return}
+ const {k:id,need}=temp,note=$('note').value.trim();
+ const wayList=[...temp.way],questionList=[...temp.question],way=wayList.join('、'),question=questionList.join('、');
  if(!way||!question||(need&&note.length<4)){ $('err').textContent=!way?'請選擇展示方式':!question?'請選擇客人疑問':'請寫下具體做法（至少 4 字）';return}
- a.prep[id]={way:way==='沿用上次'?prev().prep[id].way:way,question,note};a.confirmed=false;close();if(save()){draw();toast(id+' 已儲存 '+picked(a)+'/'+Math.max(5,a.items.length)+' 款')}return
+ a.prepOptions=temp.options;
+ a.prep[id]={way,question,wayList,questionList,note};a.confirmed=false;close();if(save()){draw();toast(id+' 已儲存 '+picked(a)+'/'+Math.max(5,a.items.length)+' 款')}return
  }
  if(op==='goal'){const v=Number($('goal').value);if(!Number.isInteger(v)||v<1||v>99999999)return toast('請填入正整數目標');a.goal=v;toast('已儲存 '+host+' 的單場目標')}
  if(op==='resume'){resume=false;sample();draw();return}
