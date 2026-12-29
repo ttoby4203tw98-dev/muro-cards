@@ -286,7 +286,18 @@
       <section id="today-work"><h2>今日工作</h2><div id="today-work-content"></div><div id="host-daily" hidden></div></section>
       <section id="host-panel" hidden><h2>直播前｜準備商品內容＆調閱</h2><div id="host-product-lookup"></div><div class="fields"><label>層級<select id="product-layer"></select></label><label>部位＋種類<select id="product-part"></select></label></div><label>商品貨號<select id="product-choice"></select><small id="product-code-hint" hidden></small></label><details id="prep-photo-chooser" class="prep-photo-chooser" hidden><summary>看圖片選商品</summary><small class="muted" id="prep-rank-note"></small><div id="prep-photo-grid" class="prep-photo-grid"></div></details><p class="muted">先把想到的內容寫下來，再點選分組。同一項可以用在多組。</p><div id="my-tasks"></div><details id="host-agreements"><summary>暗號與觀眾互動約定</summary><div></div></details></section>
       <section id="control-agreements" hidden><h2>暗號與觀眾互動約定</h2><div id="control-agreement-content"></div></section>
-      <section id="routine-form">
+      <style>
+#ops-products .merch-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:11px 0;border-top:1px solid #f0e5df}
+#ops-products .merch-head a{font-weight:600;color:#66384a;text-decoration:none;padding:6px 0}
+#ops-products .merch-head label{display:flex;align-items:center;gap:6px;margin:0}
+#ops-products input[type=checkbox]{width:20px;height:20px;accent-color:#63394c}
+#ops-products .merch-picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;text-align:center;padding-bottom:12px}
+#ops-products .merch-picks label{font-size:13px;margin:0;min-width:0}
+#ops-products input[type=number]{text-align:center;padding:8px 0;margin:6px 0 0;min-width:0;width:100%;font-size:16px}
+#ops-products strong{font-size:14px;color:#8e5368}
+#stock-line{background:#f8f2ed;padding:12px;color:#59384b;border-radius:10px;margin-bottom:10px;font-size:14px}
+#stock-refresh{font-size:13px;padding:8px}
+</style><section id="routine-form">
         <h2 id="log-title"></h2>
         <form id="log">
           <input type="hidden" name="date">
@@ -580,7 +591,7 @@
           localStorage.setItem(key,encode(data));
           window.journalPresence?.received(state);
           showConflicts(data);
-          if (changed) refresh(data);window.refreshOps?.();
+          if (changed) refresh(data);window.refreshOps?.();if(window.muroBoardDirty &amp;&amp; !Object.keys(state.pending).length){window.muroBoardDirty=false;window.muroBoardRefresh?.()}
           if (Object.keys(state.pending).some(k => !state.conflicts[k])) again = true;
           status.textContent = Object.keys(state.conflicts).length ? '有不同版本待確認，其他紀錄已同步。' :
             again ? '同步中…' : '已同步 Google · ' + Object.keys(data.assignments).length + ' 筆備播、' +
@@ -2393,6 +2404,7 @@
       if (item.completed?.length) line(article,item.completed.join('、'));
       if (item.handoff) line(article,`待交接\n${item.handoff}`);
       if (item.role === 'assistant') {
+        if (Array.isArray(item.merch?.counts)) line(article,merchText(item.merch));
         if (item.productNotes) line(article,'商品庫與上架｜' + item.productNotes);
         for (const video of item.videos || []) {
           line(article,'短影片｜' + video.sku + ' · ' + video.units + ' 件 / ' + video.orders + ' 筆 · ' + (video.filmed ? '已實拍' : '待實拍') + '｜' + video.question);
@@ -3241,70 +3253,46 @@
 
     const assistantRates = [['returns','退貨率'],['unfulfilled','不成立率']];
 
-    function assistantInput(parent,name,label,type,value,settings = {}) {
-      const wrapper = document.createElement('label');
-      const input = document.createElement('input');
-      Object.assign(input,{name,type,value:value ?? '',...settings});
-      wrapper.append(label,input);
-      parent.append(wrapper);
-    }
-
-    function renderAssistantFields(fields,item) {
+    const productCategories=['塑身','貼身層','外穿層','配件','居家'];
+    function renderAssistantFields(fields,item){
       fields.replaceChildren();
-      addField(fields,['productNotes','商品處理與買家回饋','記錄貨號、已處理的事項和結果。選品、樣品及庫存數字留在商品庫即可。'],item?.productNotes);
-      addField(fields,['handoff','交接給下一班','填貨號、待辦和期限。需要其他職務幫忙時，請用「請團隊協助」。'],item?.handoff);
-      const videos = document.createElement('fieldset');
-      const title = document.createElement('legend');
-      title.textContent = '短影片｜每週最多實拍 2 款';
-      videos.append(title);
-      line(videos,'單一貨號近 7 天至少售出 5 件，來自至少 3 筆訂單。同款不同色、尺寸合併，扣除已取消或退貨。','muted');
-      for (let i = 0; i < 2; i++) {
-        const entry = item?.videos?.[i] || {};
-        const detail = document.createElement('details');
-        const summary = document.createElement('summary');
-        summary.textContent = entry.sku ? '短影片｜' + entry.sku : '新增短影片候選 ' + (i+1);
-        detail.open = !!entry.sku;
-        detail.append(summary);
-        assistantInput(detail,'videoSku'+i,'商品貨號','text',entry.sku,{maxLength:80});
-        const numbers = document.createElement('div');
-        numbers.className = 'fields';
-        assistantInput(numbers,'videoUnits'+i,'近 7 天銷量','number',entry.units,{min:'0',step:'1'});
-        assistantInput(numbers,'videoOrders'+i,'近 7 天訂單數','number',entry.orders,{min:'0',step:'1'});
-        detail.append(numbers);
-        addField(detail,['videoQuestion'+i,'這支影片要回答哪個買家問題？','例如：久坐後腰頭會不會翻？'],entry.question);
-        addCheck(detail,'videoFilmed'+i,'已拿到實品拍攝',entry.filmed);
-        videos.append(detail);
+      const previous=item?.merch||{}, grid=document.createElement('div');
+      grid.id='ops-products';
+      grid.innerHTML=`<div class="merch-head"><a target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid=1117248827">選品總覽 ↗</a><strong id="pick-sum"></strong></div>
+      <div class="merch-picks"></div>
+      <div class="merch-head"><a target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid=2067511640">直播樣品 ↗</a><label><input type="checkbox" name="sampleCheck"> 已核對樣品</label></div>
+      <div class="merch-head"><a target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid=1708956500">深圳現貨 ↗</a><button type="button" id="stock-refresh">更新數量</button></div>
+      <div id="stock-line" role="status">正在讀取盤點表…</div>`;
+      fields.append(grid);
+      const ch=grid.querySelector('[name=sampleCheck]');ch.checked=!!previous.checked;
+      const area=grid.querySelector('.merch-picks');
+      productCategories.forEach((name,i)=>{
+        const label=document.createElement('label');label.textContent=name;
+        const f=document.createElement('input');f.type='number';f.min=0;f.max=999;f.step=1;f.inputMode='numeric';f.name='pick'+i;f.placeholder='—';f.value=previous.counts?.[i]??'';
+        label.append(f);area.append(label);
+      });
+      function sum(){
+        const values=Array.from(area.querySelectorAll('input'),n=>n.value);
+        grid.querySelector('#pick-sum').textContent=values.some(Boolean)?'共 '+values.reduce((n,v)=>n+Number(v),0)+' 款':'填選中款數';
       }
-      if(item?.videos?.length) fields.append(videos);
+      area.oninput=sum;sum();
+      grid.querySelector('#stock-refresh').onclick=()=>window.muroStock?.(true);
+      window.muroStock?.();
     }
-    function assistantWeek(date) {
-      const day = new Date(date);
-      return Math.floor((day.getTime()/86400000 + 3) / 7);
+    function merchText(m){
+      const list=productCategories.flatMap((n,i)=>m.counts[i]>0?[n+' '+m.counts[i]+' 款']:[]);
+      if(!list.length&amp;&amp;m.counts.some(v=>v===0))list.push('選品 0 款');
+      list.push(m.checked?'樣品已核對':'樣品未核對');
+      return list.join('、');
     }
-
-    function assistantLogValues(form,values,person) {
-      values.videos = [];
-      for (let i = 0; i < 2; i++) {
-        const sku = values['videoSku'+i];
-        const units = kpiNumber(values['videoUnits'+i]);
-        const orders = kpiNumber(values['videoOrders'+i]);
-        const question = values['videoQuestion'+i];
-        const filmed = form.has('videoFilmed'+i);
-        for (const key of ['videoSku','videoUnits','videoOrders','videoQuestion','videoFilmed']) delete values[key+i];
-        if (!sku &amp;&amp; units === null &amp;&amp; orders === null &amp;&amp; !question &amp;&amp; !filmed) continue;
-        if (!sku || units < 5 || orders < 3 || !question) return '短影片請填貨號和買家問題，並確認近 7 天至少 5 件、3 筆訂單。';
-        if (values.videos.some(video => video.sku.toUpperCase() === sku.toUpperCase())) return '同一貨號只要填一次。';
-        values.videos.push({sku,units,orders,question,filmed});
-      }
-      const videos = Object.values(read().logs)
-        .filter(item => item.role === 'assistant' &amp;&amp; item.person === person &amp;&amp; item.id !== editingLog &amp;&amp; assistantWeek(item.date) === assistantWeek(values.date))
-        .flatMap(item => item.videos || []).concat(values.videos);
-      const filmed = new Set(videos.filter(video => video.filmed).map(video => video.sku.toUpperCase()));
-      if (filmed.size > 2) return '這週已達 2 款實拍上限，可以先保留候選選題。';
-      if (!values.handoff &amp;&amp; !values.productNotes &amp;&amp; !values.videos.length) return '請填處理結果或交接事項。上方售後與協助事項會各自儲存。';
+    function assistantLogValues(form,values,person){
+      const counts=productCategories.map((n,i)=>{const v=values['pick'+i];delete values['pick'+i];return v===''?null:Number(v)});
+      if(counts.some(v=>v!==null&amp;&amp;(!Number.isInteger(v)||v<0||v>999)))return '款數請填 0 到 999 的整數。';
+      const checked=form.has('sampleCheck');delete values.sampleCheck;
+      if(!checked&amp;&amp;counts.every(v=>v===null)&amp;&amp;!editingLog)return '請填選品款數或確認樣品，沒有選到可填 0。';
+      values.merch={counts,checked};
       return '';
     }
-
     function renderAssistantRates(){ $('#livestream-kpi').hidden=true; }
     function assistantRateStats(data,person,asOf) {
       const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);
@@ -3733,7 +3721,9 @@
       const person = $('#person').value;
       const date = item?.date || today();
       $('#routine-form').hidden = role === 'host';
-      $('#routine-form').after($('#ai-improvement'));
+      if(role==='assistant') $('#person-bar').after($('#routine-form'));
+      else { $('#control-agreements').after($('#routine-form')); $('#routine-form').after($('#ai-improvement')); }
+      log.querySelector('button[type=submit]').textContent=role==='assistant'?'儲存商品紀錄':'儲存紀錄';
       if (!item &amp;&amp; role === 'assistant') {
         item = newest(data.logs).find(row => row.person === person &amp;&amp; row.role === role &amp;&amp; row.date === date);
       }
@@ -3742,7 +3732,7 @@
       log.dataset.historical = String(date !== today());
       $('#new-log').hidden = !editingLog || (role !== 'control' &amp;&amp; date === today());
       $('#new-log').textContent = date === today() ? '填下一筆' : '回到今日';
-      $('#log-title').textContent = date === today() ? (role === 'assistant' ? '處理結果與交接' : '今日例行工作') : '編輯紀錄 · ' + date;
+      $('#log-title').textContent = date === today() ? (role === 'assistant' ? '商品工作 · '+personName(person)+(account.admin &amp;&amp; account.same(personName(person))?'代班':'') : '今日例行工作') : '編輯紀錄 · ' + date;
       log.elements.shift.value = item?.shift || 'daily';
       log.elements.date.value = date;
       const fields = $('#log-fields');
@@ -3824,7 +3814,7 @@
         data.preferences[person] = {...data.preferences[person],role};
       },'工作日誌已儲存。')) {
         renderStaffLists(false);
-        renderLogForm(read().logs[id]);
+        renderLogForm(read().logs[id]);if(role==='assistant')team?.sync();
       }
     };
 
@@ -3965,7 +3955,7 @@ function setRolePeople(current) {
   </script>
   <script src="journal-products.js?v=20261229"></script>
   <script src="journal-google.js?v=1"></script>
-<script src="ops-google.js?v=4"></script></body>
+<script src="ops-google.js?v=10"></script><script src="muro-inbox.js?v=10"></script></body>
 </html>
 
 

@@ -8,25 +8,9 @@
  const person=()=>$('#person').value;
  const owners=r=>account.admin||r.person===person();
  const ops=el(document.body,'section','','ops');ops.id='ops-journal';ops.hidden=true;
- $('#person-bar').after(ops);
+ (role==='assistant'?$('#routine-form'):$('#person-bar')).after(ops);
  const inbox=el(document.body,'section','','ops incoming');inbox.id='ops-inbox';inbox.hidden=true;$('#staff').before(inbox);
  const dialog=el(document.body,'dialog','','ops');dialog.id='ops-dialog';
- const desk=el(ops,'div');desk.id='ops-products';
- const ownerLine=el(desk,'h2','商品工作');
- const shortcuts=el(desk,'nav');shortcuts.setAttribute('aria-label','Google 商品庫');
- shortcuts.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:static;padding:0;background:none;margin-bottom:10px';
- for(const [label,hint,gid] of [['選品總覽','看缺口',1117248827],['直播樣品','看待講與退樣',2067511640],['深圳現貨','盤點庫存',1708956500]]){
-  const link=el(shortcuts,'a');link.href='https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid='+gid;
-  link.target='_blank';link.rel='noopener noreferrer';link.style.cssText='padding:12px 1px;border:1px solid #ead7dc;border-radius:12px;text-decoration:none;background:#fcf7f4;color:#562e41;text-align:center;font-size:14px';
-  el(link,'b',label);el(link,'small',hint).style.cssText='display:block;font-size:12px;margin-top:4px;color:#785765';
- }
- const lastTask=el(desk,'p','','muted');lastTask.style.overflowWrap='anywhere';
- const noteBtn=action(desk,'記錄處理結果與交接',()=>{const field=$('#log [name=productNotes]');field?.focus();field?.scrollIntoView({block:'center'})});noteBtn.style.marginBottom='16px';
- function showDuty(){
-  ownerLine.textContent='商品工作 · '+(account.admin&&account.same(personName(person()))?account.name+'代班':personName(person()));
-  const last=newest(read().logs).find(row=>row.role==='assistant'&&row.handoff?.trim());
-  lastTask.hidden=!last;lastTask.textContent=last?'最近交接 · '+last.date+' '+personName(last.person)+'　'+last.handoff:'';
- }
  const reminder=el(ops,'div','','ops-note');el(reminder,'b','出貨提醒　');el(reminder,'a','每日出貨流程').href='shipping.html';el(reminder,'span',' 在原入口操作，這裡不用再勾選。');
  const head=el(ops,'div','','ops-row');el(head,'h2','售後紀錄');action(head,'＋ 新增售後',()=>edit('aftercare'),'primary');
  const numbers=el(ops,'div','','ops-counts');
@@ -37,7 +21,7 @@
  const cases=el(ops,'div');let limit=6;
  const more=action(ops,'再顯示 10 筆',()=>{limit+=10;drawCases()});
  const hh=el(ops,'div','','ops-row ops-help');el(hh,'h2','請團隊協助');action(hh,'＋ 新增協助',()=>edit('support'));
- el(ops,'small','同步後會出現在對應職務的日誌上方。請勿填入客戶帳號或聯絡資料。','muted');
+ el(ops,'small','同步後，相關同事可從通知泡泡回覆或確認。請勿填入客戶帳號或聯絡資料。','muted');
  const sent=el(ops,'div'),notice=el(ops,'p','','muted');notice.setAttribute('role','status');
  function edit(kind,row,origin){
   const support=kind==='support',who=row?.person||person(),date=row?.date||today();
@@ -80,7 +64,7 @@
     if(row&&row.updated!==data.logs[id]?.updated){err.textContent='這筆資料已有更新，請關閉後重新編輯。';return false}
     data.logs[id]={id,person:who,role:kind,date,shift:'case',session,...v,updated:new Date().toISOString()};
    },'已儲存，等待雲端同步。');
-   if(ok){dialog.close();query.value='';filter.value='all';limit=6;render();notice.textContent='已儲存，等待雲端同步。';team?.sync()}
+   if(ok){if(support)window.muroBoardDirty=true;dialog.close();query.value='';filter.value='all';limit=6;render();notice.textContent='已儲存，等待雲端同步。';team?.sync()}
    else if(!err.textContent)err.textContent=$('#message').textContent;
   };
   dialog.showModal();
@@ -120,6 +104,7 @@
  function render(){
   const page=document.querySelector('[data-page][aria-pressed=true]')?.dataset.page;
   ops.hidden=page!=='assistant'||!account.can('assistant');
+  if(!ops.hidden && ops.previousElementSibling!==$('#routine-form'))$('#routine-form').after(ops);
   const rows=all(),requests=rows.filter(x=>x.role==='support');
   const mine=requests.filter(x=>x.status==='open'&&(x.target===page||x.target==='all')&&page!=='assistant');
   inbox.hidden=!mine.length;inbox.replaceChildren();
@@ -127,7 +112,7 @@
    el(inbox,'h2','請你協助 · '+mine.length+' 件');
    for(const r of mine){el(inbox,'p',r.detail);el(inbox,'small',personName(r.person)+' · '+r.date+' · '+jobs[r.target],'muted')}
   }
-  if(ops.hidden)return;showDuty();renderImprovement(read(),true);
+  if(ops.hidden)return;renderImprovement(read(),true);
   const list=rows.filter(x=>x.role==='aftercare'),day=list.filter(x=>x.date===today());
   numbers.replaceChildren();
   for(const [name,n,k] of [['今日新增',day.length,'today'],['今日結案',list.filter(closedToday).length,'closed'],['待跟進',list.filter(x=>x.status==='open').length,'open']]){
@@ -140,6 +125,7 @@
   if(!requests.some(r=>r.status!=='done'||r.date===today()))el(sent,'p','目前沒有協助事項。','muted');
   for(const r of requests.filter(r=>r.status!=='done'||r.date===today())){
    const tile=el(sent,'article');el(tile,'b',jobs[r.target]+' · '+(r.status==='done'?'已完成':'待協助')+' · '+r.date);el(tile,'p',r.detail);
+   const receipts=el(tile,'div','','ops-receipts');receipts.dataset.request=r.id;receipts.dataset.updated=r.updated;window.muroReceipts?.(receipts);
    if(owners(r))action(tile,'編輯協助',()=>edit('support',r))
   }
   const pending=read().teamSync?.pending||{};

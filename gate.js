@@ -28,7 +28,7 @@ function enableSync(me){
  const marker=journalKey+':access';
  const scope=JSON.stringify([me.name,me.admin,rights]);
  if(localStorage.getItem(marker)!==scope){clearPrivate();localStorage.setItem(marker,scope)}
- window.muroUser=Object.freeze({id:me.id,name:me.name,admin:!!me.admin,roles:Object.freeze([...rights]),same,can:r=>!!me.admin||rights.includes(r)});
+ window.muroUser=Object.freeze({shared:me.email==='murohouse2000@gmail.com',id:me.id,name:me.name,admin:!!me.admin,roles:Object.freeze([...rights]),same,can:r=>!!me.admin||rights.includes(r)});
  window.muroSession=()=>localStorage.getItem(storageKey)===current?current:null;
  window.muroLogout=async()=>{
   if(!current||!window.muroSession())return location.replace('team.html');

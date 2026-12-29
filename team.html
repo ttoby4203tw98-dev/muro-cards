@@ -156,13 +156,13 @@
 <div class="wrap">
   <nav class="grid">
     <section class="prog" id="prog" hidden></section>
-    <a class="card" href="punch.html?v=cloud2">
+    <a class="card" href="punch.html?v=mobile10">
       <div class="ico c1">⏰</div>
       <div><b>暮若打卡</b><small>上班打卡後，來挑戰每日 1～2 題</small></div>
       <div class="arrow">›</div>
     </a>
     <div id="muro-round" hidden></div>
-    <a class="card" href="work-log.html?v=company1">
+    <a class="card" href="work-log.html?v=mobile10">
       <div class="ico c4" aria-hidden="true">📋</div>
       <div><b>工作日誌</b><small id="home-work-status">主播備播・直播流程・複盤</small></div>
       <div class="arrow">›</div>
@@ -477,6 +477,8 @@ async function renderHome(data){
  const scripts=Array.from(fragment.querySelectorAll('script'));
  scripts.forEach(tag=>tag.remove());
  portal.append(fragment);
+ window.muroCompany=data.me.email==='murohouse2000@gmail.com';
+ const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=10';document.body.append(inbox);
  if(!data.me.admin&&!(data.me.rights||data.me.roles||[]).length)portal.querySelector('a[href^="work-log.html"]')?.remove();
  const brand=portal.querySelector('.brand');
  btn(brand,'登出 MURO',logout,'muro-signout');
