@@ -445,6 +445,28 @@ const stagingKey='muro-team-google-approval-test-v1';
 if(!localStorage.getItem(storageKey)&&localStorage.getItem(stagingKey))localStorage.setItem(storageKey,localStorage.getItem(stagingKey));
 localStorage.removeItem(stagingKey);
 localStorage.removeItem('muro-gate');
+const sessionCacheKey='muro-verified-session-v2';
+const sessionCacheTtl=5*60*1000;
+// A short-lived UI cache only; every protected server operation still uses the real session.
+function readVerifiedSession(token){
+ if(!token)return null;
+ try{
+  const c=JSON.parse(sessionStorage.getItem(sessionCacheKey)||'null');
+  const age=Date.now()-c?.at;
+  if(c?.token===token&&c.me?.state==='active'&&age>=0&&age<sessionCacheTtl)return c.me;
+ }catch{}
+ return null;
+}
+function rememberVerifiedSession(token,me){
+ try{
+  if(token!==localStorage.getItem(storageKey))return;
+  if(!token||me?.state!=='active'){sessionStorage.removeItem(sessionCacheKey);return}
+  const {id,name,email,admin,state,rev,roles,rights}=me;
+  sessionStorage.setItem(sessionCacheKey,JSON.stringify({token,at:Date.now(),me:{id,name,email,admin,state,rev,roles,rights}}));
+ }catch{}
+}
+function clearVerifiedSession(){try{sessionStorage.removeItem(sessionCacheKey)}catch{}}
+
 function enableSync(me){
  const current=localStorage.getItem(storageKey);
  const canonical=s=>{const n=String(s||'').normalize('NFKC').trim().toLowerCase();return new Map([['曉惠','曉慧'],['秋悦','秋悅'],['诺诺','諾諾'],['joanne','小美'],['neveah','阿琳']]).get(n)||n};
@@ -478,25 +500,27 @@ function enableSync(me){
   }catch{}
   window.google?.accounts?.id?.disableAutoSelect?.();
   document.documentElement.style.visibility='hidden';
-  localStorage.removeItem(storageKey);clearPrivate();
+  localStorage.removeItem(storageKey);clearVerifiedSession();clearPrivate();
   try{const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({op:'logout',session:current}),signal:AbortSignal.timeout(8000),keepalive:true});if(!res.ok)throw Error()}
   catch{alert('已從這台裝置登出。網路中斷，無法確認伺服器已撤銷登入。')}
   finally{location.replace('team.html')}
  };
 }
-let nonce='',timer,identity,rendered,screen=0;
+let nonce='',timer,identity,rendered,screen=0,statusBusy=false,lastStatus=0;
+const privilegedRoute=()=>location.hash.startsWith('#siwei/')||location.hash.startsWith('#report=');
 async function api(op,fields={}){
  const session=localStorage.getItem(storageKey);
  if(op==='me'&&!session)op='begin';
  const response=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...fields,op,session,nonce:fields.nonce??nonce}),signal:AbortSignal.timeout(45000)});
  if(!response.ok)throw Error('登入服務連線失敗，請稍後再試。');
  const data=await response.json();
- if(data.expired){if(localStorage.getItem(storageKey)===session)localStorage.removeItem(storageKey);location.reload();throw Error('請重新登入')}
+ if(data.expired){if(localStorage.getItem(storageKey)===session){localStorage.removeItem(storageKey);clearVerifiedSession()}location.reload();throw Error('請重新登入')}
  if(data.error)throw Error(data.error);
+ if(op==='me'){rememberVerifiedSession(session,data.me);lastStatus=Date.now()}
  if(op==='begin')nonce=data.nonce;
  if(op==='google'||op==='qqVerify'){
   if(!data.session)throw Error('沒有取得登入授權。');
-  localStorage.setItem(storageKey,data.session);
+  clearVerifiedSession();localStorage.setItem(storageKey,data.session);
  }
  return data;
 }
@@ -651,7 +675,8 @@ async function showReport(parent){
 async function refresh(){
  const turn=++screen;
  clearInterval(timer);
- const data=await api('me');
+ const cached=privilegedRoute()?null:readVerifiedSession(localStorage.getItem(storageKey));
+ const data=cached?{me:cached,users:[],audit:[]}:await api('me');
  if(turn!==screen)return;
  const {me,users,audit}=data;identity=me;
  notice('');view.replaceChildren();
@@ -666,7 +691,7 @@ async function refresh(){
  const home=me?.state==='active'&&!approval;
  auth.hidden=!!home;portal.hidden=!home;
  if(!me){login(data);return}enableSync(me);
- timer=setInterval(checkStatus,60000);
+ timer=setInterval(checkStatus,30000);
  if(home){document.title='暮若團隊';await renderHome(data);return}
  if(approval){
   document.title='思維專用 · 登入審核';
@@ -694,16 +719,28 @@ async function refresh(){
  else btn(head,'重新查詢狀態',refresh);
 }
 async function checkStatus(){
- if(document.hidden||!identity)return;
+ if(document.hidden||!identity||statusBusy)return;
+ const session=localStorage.getItem(storageKey);
+ if(!session){clearVerifiedSession();location.reload();return}
+ if(identity.state==='active'&&!privilegedRoute()&&readVerifiedSession(session))return;
+ if((identity.state!=='active'||privilegedRoute())&&Date.now()-lastStatus<60000)return;
+ statusBusy=true;
+ const turn=screen;
  try{
   const d=await api('me');
-  if(d.me?.id!==identity.id||d.me?.rev!==identity.rev){location.reload();return}
+  if(turn!==screen)return;
+  if(d.me?.id!==identity.id||d.me?.rev!==identity.rev||d.me?.state!==identity.state){location.reload();return}
   if(identity.admin)badge(d);
- }catch{portal.hidden=true;auth.hidden=false;view.replaceChildren();notice('無法確認登入狀態。');btn(view,'重新整理',()=>location.reload())}
+  if(identity.state==='active'&&!privilegedRoute()&&portal.hidden)await refresh();
+ }catch{
+  if(turn!==screen)return;
+  clearVerifiedSession();
+  portal.hidden=true;auth.hidden=false;view.replaceChildren();notice('無法確認登入狀態，連線恢復後會自動重試。');btn(view,'重新整理',()=>location.reload());
+ }finally{statusBusy=false}
 }
 addEventListener('hashchange',()=>{scrollTo(0,0);refresh().catch(e=>notice(e.message))});
 addEventListener('storage',e=>{if(!e.key||e.key===storageKey)location.reload()});
-addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+addEventListener('pageshow',e=>{if(e.persisted)checkStatus()});
 document.addEventListener('visibilitychange',checkStatus);
 refresh().catch(e=>{notice(e.message);btn(view,'重新整理',()=>location.reload())});
 

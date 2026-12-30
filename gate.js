@@ -5,6 +5,28 @@ const stagingKey='muro-team-google-approval-test-v1';
 if(!localStorage.getItem(storageKey)&&localStorage.getItem(stagingKey))localStorage.setItem(storageKey,localStorage.getItem(stagingKey));
 localStorage.removeItem(stagingKey);
 localStorage.removeItem('muro-gate');
+const sessionCacheKey='muro-verified-session-v2';
+const sessionCacheTtl=5*60*1000;
+// A short-lived UI cache only; every protected server operation still uses the real session.
+function readVerifiedSession(token){
+ if(!token)return null;
+ try{
+  const c=JSON.parse(sessionStorage.getItem(sessionCacheKey)||'null');
+  const age=Date.now()-c?.at;
+  if(c?.token===token&&c.me?.state==='active'&&age>=0&&age<sessionCacheTtl)return c.me;
+ }catch{}
+ return null;
+}
+function rememberVerifiedSession(token,me){
+ try{
+  if(token!==localStorage.getItem(storageKey))return;
+  if(!token||me?.state!=='active'){sessionStorage.removeItem(sessionCacheKey);return}
+  const {id,name,email,admin,state,rev,roles,rights}=me;
+  sessionStorage.setItem(sessionCacheKey,JSON.stringify({token,at:Date.now(),me:{id,name,email,admin,state,rev,roles,rights}}));
+ }catch{}
+}
+function clearVerifiedSession(){try{sessionStorage.removeItem(sessionCacheKey)}catch{}}
+
 function enableSync(me){
  const current=localStorage.getItem(storageKey);
  const canonical=s=>{const n=String(s||'').normalize('NFKC').trim().toLowerCase();return new Map([['曉惠','曉慧'],['秋悦','秋悅'],['诺诺','諾諾'],['joanne','小美'],['neveah','阿琳']]).get(n)||n};
@@ -38,7 +60,7 @@ function enableSync(me){
   }catch{}
   window.google?.accounts?.id?.disableAutoSelect?.();
   document.documentElement.style.visibility='hidden';
-  localStorage.removeItem(storageKey);clearPrivate();
+  localStorage.removeItem(storageKey);clearVerifiedSession();clearPrivate();
   try{const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({op:'logout',session:current}),signal:AbortSignal.timeout(8000),keepalive:true});if(!res.ok)throw Error()}
   catch{alert('已從這台裝置登出。網路中斷，無法確認伺服器已撤銷登入。')}
   finally{location.replace('team.html')}
@@ -54,15 +76,25 @@ if(!source||!token){
 }
 const status=document.getElementById('muro-status');
 const ownerOnly=/\/(finance|boss)\.html$/i.test(location.pathname);
-let memberRev,loaded=false,busy=false;
+let memberRev,loaded=false,busy=false,lastVerified=0;
 async function verify(){
  if(busy)return;
+ if(token!==localStorage.getItem(storageKey)){clearVerifiedSession();home();return}
+ const cached=(!ownerOnly&& !loaded)?readVerifiedSession(token):null;
+ if(loaded&&(!ownerOnly?readVerifiedSession(token):Date.now()-lastVerified<60000))return;
  busy=true;
  try{
-  const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({op:'me',session:token}),signal:AbortSignal.timeout(45000)});
-  if(!res.ok)throw Error();
-  const result=await res.json();
-  if(result.expired&&token===localStorage.getItem(storageKey))localStorage.removeItem(storageKey);
+  let result;
+  if(cached){result={me:cached}}
+  else{
+   const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({op:'me',session:token}),signal:AbortSignal.timeout(45000)});
+   if(!res.ok)throw Error();
+   result=await res.json();
+   if(result.error&&!result.expired)throw Error();
+   if(result.expired&&token===localStorage.getItem(storageKey)){localStorage.removeItem(storageKey);clearVerifiedSession()}
+   rememberVerifiedSession(token,result.me);
+   lastVerified=Date.now();
+  }
   if(token!==localStorage.getItem(storageKey)||result.me?.state!=='active'||(ownerOnly&&!result.me.admin)){
    document.documentElement.style.display='none';home();return;
   }
@@ -74,9 +106,9 @@ async function verify(){
   document.open();
   enableSync(result.me);
   addEventListener('storage',e=>{if(!e.key||e.key===storageKey){document.documentElement.style.display='none';home()}});
-  addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+  addEventListener('pageshow',e=>{if(e.persisted)verify()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)verify()});
-  setInterval(()=>{if(!document.hidden)verify()},60000);
+  setInterval(()=>{if(!document.hidden)verify()},30000);
   document.write(html);
   document.close();
   if(/\/(work-log|punch)\.html$/.test(location.pathname)){
@@ -87,6 +119,7 @@ async function verify(){
    out.onclick=window.muroLogout;row.append(out);document.body.prepend(row)};if(document.body)mountAccount();else document.addEventListener('DOMContentLoaded',mountAccount,{once:true});
   }
  }catch{
+  clearVerifiedSession();
   if(loaded){
    document.documentElement.style.visibility='hidden';
    if(!document.getElementById('muro-offline')){
