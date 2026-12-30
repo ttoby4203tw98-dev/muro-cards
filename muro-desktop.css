@@ -82,3 +82,65 @@
 @media (prefers-reduced-motion:reduce){
   html[data-muro-layout="team"] #team-portal .grid>a.card{transition:none}
 }
+
+/* Desktop workspace: actual page content remains in the same document.
+   The sidebar contains only existing authorized routes; attendance stays on mobile. */
+#muro-desktop-nav{display:none}
+@media (min-width:900px){
+  html[data-muro-layout="team"] #team-portal a.card[href^="punch.html"]{display:none!important}
+  html.muro-desktop-shell {--muro-side-width:218px;color-scheme:light}
+  html.muro-desktop-shell body {padding-left:var(--muro-side-width);box-sizing:border-box;min-width:0}
+  html.muro-desktop-shell #muro-desktop-nav {position:fixed;inset:0 auto 0 0;width:var(--muro-side-width);z-index:24;display:flex;flex-direction:column;gap:24px;overflow:auto;background:#4a2c3a;color:#f6ece8;padding:24px 14px 18px;box-sizing:border-box;font:14px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;text-align:left;scrollbar-width:thin}
+  #muro-desktop-nav *,#muro-desktop-nav *::before,#muro-desktop-nav *::after{box-sizing:border-box}
+  #muro-desktop-nav .muro-side-brand{display:block;color:#fff8f2;text-decoration:none;padding:0 12px;background:none;border:0;border-radius:0}
+  #muro-desktop-nav .muro-side-brand strong{display:block;font-size:32px;letter-spacing:4px;line-height:1.2}
+  #muro-desktop-nav .muro-side-brand small{display:block;margin-top:7px;letter-spacing:2px;font-size:11px;color:#e0c5bd}
+  #muro-desktop-nav nav{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;min-width:0;position:static}
+  #muro-desktop-nav nav[hidden]{display:none!important}
+  #muro-desktop-nav .muro-side-item,#muro-desktop-nav .muro-side-subitem{display:flex;align-items:center;gap:11px;color:#ebd9da;background:transparent;text-decoration:none;border:0;border-radius:9px;padding:11px 12px;min-height:40px;box-shadow:none;text-align:left;font:inherit;cursor:pointer;width:100%;max-width:100%;margin:0;white-space:normal}
+  #muro-desktop-nav .muro-side-item svg{width:20px;height:20px;flex:0 0 20px}
+  #muro-desktop-nav .muro-side-item:hover,#muro-desktop-nav .muro-side-subitem:hover{background:#ffffff13;color:#fff}
+  #muro-desktop-nav .muro-side-item[aria-current],#muro-desktop-nav .muro-side-subitem[aria-current],#muro-desktop-nav .muro-side-subitem[aria-pressed="true"]{background:#f0ded3;color:#4a2c3a;font-weight:700}
+  #muro-desktop-nav .muro-side-context{border-top:1px solid #ffffff26;padding-top:15px}
+  #muro-desktop-nav .muro-side-label{padding:0 12px 7px;color:#d6b9b6;font-weight:600;font-size:12px}
+  #muro-desktop-nav .muro-side-subitem{padding:9px 12px 9px 20px;min-height:36px}
+  #muro-desktop-nav .muro-side-bottom{margin-top:auto;border-top:1px solid #ffffff26;padding-top:14px}
+  #muro-desktop-nav .muro-side-user{font-weight:650;color:#f4e5e0;padding:0 12px 7px;overflow-wrap:anywhere}
+  #muro-desktop-nav .muro-side-logout{font-size:13px}
+  #muro-desktop-nav :focus-visible{outline:2px solid #edc9a2;outline-offset:2px}
+  html.muro-desktop-shell[data-muro-layout="team"] #team-portal .wrap{max-width:none;padding-inline:28px}
+  html.muro-desktop-shell[data-muro-layout="team"] #team-portal .hero{padding:22px 0 42px;border-radius:0}
+  html.muro-desktop-shell[data-muro-layout="team"] #team-portal .hero .brand{display:none}
+  html.muro-desktop-shell[data-muro-layout="team"] #team-portal .hero p{font-size:22px;font-weight:700;opacity:1;margin:0}
+  html.muro-desktop-shell[data-muro-layout="team"] #team-portal .grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:-20px;gap:16px}
+  html.muro-desktop-shell[data-muro-layout="team"] #team-portal .grid>a.card:not([href^="work-log.html"]):not([href^="muro-hub.html"]){display:none!important}
+  html.muro-desktop-shell[data-muro-layout="team"] #team-portal .grid>a.card{padding:18px;min-height:88px}
+  html.muro-desktop-shell[data-muro-layout="team"] #access main,html.muro-desktop-shell[data-muro-layout="team"] #access header>div{max-width:none}
+  html.muro-desktop-shell[data-muro-layout="work-log"] body>header .inner,html.muro-desktop-shell[data-muro-layout="work-log"] body>main {max-width:none;padding-inline:24px}
+  html.muro-desktop-shell[data-muro-layout="work-log"] body>header{padding-block:15px}
+  html.muro-desktop-shell[data-muro-layout="work-log"] body>main{padding-block:16px 44px}
+  html.muro-desktop-shell[data-muro-layout="work-log"].muro-desktop-context main>nav[aria-label="工作日誌功能"]{display:none}
+  html.muro-desktop-shell[data-muro-layout="muro-hub"] body.library{max-width:none;width:auto;margin:0;padding:20px 24px 48px calc(var(--muro-side-width) + 24px);box-sizing:border-box}
+  html.muro-desktop-shell[data-muro-layout="muro-hub"] body.library>header{padding:20px 24px;border-radius:15px}
+  html.muro-desktop-shell[data-muro-layout="muro-hub"] #muro-library{display:block;margin-top:14px}
+  html.muro-desktop-shell[data-muro-layout="muro-hub"].muro-desktop-context #muro-library>nav{display:none}
+  html.muro-desktop-shell[data-muro-layout="muro-hub"] #guide-content{padding:24px;margin-block:14px}
+  html.muro-desktop-shell[data-muro-layout="muro-hub"] #guide-content details.product{margin-block:12px}
+  html.muro-desktop-shell[data-muro-layout="calendar"] body>.wrap,html.muro-desktop-shell[data-muro-layout="shipping"] body>.wrap,html.muro-desktop-shell[data-muro-layout="sop"] body>.wrap{max-width:none;padding-inline:24px}
+  html.muro-desktop-shell[data-muro-layout="calendar"] .top-inner,html.muro-desktop-shell[data-muro-layout="calendar"] .top>a{max-width:none!important}
+  html.muro-desktop-shell[data-muro-layout="calendar"] body>.wrap{display:block}
+  html.muro-desktop-shell[data-muro-layout="calendar"] .detail{margin-top:14px}
+}
+@media (min-width:1260px){
+  html.muro-desktop-shell[data-muro-layout="calendar"] body>.wrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(270px,1fr)}
+  html.muro-desktop-shell[data-muro-layout="calendar"] .detail{margin:0}
+}
+@media (min-width:900px) and (max-width:1050px){
+  html.muro-desktop-shell{--muro-side-width:186px}
+  html.muro-desktop-shell #muro-desktop-nav{padding-inline:10px;gap:17px}
+  html.muro-desktop-shell[data-muro-layout="team"] #team-portal .wrap{padding-inline:18px}
+  html.muro-desktop-shell[data-muro-layout="work-log"] body>main{padding-inline:16px}
+  html.muro-desktop-shell[data-muro-layout="work-log"] #staff>#muro-offers:not([hidden]),html.muro-desktop-shell[data-muro-layout="work-log"] #staff>#muro-offers:not([hidden])+#product-lookup{grid-column:1/-1}
+  html.muro-desktop-shell[data-muro-layout="team"] #team-portal .grid{grid-template-columns:1fr}
+  html.muro-desktop-shell[data-muro-layout="muro-hub"] body.library{padding-right:16px;padding-left:calc(var(--muro-side-width) + 16px)}
+}

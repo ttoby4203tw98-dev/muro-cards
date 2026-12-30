@@ -116,8 +116,9 @@ async function verify(){
   if(['punch','calendar','shipping','muro-hub','sop','work-log'].includes(layoutPath)){
    document.documentElement.setAttribute('data-muro-layout',layoutPath);
    const layoutStyle=document.createElement('link');
-   layoutStyle.rel='stylesheet';layoutStyle.href='muro-desktop.css?v=1';layoutStyle.media='(min-width:900px)';
+   layoutStyle.rel='stylesheet';layoutStyle.href='muro-desktop.css?v=2';layoutStyle.media='(min-width:900px)';
    document.head.append(layoutStyle);
+   const desktopNav=document.createElement('script');desktopNav.src='muro-desktop-nav.js?v=2';document.head.append(desktopNav);
   }
 
   if(/\/(work-log|punch)\.html$/.test(location.pathname)){
