@@ -59,7 +59,7 @@
    if(support&&(origin?.session||row?.sourceCase))v.sourceCase=origin?.session||row.sourceCase;
    if(!support&&v.status==='done')v.closedDate=row?.status==='done'?(row.closedDate||''):today();
    const session=row?.session||crypto.randomUUID(),id=JSON.stringify([who,kind,date,'case',session]);
-   if(!window.muroSession()||!account.can('assistant')||who!==person()&&!account.admin){err.textContent='登入身分已變更，請重新整理。';return}
+   if(!window.muroSession()||!account.can('assistant')||who!==person()&&!account.admin||window.MuroOps&&!window.MuroOps.canStaff(who)){err.textContent='登入身分已變更，請重新整理。';return}
    const ok=change(data=>{
     if(row&&row.updated!==data.logs[id]?.updated){err.textContent='這筆資料已有更新，請關閉後重新編輯。';return false}
     data.logs[id]={id,person:who,role:kind,date,shift:'case',session,...v,updated:new Date().toISOString()};
@@ -103,7 +103,7 @@
  }
  function render(){
   const page=document.querySelector('[data-page][aria-pressed=true]')?.dataset.page;
-  ops.hidden=page!=='assistant'||!account.can('assistant');
+  ops.hidden=page!=='assistant'||!account.can('assistant')||(window.MuroOps&&!window.MuroOps.canStaff(person()));
   if(!ops.hidden && ops.previousElementSibling!==$('#routine-form'))$('#routine-form').after(ops);
   const rows=all(),requests=rows.filter(x=>x.role==='support');
   const mine=requests.filter(x=>x.status==='open'&&(x.target===page||x.target==='all')&&page!=='assistant');

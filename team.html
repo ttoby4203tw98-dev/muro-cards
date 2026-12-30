@@ -84,7 +84,7 @@
   .prog .rf:disabled{opacity:.5}
 </style>
 <link rel="stylesheet" href="muro-learn.css?v=cloud2"><link rel="stylesheet" href="muro-desktop.css?v=3" media="(min-width:900px)">
-<script defer src="muro-desktop-workspace.js?v=1"></script>
+<script defer src="muro-desktop-workspace.js?v=2"></script>
 </head>
 
 <body>
@@ -292,7 +292,7 @@
   window.addEventListener('storage',refreshWorkReminder);
 </script>
 <script src="learn-google.js?v=host1230"></script></template>
-<script>(()=>{const roles = {host:'主播',control:'中控',assistant:'營運助理'};
+<script>(()=>{const roles = {host:'主播',control:'中控',assistant:'運營'};
 
 const states={new:'尚未綁定',pending:'待審核',active:'已開通',rejected:'未通過',disabled:'已停權',released:'已解除綁定'};
 function transition(rows,actor,body){
@@ -546,7 +546,7 @@ async function renderHome(data){
  portal.append(fragment);
  if(data.me.admin)portal.querySelector('#muro-round')?.remove();
  window.muroCompany=data.me.email==='murohouse2000@gmail.com';
- const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=sun3';document.body.append(inbox);
+ const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=ops1';document.body.append(inbox);
  if(!data.me.admin&&!(data.me.rights||data.me.roles||[]).length)portal.querySelector('a[href^="work-log.html"]')?.remove();
  const brand=portal.querySelector('.brand');
  btn(brand,'登出 MURO',logout,'muro-signout');
@@ -675,11 +675,25 @@ async function showReport(parent){
  }
  await request('check');
 }
+let opsRenameBusy=false,opsRenameAttempted=false,opsRenameIssue='';
+const opsOldName=n=>['營運助理','運營助理','營運'].includes(n);
+async function migrateOpsTitle(data){
+ if(opsRenameBusy||!data?.me?.admin||data.me.state!=='active'||!Array.isArray(data.catalog?.list))return false;
+ const matches=data.catalog.list.filter(j=>opsOldName(j.name)&&Array.isArray(j.rights)&&j.rights.includes('assistant'));
+ if(!matches.length&&data.catalog.list.some(j=>j.name==='運營'&&j.rights?.includes('assistant'))){try{localStorage.setItem('muro-ops-title-v1','1')}catch{}return false}
+ if(matches.length!==1||data.catalog.list.some(j=>j.name==='運營')){opsRenameIssue='運營職稱尚未自動同步，請在職務設定核對。';return false}
+ const job=matches[0];
+ if(opsRenameAttempted)return false;opsRenameAttempted=true;opsRenameBusy=true;
+ try{await api('job',{id:job.id,name:'運營',rights:[...job.rights],rev:data.catalog.rev});try{localStorage.setItem('muro-ops-title-v1','1')}catch{}opsRenameIssue='';return true}
+ catch(e){opsRenameIssue='運營職稱暫未同步至職務資料，請在職務設定重試。';return false}
+ finally{opsRenameBusy=false}
+}
 async function refresh(){
  const turn=++screen;
  clearInterval(timer);
  const cached=privilegedRoute()?null:readVerifiedSession(localStorage.getItem(storageKey));
- const data=cached?{me:cached,users:[],audit:[]}:await api('me');
+ let data=cached?{me:cached,users:[],audit:[]}:await api('me');
+ if(privilegedRoute()&&await migrateOpsTitle(data))data=await api('me');
  if(turn!==screen)return;
  const {me,users,audit}=data;identity=me;
  notice('');view.replaceChildren();
@@ -688,14 +702,14 @@ async function refresh(){
  const approval=me?.admin&&me.state==='active'&&(report||jobs||location.hash==='#siwei/approvals');
  if(me?.admin&&data.catalog){
   for(const k of Object.keys(roles))delete roles[k];
-  for(const j of data.catalog.list)roles[j.id]=j.name;
+  for(const j of data.catalog.list)roles[j.id]=opsOldName(j.name)&&j.rights?.includes('assistant')?'運營':j.name;
   verbs.job='更新職務設定';
  }
  const home=me?.state==='active'&&!approval;
  auth.hidden=!!home;portal.hidden=!home;
  if(!me){login(data);return}enableSync(me);
  timer=setInterval(checkStatus,30000);
- if(home){document.title='暮若團隊';await renderHome(data);return}
+ if(home){document.title='暮若團隊';await renderHome(data);if(me.admin&&!opsRenameAttempted&&!localStorage.getItem('muro-ops-title-v1')){setTimeout(async()=>{if(!window.muroSession?.()||opsRenameAttempted)return;try{const latest=data.catalog?data:await api('me');await migrateOpsTitle(latest)}catch{}},1200)}return}
  if(approval){
   document.title='思維專用 · 登入審核';
   const title=el(view,'div','','between');
@@ -750,8 +764,8 @@ refresh().catch(e=>{notice(e.message);btn(view,'重新整理',()=>location.reloa
 function jobPanel({catalog,users}){
  document.title='思維專用 · 職務設定';
  if(!catalog)return notice('無法載入職務，請重新整理。');
- const rights={host:'主播',control:'中控',assistant:'營運助理'};
- const intro=el(view,'section');el(intro,'h2','職務設定');
+ const rights={host:'主播',control:'中控',assistant:'運營'};
+ const intro=el(view,'section');el(intro,'h2','職務設定');if(opsRenameIssue)el(intro,'p',opsRenameIssue,'muted');
  el(intro,'p','職務名稱會顯示在登入審核。勾選日誌功能後，成員就能以自己的姓名填寫。','muted');
  el(intro,'p','未勾選時不開放工作日誌。財務與登入審核仍由思維管理。','muted');
  const add=el(intro,'div');

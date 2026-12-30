@@ -92,7 +92,7 @@ async function chooseOperator(){
  const main=document.createElement('main');
  main.innerHTML='<a href="team.html">‹ 返回暮若團隊</a><section><h1>我是誰？</h1><p>公司共用帳號 · 請選擇自己的名字，進入工作日誌。</p><div></div></section>';
  status.replaceWith(header,main);
- const labels={host:'主播',control:'中控',assistant:'營運助理'};
+ const labels={host:'主播',control:'中控',assistant:'運營'};
  await new Promise(resolve=>{
   for(const item of data.roster){
    const b=document.createElement('button');b.textContent=item.label;
@@ -142,7 +142,7 @@ async function verify(){
    if(result.me.email!=='murohouse2000@gmail.com'||!chosen.rights.every(r=>result.me.rights.includes(r))){location.reload();return}
    result.me={...result.me,name:chosen.name,id:result.me.id+':'+chosen.name,admin:false,rights:chosen.rights};
   }
-  const html=source.defaultValue;
+  const html=location.pathname.endsWith('/work-log.html')?source.defaultValue.replaceAll('營運助理','運營').replace('<script src="ops-google.js?v=10"></script>','<script src="muro-operations.js?v=1"></script><script src="ops-google.js?v=11"></script>').replace('muro-inbox.js?v=10','muro-inbox.js?v=ops1'):source.defaultValue;
   loaded=true;
   document.open();
   enableSync(result.me);
