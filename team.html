@@ -158,7 +158,7 @@
     <section class="prog" id="prog" hidden></section>
     <a class="card" href="punch.html?v=mobile10">
       <div class="ico c1">⏰</div>
-      <div><b>暮若打卡</b><small>上班打卡後，來挑戰每日 1～2 題</small></div>
+      <div><b>暮若打卡</b><small>記錄上班時間 · 四葉草每日挑戰</small></div>
       <div class="arrow">›</div>
     </a>
     <div id="muro-round" hidden></div>
@@ -289,7 +289,7 @@
   window.addEventListener('pageshow',refreshWorkReminder);
   window.addEventListener('storage',refreshWorkReminder);
 </script>
-<script src="learn-google.js?v=1"></script></template>
+<script src="learn-google.js?v=clover1"></script></template>
 <script>(()=>{const roles = {host:'主播',control:'中控',assistant:'營運助理'};
 
 const states={new:'尚未綁定',pending:'待審核',active:'已開通',rejected:'未通過',disabled:'已停權',released:'已解除綁定'};
@@ -543,7 +543,7 @@ async function renderHome(data){
  scripts.forEach(tag=>tag.remove());
  portal.append(fragment);
  window.muroCompany=data.me.email==='murohouse2000@gmail.com';
- const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=10';document.body.append(inbox);
+ const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=clover1';document.body.append(inbox);
  if(!data.me.admin&&!(data.me.rights||data.me.roles||[]).length)portal.querySelector('a[href^="work-log.html"]')?.remove();
  const brand=portal.querySelector('.brand');
  btn(brand,'登出 MURO',logout,'muro-signout');

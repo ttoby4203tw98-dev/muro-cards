@@ -15,6 +15,7 @@ async function request(action,body={}){
  return data;
 }
 const shared=!!(user.operator||user.shared||window.muroCompany),eligible=user.admin||user.roles.length;
+const cloverHome=!!document.getElementById('team-portal');
 const host=make(document.getElementById('team-portal')||document.body,'div'),root=host.attachShadow({mode:'open'});
 host.id='muro-mobile';
 const paths={
@@ -50,7 +51,7 @@ body:has(#team-portal[hidden]) #muro-bubble{display:none!important}
 #team-portal .tools .ico{width:42px;height:42px}#team-portal .grid .ico svg{width:24px;height:24px;color:#754257}
 `);
 const bar=make(root,'footer'),mine=make(root,'dialog'),get=id=>root.getElementById(id);
-mine.innerHTML='<div class="between"><h1>我的</h1><button class="soft" id="close">關閉</button></div><fieldset><div class="card center"><button id="photo" aria-label="選擇大頭貼" class="pic big"></button><h2 id="who" style="margin:8px"></h2><input type="file" hidden id="upload" accept="image/*"><button id="choose" class="soft">更換大頭貼</button> <button id="remove" class="soft">移除</button></div><h2>偏好設定</h2><div class="panel"><label class="prefs">顯示對話泡泡<input id="show" type="checkbox"></label><label class="prefs">底部按鈕排列<select id="order"><option value="1">日誌、打卡</option><option value="2">打卡、日誌</option><option value="0">隱藏打卡</option></select></label></div><button class="solid wide" id="save">儲存並同步</button></fieldset><div id="status" role="status"></div><button class="soft" id="retry">重新讀取</button> <button class="soft" id="exit">登出 MURO</button>';
+mine.innerHTML='<div class="between"><h1>我的</h1><button class="soft" id="close">關閉</button></div><fieldset><div class="card center"><button id="photo" aria-label="選擇大頭貼" class="pic big"></button><h2 id="who" style="margin:8px"></h2><input type="file" hidden id="upload" accept="image/*"><button id="choose" class="soft">更換大頭貼</button> <button id="remove" class="soft">移除</button></div><h2>偏好設定</h2><div class="panel"><label class="prefs">顯示通知提醒<input id="show" type="checkbox"></label><label class="prefs">底部按鈕排列<select id="order"><option value="1">日誌、打卡</option><option value="2">打卡、日誌</option><option value="0">隱藏打卡</option></select></label></div><button class="solid wide" id="save">儲存並同步</button></fieldset><div id="status" role="status"></div><button class="soft" id="retry">重新讀取</button> <button class="soft" id="exit">登出 MURO</button>';
 const field=mine.querySelector('fieldset'),status=get('status'),canSave=eligible&&!shared;
 get('who').textContent=user.operator||user.name;get('exit').onclick=window.muroLogout;get('close').onclick=()=>mine.close();
 let pref={},draft='',busyProfile=false,ready=false,profileSeq=0,account;
@@ -157,8 +158,62 @@ make(document.head,'style',`
 #muro-mail .feed{max-height:37dvh;overflow:auto}#muro-mail header{position:sticky;top:-18px;background:#fcf7f6;padding:6px 0;z-index:1}
 #muro-mail textarea{background:white;color:#36152a}#muro-mail button[hidden]{display:none}
 `);
-const bubble=btn(document.body,'協助',()=>{draw();panel.showModal()});bubble.id='muro-bubble';bubble.innerHTML=icon('talk')+'<span></span>';bubble.hidden=true;
-const panel=make(document.body,'dialog');panel.id='muro-mail';panel.setAttribute('aria-label','團隊協助');
+
+const cloverIcon='<svg aria-hidden="true" viewBox="0 0 48 48" fill="none"><g fill="currentColor"><path id="clover-leaf" d="M24 23C20 18 11 13 14 7c2.6-5.5 9-4.5 10 1.5C26-1 36 3 34 10c-1.3 5-7.1 10-10 13Z"/><path d="M24 23C20 18 11 13 14 7c2.6-5.5 9-4.5 10 1.5C26-1 36 3 34 10c-1.3 5-7.1 10-10 13Z" transform="rotate(90 24 23)"/><path d="M24 23C20 18 11 13 14 7c2.6-5.5 9-4.5 10 1.5C26-1 36 3 34 10c-1.3 5-7.1 10-10 13Z" transform="rotate(180 24 23)"/><path d="M24 23C20 18 11 13 14 7c2.6-5.5 9-4.5 10 1.5C26-1 36 3 34 10c-1.3 5-7.1 10-10 13Z" transform="rotate(270 24 23)"/></g><path d="M24 35c0 5 3 7 8 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+const bubble=btn(document.body,cloverHome?'四葉草':'協助',()=>{draw();panel.showModal()});bubble.id='muro-bubble';bubble.innerHTML=(cloverHome?cloverIcon:icon('talk'))+'<span></span>';bubble.hidden=!cloverHome;
+const panel=make(document.body,'dialog');panel.id='muro-mail';panel.setAttribute('aria-label',cloverHome?'四葉草 · 每日智庫與通知':'團隊協助');
+let quizPane,noticePane,quizTab,noticeTab,quizProgress,quizFallback;
+if(cloverHome){
+ bubble.classList.add('muro-clover');bubble.setAttribute('aria-label','四葉草：每日智庫與專屬通知');
+ panel.classList.add('muro-clover-panel');
+ make(document.head,'style',`
+ #muro-bubble.muro-clover,#muro-bubble.muro-clover[data-caught=true]{background:linear-gradient(140deg,#71996a,#3d6a52);color:#fff;border:2px solid #f8f7ef;box-shadow:0 5px 17px #31584242;width:59px;height:59px}
+ #muro-bubble.muro-clover svg{width:36px;height:36px}.mute-muro #muro-bubble.muro-clover:not([hidden]){display:grid!important}.mute-muro #muro-bubble.muro-clover span{display:none}
+ #muro-mail.muro-clover-panel{color:#334d3d;background:#fbfaf5;padding:18px 18px 20px;max-height:83dvh}
+ #muro-mail.muro-clover-panel header{background:#fbfaf5}
+ #muro-mail .clover-title{font-size:19px;color:#355b45}
+ #muro-mail .clover-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+ #muro-mail .clover-tabs button{padding:11px 5px;background:#f0f1e9;border:1px solid #d7dfd0;color:#55715d;font-weight:600}
+ #muro-mail .clover-tabs button[aria-selected=true]{background:#4b765a;border-color:#4b765a;color:#fff}
+ #muro-mail .clover-score{padding:17px 15px;background:linear-gradient(125deg,#e9efe1,#f8f1df);border:1px solid #dce3d3;border-radius:17px;margin:0 0 12px}
+ #muro-mail .clover-score p,#muro-mail #muro-round p,#muro-mail .clover-fallback{background:none;box-shadow:none;border-radius:0;width:auto;max-width:none;padding:0;margin:6px 0;white-space:normal;color:inherit}
+ #muro-mail .clover-score strong{font-size:28px;font-variant-numeric:tabular-nums;color:#386245}
+ #muro-mail .clover-score small{color:#65775d;line-height:1.45;margin:3px 0}
+ #muro-mail .clover-track{height:8px;border-radius:99px;background:#d3ddcd;overflow:hidden;margin:10px 0}
+ #muro-mail .clover-track i{display:block;height:100%;width:0;background:#57865e;transition:width .2s}
+ #muro-mail #muro-round .mq{margin:0;padding:13px;border:1px solid #e4e6dc;background:#fff}
+ #muro-mail #muro-round .mq button{display:block;width:100%;text-align:left;white-space:normal;background:#f4f5ed;border-color:#dfe5d5;color:#355a43}
+ #muro-mail #muro-round .mq button:active{background:#4b765a;color:white}
+ #muro-mail .clover-pane[hidden],#muro-mail .clover-fallback[hidden]{display:none!important}
+ `);
+ const title=make(panel,'header');make(title,'b','🍀 四葉草').className='clover-title';btn(title,'關閉',()=>panel.close());
+ const tabs=make(panel,'div');tabs.className='clover-tabs';tabs.setAttribute('role','tablist');
+ quizTab=btn(tabs,'每日挑戰',()=>showClover('quiz'));noticeTab=btn(tabs,'專屬通知',()=>showClover('notice'));
+ quizTab.setAttribute('role','tab');noticeTab.setAttribute('role','tab');
+ quizPane=make(panel,'section');quizPane.className='clover-pane';quizPane.setAttribute('role','tabpanel');
+ const score=make(quizPane,'div');score.className='clover-score';
+ make(score,'small','雲端學習積分');quizProgress=make(score,'strong','—');make(score,'small','每天 2 題 · 答對 1 題 1 分');
+ const track=make(score,'div');track.className='clover-track';const fill=make(track,'i');
+ make(score,'small','50 積分可換 ¥100 人民幣（兌換功能尚未開通）');
+ const round=document.getElementById('muro-round');
+ quizFallback=make(quizPane,'div','請先完成今日上班打卡，或稍後重新讀取今日題目。');quizFallback.className='clover-fallback';
+ if(round){quizPane.append(round);new MutationObserver(()=>{quizFallback.hidden=!round.hidden}).observe(round,{attributes:true,attributeFilter:['hidden']});quizFallback.hidden=!round.hidden}
+ noticePane=make(panel,'section');noticePane.className='clover-pane';noticePane.setAttribute('role','tabpanel');
+ function updateQuizScore(status){
+  if(!status||!Number.isFinite(status.points))return;
+  quizProgress.textContent=status.points+' 分';
+  fill.style.width=Math.max(0,Math.min(100,status.points/50*100))+'%';
+ }
+ addEventListener('muro-quiz-state',e=>updateQuizScore(e.detail));updateQuizScore(window.MuroQuizStatus);
+ showClover('quiz');
+}
+function showClover(tab){
+ if(!cloverHome||!quizPane||!noticePane)return;
+ const quiz=tab==='quiz';quizPane.hidden=!quiz;noticePane.hidden=quiz;
+ quizTab.setAttribute('aria-selected',String(quiz));noticeTab.setAttribute('aria-selected',String(!quiz));
+ if(!quiz)draw();
+}
+
 let data=null,busy=false,serial=0;
 const own=t=>t.receipts.find(r=>r.self);
 window.muroReceipts=n=>{
@@ -175,15 +230,18 @@ function update(d){
  const list=d.items.filter(t=>(t.mine||t.author)&&t.open);
  const n=list.filter(t=>t.mine&&!own(t)?.at||unread(t)).length;
  bubble.hidden=shared;bubble.querySelector('span').textContent=n||'';bubble.dataset.caught=String(!n);
- bubble.setAttribute('aria-label','團隊協助，'+n+' 件待確認');
+ if(noticeTab)noticeTab.textContent='專屬通知'+(n?' · '+n:'');
+ bubble.setAttribute('aria-label',(cloverHome?'四葉草，每日智庫與專屬通知':'團隊協助')+'，'+n+' 件待確認');
  document.querySelectorAll('.ops-receipts').forEach(window.muroReceipts);
 }
 const drafts=new Map();function draw(){
- panel.replaceChildren();const top=make(panel,'header');make(top,'b','團隊協助');btn(top,'更新',async()=>{if(!busy){await window.muroBoardRefresh();draw()}});btn(top,'關閉',()=>panel.close());
+ const target=cloverHome?noticePane:panel;if(!target)return;
+ target.replaceChildren();const top=make(target,'header');make(top,'b',cloverHome?'我的通知':'團隊協助');btn(top,'更新',async()=>{if(!busy){await window.muroBoardRefresh();draw()}});if(!cloverHome)btn(top,'關閉',()=>panel.close());
+ if(!data){make(target,'small','尚未讀取通知，請按更新。');return}
  const items=data.items.filter(t=>(t.mine||t.author)&&t.open).sort((a,b)=>Number(!!own(a)?.at)-Number(!!own(b)?.at));
- if(!items.length)make(panel,'p','目前沒有待協助事項。');
+ if(!items.length)make(target,'p','目前沒有專屬通知。');
  for(const t of items){
-  const card=make(panel,'article'),r=own(t);
+  const card=make(target,'article'),r=own(t);
   make(card,'small',t.person+' · '+t.date+' · '+({manager:'主管',host:'主播',control:'中控',all:'全體'}[t.target]||'協助'));
   const feed=make(card,'div');feed.className='feed';make(feed,'p',t.detail).className=t.author?'own':'';
   for(const msg of t.messages||[]){const l=make(feed,'small',msg.name+' · '+time(msg.updated));if(msg.self)l.style.textAlign='right';make(feed,'p',msg.body).className=msg.self?'own':''}
@@ -215,10 +273,10 @@ const drafts=new Map();function draw(){
 window.muroBoardRefresh=async()=>{
  if(!active()||busy||document.hidden)return;
  const seq=++serial;
- try{const d=await request('deskBoard');if(seq===serial&&Array.isArray(d.items)){const changed=panel.open&&JSON.stringify(d.items)!==JSON.stringify(data?.items);update(d);if(changed&&!panel.querySelector('textarea:focus'))draw()}}
- catch{if(!active()){bubble.hidden=true;panel.close()}else if(!data){bubble.hidden=shared;bubble.title='重新讀取對話'}}
+ try{const d=await request('deskBoard');if(seq===serial&&Array.isArray(d.items)){const changed=panel.open&&JSON.stringify(d.items)!==JSON.stringify(data?.items);update(d);if(changed&&(!cloverHome||!noticePane.hidden)&&!panel.querySelector('textarea:focus'))draw()}}
+ catch{if(!active()){bubble.hidden=true;panel.close()}else if(!data){bubble.hidden=shared;bubble.title='重新讀取通知'}}
 };
-const open=bubble.onclick;bubble.onclick=()=>data?open():window.muroBoardRefresh();
+const open=bubble.onclick;bubble.onclick=()=>{if(!cloverHome){if(data)open();else window.muroBoardRefresh();return}showClover('quiz');panel.showModal();window.muroBoardRefresh();if(!window.MuroQuizStatus&&typeof window.refreshMuroRound==='function')window.refreshMuroRound()};
 panel.onclose=()=>window.muroBoardRefresh();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){window.muroBoardRefresh();window.muroStock(true)}});
 setInterval(()=>{if(!document.hidden){window.muroBoardRefresh();window.muroStock()}},60000);

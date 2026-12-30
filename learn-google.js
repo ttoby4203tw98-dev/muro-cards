@@ -76,6 +76,7 @@ function render(force=false){
  const content=el('div');content.setAttribute('aria-live','polite');root.append(content);
  function paint(r,feedback){
   const n=r.done.length;
+  if(Number.isFinite(r.points)){window.MuroQuizStatus=Object.freeze({day:r.day,points:r.points,total:r.total,done:n,right:r.done.filter(x=>x.right).length});dispatchEvent(new CustomEvent('muro-quiz-state',{detail:window.MuroQuizStatus}))}
   progress.textContent=n+' / '+r.total+' · 已同步';
   content.replaceChildren();
   if(feedback&&n){
