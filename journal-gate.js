@@ -152,6 +152,15 @@ async function verify(){
   setInterval(()=>{if(!document.hidden)verify()},30000);
   document.write(html);
   document.close();
+  // Presentation only: the same protected page adapts to the viewport.
+  const layoutPath=location.pathname.split('/').pop().replace(/\.html$/i,'');
+  if(['punch','calendar','shipping','muro-hub','sop','work-log'].includes(layoutPath)){
+   document.documentElement.setAttribute('data-muro-layout',layoutPath);
+   const layoutStyle=document.createElement('link');
+   layoutStyle.rel='stylesheet';layoutStyle.href='muro-desktop.css?v=1';layoutStyle.media='(min-width:900px)';
+   document.head.append(layoutStyle);
+  }
+
   if(/\/(work-log|punch)\.html$/.test(location.pathname)){
    const mountAccount=()=>{const row=document.createElement('div');row.style.cssText='display:flex;gap:16px;align-items:center;justify-content:center;background:#502f3e;color:white;font-size:14px;padding:8px';
    row.textContent='目前登入　'+result.me.name;

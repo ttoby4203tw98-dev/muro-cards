@@ -1,0 +1,84 @@
+/* MURO responsive desktop layer. No data, authentication or permission changes. */
+@media (min-width:900px){
+  html[data-muro-layout] {scrollbar-gutter:stable}
+  html[data-muro-layout] :focus-visible {outline:3px solid #a16c58;outline-offset:3px}
+  html[data-muro-layout] #muro-bubble.muro-clover {right:30px;bottom:28px;width:64px;height:64px}
+  html[data-muro-layout] #muro-mail.muro-clover-panel {width:min(760px,calc(100vw - 80px));max-width:none;max-height:min(83dvh,calc(100dvh - 125px));margin:auto 26px 105px auto;padding:24px;box-shadow:0 18px 70px #36213530}
+  html[data-muro-layout] #muro-mail .sun-admin-tabs button {font-size:15px;padding:12px 8px}
+  html[data-muro-layout] #muro-mail .sun-question,html[data-muro-layout] #muro-mail .sun-member{padding:18px}
+  html[data-muro-layout] #muro-mail .sun-field textarea{min-height:68px}
+  html[data-muro-layout] #muro-mail .clover-pane{min-width:0}
+  html[data-muro-layout="team"] body {background:#f8f4f0}
+  html[data-muro-layout="team"] #team-portal .wrap {max-width:1320px;padding-left:36px;padding-right:36px}
+  html[data-muro-layout="team"] #team-portal .hero {padding:34px 0 64px;border-radius:0 0 28px 28px}
+  html[data-muro-layout="team"] #team-portal .hero .brand h1 {font-size:38px;letter-spacing:3px}
+  html[data-muro-layout="team"] #team-portal .hero p {font-size:16px}
+  html[data-muro-layout="team"] #team-portal #today {font-size:14px;margin-top:8px}
+  html[data-muro-layout="team"] #team-portal .grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:-34px;align-items:stretch}
+  html[data-muro-layout="team"] #team-portal .grid>*,html[data-muro-layout="team"] #team-portal .card>div{min-width:0}
+  html[data-muro-layout="team"] #team-portal .grid>a.card {min-height:114px;padding:22px;gap:18px;border-radius:18px;transition:transform .16s,box-shadow .16s,border-color .16s}
+  html[data-muro-layout="team"] #team-portal .grid>a.card:hover {transform:translateY(-2px);border-color:#c9acb5;box-shadow:0 8px 26px #4a2c3a15}
+  html[data-muro-layout="team"] #team-portal .grid>a.card:active{transform:translateY(0)}
+  html[data-muro-layout="team"] #team-portal .card b {font-size:19px}
+  html[data-muro-layout="team"] #team-portal .card small {font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+  html[data-muro-layout="team"] #team-portal .ico {flex:0 0 58px;height:58px;font-size:29px}
+  html[data-muro-layout="team"] #team-portal #prog {grid-column:1/-1;display:flow-root;padding:24px 28px;border-radius:20px}
+  html[data-muro-layout="team"] #team-portal #prog .hd {padding-bottom:12px;border-bottom:1px solid #eee2da;margin-bottom:10px}
+  html[data-muro-layout="team"] #team-portal #prog .need {float:left;width:35%;margin-top:15px;padding-right:20px}
+  html[data-muro-layout="team"] #team-portal #prog .need b {font-size:clamp(34px,4vw,48px);overflow-wrap:anywhere}
+  html[data-muro-layout="team"] #team-portal #prog .need small {display:block;margin:4px 0 0}
+  html[data-muro-layout="team"] #team-portal #prog .row,html[data-muro-layout="team"] #team-portal #prog .bar {margin-left:38%}
+  html[data-muro-layout="team"] #team-portal #muro-round {grid-column:1/-1}
+  html[data-muro-layout="team"] #team-portal .howto {display:none}
+  html[data-muro-layout="team"] #private-shortcut {display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:18px}
+  html[data-muro-layout="team"] #private-shortcut:empty{display:none}
+  html[data-muro-layout="team"] #access main,html[data-muro-layout="team"] #access header>div {max-width:1248px}
+  html[data-muro-layout="team"] #access main {padding:26px 30px 60px}
+  html[data-muro-layout="team"] #access .binding,html[data-muro-layout="team"] #access .login {margin:48px auto}
+  html[data-muro-layout="work-log"] body>header .inner,html[data-muro-layout="work-log"] body>main {max-width:1380px}
+  html[data-muro-layout="work-log"] body>main {padding:24px 36px 60px}
+  html[data-muro-layout="work-log"] body>header .inner {padding-inline:36px}
+  html[data-muro-layout="work-log"] main>nav {gap:12px}
+  html[data-muro-layout="work-log"] main>nav button {padding:13px}
+  html[data-muro-layout="work-log"] #staff {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  html[data-muro-layout="work-log"] #staff>section {grid-column:1/-1;min-width:0;margin:0}
+  html[data-muro-layout="work-log"] #staff>#muro-offers:not([hidden]) {grid-column:1}
+  html[data-muro-layout="work-log"] #staff>#muro-offers:not([hidden])+#product-lookup {grid-column:2}
+  html[data-muro-layout="work-log"] #staff .prep-photo-grid {grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+  html[data-muro-layout="work-log"] .kpi-table {width:100%}
+  html[data-muro-layout="work-log"] #manager>section {min-width:0}
+  html[data-muro-layout="punch"] body>.wrap {max-width:1180px;padding:24px 32px 56px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+  html[data-muro-layout="punch"] body>.wrap>.card {margin:0;min-width:0}
+  html[data-muro-layout="punch"] body>.wrap>.learn-owner,html[data-muro-layout="punch"] body>.wrap>.admin-actions,html[data-muro-layout="punch"] body>.wrap>footer {grid-column:1/-1}
+  html[data-muro-layout="punch"] .manager {width:min(760px,calc(100vw - 80px));max-width:760px}
+  html[data-muro-layout="calendar"] body>.wrap {max-width:1360px;padding:24px 32px 56px}
+  html[data-muro-layout="calendar"] .top-inner,html[data-muro-layout="calendar"] .top>a {max-width:1296px!important}
+  html[data-muro-layout="calendar"] .cell {min-height:108px;padding:8px 7px;min-width:0}
+  html[data-muro-layout="calendar"] .detail-head {flex-wrap:wrap;gap:8px}
+  html[data-muro-layout="calendar"] .detail .row {flex-wrap:wrap}
+  html[data-muro-layout="calendar"] .overlay {align-items:center}
+  html[data-muro-layout="calendar"] .sheet-form {max-width:650px;max-height:90dvh;overflow:auto;border-radius:20px;padding:24px}
+  html[data-muro-layout="shipping"] body>.wrap {max-width:1260px;padding:24px 32px 56px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+  html[data-muro-layout="shipping"] body>.wrap>* {min-width:0;grid-column:1/-1}
+  html[data-muro-layout="shipping"] body>.wrap>.card.today {grid-column:auto;margin:0}
+  html[data-muro-layout="shipping"] #secs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+  html[data-muro-layout="shipping"] #secs>.sec {min-width:0;margin-top:0}
+  html[data-muro-layout="shipping"] #prog2 {max-width:760px}
+  html[data-muro-layout="muro-hub"] body.library {max-width:1280px;padding:24px 36px 60px;box-sizing:border-box}
+  html[data-muro-layout="muro-hub"] #muro-library{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;align-items:start;margin-top:16px}
+  html[data-muro-layout="muro-hub"] #muro-library>nav {display:flex;flex-direction:column;gap:8px;position:sticky;top:16px;margin:14px 0}
+  html[data-muro-layout="muro-hub"] #muro-library>nav a {display:block;border-radius:12px;padding:13px 18px}
+  html[data-muro-layout="muro-hub"] #guide-content {min-width:0;padding:24px}
+  html[data-muro-layout="sop"] body>.wrap {max-width:1200px}
+}
+@media (min-width:1150px){
+  html[data-muro-layout="team"] #team-portal .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  html[data-muro-layout="calendar"] body>.wrap {display:grid;grid-template-columns:minmax(0,2.15fr) minmax(300px,1fr);gap:16px 22px;align-items:start}
+  html[data-muro-layout="calendar"] .cal {grid-column:1;grid-row:1}
+  html[data-muro-layout="calendar"] .legend {grid-column:1;grid-row:2;margin:0}
+  html[data-muro-layout="calendar"] .detail {grid-column:2;grid-row:1/span 2;margin:0;min-width:0}
+  html[data-muro-layout="calendar"] .status {grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){
+  html[data-muro-layout="team"] #team-portal .grid>a.card{transition:none}
+}
