@@ -159,38 +159,50 @@ make(document.head,'style',`
 #muro-mail textarea{background:white;color:#36152a}#muro-mail button[hidden]{display:none}
 `);
 
-const cloverIcon='<svg aria-hidden="true" viewBox="0 0 48 48" fill="none"><g fill="currentColor"><path id="clover-leaf" d="M24 23C20 18 11 13 14 7c2.6-5.5 9-4.5 10 1.5C26-1 36 3 34 10c-1.3 5-7.1 10-10 13Z"/><path d="M24 23C20 18 11 13 14 7c2.6-5.5 9-4.5 10 1.5C26-1 36 3 34 10c-1.3 5-7.1 10-10 13Z" transform="rotate(90 24 23)"/><path d="M24 23C20 18 11 13 14 7c2.6-5.5 9-4.5 10 1.5C26-1 36 3 34 10c-1.3 5-7.1 10-10 13Z" transform="rotate(180 24 23)"/><path d="M24 23C20 18 11 13 14 7c2.6-5.5 9-4.5 10 1.5C26-1 36 3 34 10c-1.3 5-7.1 10-10 13Z" transform="rotate(270 24 23)"/></g><path d="M24 35c0 5 3 7 8 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
-const bubble=btn(document.body,cloverHome?'四葉草':'協助',()=>{draw();panel.showModal()});bubble.id='muro-bubble';bubble.innerHTML=(cloverHome?cloverIcon:icon('talk'))+'<span></span>';bubble.hidden=!cloverHome;
-const panel=make(document.body,'dialog');panel.id='muro-mail';panel.setAttribute('aria-label',cloverHome?'四葉草 · 每日智庫與通知':'團隊協助');
+const sunIcon='<svg aria-hidden="true" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="10.5" fill="currentColor"/><g stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M24 4.5v6M24 37.5v6M4.5 24h6M37.5 24h6M10.2 10.2l4.2 4.2M33.6 33.6l4.2 4.2M37.8 10.2l-4.2 4.2M14.4 33.6l-4.2 4.2"/></g></svg>';
+const bubble=btn(document.body,cloverHome?'每日智庫與通知':'協助',()=>{draw();panel.showModal()});bubble.id='muro-bubble';bubble.innerHTML=(cloverHome?sunIcon:icon('talk'))+'<span></span>';bubble.hidden=!cloverHome;
+const panel=make(document.body,'dialog');panel.id='muro-mail';panel.setAttribute('aria-label',cloverHome?'每日智庫與專屬通知':'團隊協助');
 let quizPane,noticePane,quizTab,noticeTab,quizProgress,quizFallback;
 if(cloverHome){
- bubble.classList.add('muro-clover');bubble.setAttribute('aria-label','四葉草：每日智庫與專屬通知');
+ bubble.classList.add('muro-clover');bubble.setAttribute('aria-label','小太陽：每日智庫與專屬通知');
  panel.classList.add('muro-clover-panel');
  make(document.head,'style',`
- #muro-bubble.muro-clover,#muro-bubble.muro-clover[data-caught=true]{background:linear-gradient(140deg,#71996a,#3d6a52);color:#fff;border:2px solid #f8f7ef;box-shadow:0 5px 17px #31584242;width:59px;height:59px}
+ #muro-bubble.muro-clover,#muro-bubble.muro-clover[data-caught=true]{background:linear-gradient(145deg,#f7e2ac,#e0b572);color:#975b28;border:2px solid #fff7e7;box-shadow:0 5px 17px #86563235;width:59px;height:59px}
  #muro-bubble.muro-clover svg{width:36px;height:36px}.mute-muro #muro-bubble.muro-clover:not([hidden]){display:grid!important}.mute-muro #muro-bubble.muro-clover span{display:none}
- #muro-mail.muro-clover-panel{color:#334d3d;background:#fbfaf5;padding:18px 18px 20px;max-height:83dvh}
+ #muro-mail.muro-clover-panel{color:#563d36;background:#fbfaf5;padding:18px 18px 20px;max-height:83dvh}
  #muro-mail.muro-clover-panel header{background:#fbfaf5}
- #muro-mail .clover-title{font-size:19px;color:#355b45}
+ #muro-mail .sun-panel-close{display:flex;justify-content:flex-end;position:static;padding:0}
+ #muro-mail .sun-panel-close button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;background:#f2e9df;color:#77584a;border-radius:50%}
+ #muro-mail .sun-panel-close svg{width:17px;height:17px}
+ #muro-mail .sun-admin-link{display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none;background:white;border:1px solid #e8d6c5;border-radius:14px;color:#724d37;padding:14px;font-weight:650;line-height:1.5}
+ #muro-mail .sun-admin-link:focus-visible{outline:2px solid #a06d43;outline-offset:3px}
+ #muro-mail .sun-admin-link svg{width:18px;height:18px;flex-shrink:0}
+ #muro-mail .sun-admin-note{font-size:13px;margin:10px 0;color:#846d5b;white-space:normal}
  #muro-mail .clover-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
- #muro-mail .clover-tabs button{padding:11px 5px;background:#f0f1e9;border:1px solid #d7dfd0;color:#55715d;font-weight:600}
- #muro-mail .clover-tabs button[aria-selected=true]{background:#4b765a;border-color:#4b765a;color:#fff}
- #muro-mail .clover-score{padding:17px 15px;background:linear-gradient(125deg,#e9efe1,#f8f1df);border:1px solid #dce3d3;border-radius:17px;margin:0 0 12px}
+ #muro-mail .clover-tabs button{padding:11px 5px;background:#f4eee5;border:1px solid #e7d9c8;color:#805a40;font-weight:600}
+ #muro-mail .clover-tabs button[aria-selected=true]{background:#a36a44;border-color:#a36a44;color:#fff}
+ #muro-mail .clover-score{padding:17px 15px;background:linear-gradient(125deg,#f7e9d3,#fcf5e9);border:1px solid #eadcc6;border-radius:17px;margin:0 0 12px}
  #muro-mail .clover-score p,#muro-mail #muro-round p,#muro-mail .clover-fallback{background:none;box-shadow:none;border-radius:0;width:auto;max-width:none;padding:0;margin:6px 0;white-space:normal;color:inherit}
- #muro-mail .clover-score strong{font-size:28px;font-variant-numeric:tabular-nums;color:#386245}
- #muro-mail .clover-score small{color:#65775d;line-height:1.45;margin:3px 0}
- #muro-mail .clover-track{height:8px;border-radius:99px;background:#d3ddcd;overflow:hidden;margin:10px 0}
- #muro-mail .clover-track i{display:block;height:100%;width:0;background:#57865e;transition:width .2s}
- #muro-mail #muro-round .mq{margin:0;padding:13px;border:1px solid #e4e6dc;background:#fff}
- #muro-mail #muro-round .mq button{display:block;width:100%;text-align:left;white-space:normal;background:#f4f5ed;border-color:#dfe5d5;color:#355a43}
- #muro-mail #muro-round .mq button:active{background:#4b765a;color:white}
+ #muro-mail .clover-score strong{font-size:28px;font-variant-numeric:tabular-nums;color:#9b623b}
+ #muro-mail .clover-score small{color:#8b6a51;line-height:1.45;margin:3px 0}
+ #muro-mail .clover-track{height:8px;border-radius:99px;background:#e7d7be;overflow:hidden;margin:10px 0}
+ #muro-mail .clover-track i{display:block;height:100%;width:0;background:#c7975c;transition:width .2s}
+ #muro-mail #muro-round .mq{margin:0;padding:13px;border:1px solid #eee2d6;background:#fff}
+ #muro-mail #muro-round .mq button{display:block;width:100%;text-align:left;white-space:normal;background:#f9f0e6;border-color:#eddecf;color:#795039}
+ #muro-mail #muro-round .mq button:active{background:#a36a44;color:white}
  #muro-mail .clover-pane[hidden],#muro-mail .clover-fallback[hidden]{display:none!important}
  `);
- const title=make(panel,'header');make(title,'b','🍀 四葉草').className='clover-title';btn(title,'關閉',()=>panel.close());
+ const closeRow=make(panel,'div');closeRow.className='sun-panel-close';const closeBtn=btn(closeRow,'',()=>panel.close());closeBtn.innerHTML=icon('close');closeBtn.setAttribute('aria-label','關閉');
  const tabs=make(panel,'div');tabs.className='clover-tabs';tabs.setAttribute('role','tablist');
- quizTab=btn(tabs,'每日挑戰',()=>showClover('quiz'));noticeTab=btn(tabs,'專屬通知',()=>showClover('notice'));
+ quizTab=btn(tabs,user.admin?'題庫管理':'每日挑戰',()=>showClover('quiz'));noticeTab=btn(tabs,'專屬通知',()=>showClover('notice'));
  quizTab.setAttribute('role','tab');noticeTab.setAttribute('role','tab');
  quizPane=make(panel,'section');quizPane.className='clover-pane';quizPane.setAttribute('role','tabpanel');
+ if(user.admin){
+  const round=document.getElementById('muro-round');if(round)round.remove();
+  const link=make(quizPane,'a');link.className='sun-admin-link';link.href='https://script.google.com/macros/s/AKfycbw5zcSi_Rr--sOMCdotoj4UYyXocUnI-8ufCd_kQxtgbdYoDs2m8EVlVXNKZVOHU73kjg/exec';link.target='_blank';link.rel='noopener noreferrer';
+  const textBox=make(link,'span');make(textBox,'b','今日題目與答題紀錄');make(textBox,'small','查看、編輯題目・查看團隊作答');const arrow=make(link,'span');arrow.innerHTML=icon('next');
+  make(quizPane,'div','使用原本的主管管理頁，不需上班打卡。').className='sun-admin-note';
+ }else{
  const score=make(quizPane,'div');score.className='clover-score';
  make(score,'small','雲端學習積分');quizProgress=make(score,'strong','—');make(score,'small','每天 2 題 · 答對 1 題 1 分');
  const track=make(score,'div');track.className='clover-track';const fill=make(track,'i');
@@ -198,13 +210,15 @@ if(cloverHome){
  const round=document.getElementById('muro-round');
  quizFallback=make(quizPane,'div','請先完成今日上班打卡，或稍後重新讀取今日題目。');quizFallback.className='clover-fallback';
  if(round){quizPane.append(round);new MutationObserver(()=>{quizFallback.hidden=!round.hidden}).observe(round,{attributes:true,attributeFilter:['hidden']});quizFallback.hidden=!round.hidden}
- noticePane=make(panel,'section');noticePane.className='clover-pane';noticePane.setAttribute('role','tabpanel');
  function updateQuizScore(status){
   if(!status||!Number.isFinite(status.points))return;
   quizProgress.textContent=status.points+' 分';
   fill.style.width=Math.max(0,Math.min(100,status.points/50*100))+'%';
  }
  addEventListener('muro-quiz-state',e=>updateQuizScore(e.detail));updateQuizScore(window.MuroQuizStatus);
+
+ }
+ noticePane=make(panel,'section');noticePane.className='clover-pane';noticePane.setAttribute('role','tabpanel');
  showClover('quiz');
 }
 function showClover(tab){
@@ -231,7 +245,7 @@ function update(d){
  const n=list.filter(t=>t.mine&&!own(t)?.at||unread(t)).length;
  bubble.hidden=shared;bubble.querySelector('span').textContent=n||'';bubble.dataset.caught=String(!n);
  if(noticeTab)noticeTab.textContent='專屬通知'+(n?' · '+n:'');
- bubble.setAttribute('aria-label',(cloverHome?'四葉草，每日智庫與專屬通知':'團隊協助')+'，'+n+' 件待確認');
+ bubble.setAttribute('aria-label',(cloverHome?(user.admin?'小太陽，題庫管理與專屬通知':'小太陽，每日智庫與專屬通知'):'團隊協助')+'，'+n+' 件待確認');
  document.querySelectorAll('.ops-receipts').forEach(window.muroReceipts);
 }
 const drafts=new Map();function draw(){
@@ -276,7 +290,7 @@ window.muroBoardRefresh=async()=>{
  try{const d=await request('deskBoard');if(seq===serial&&Array.isArray(d.items)){const changed=panel.open&&JSON.stringify(d.items)!==JSON.stringify(data?.items);update(d);if(changed&&(!cloverHome||!noticePane.hidden)&&!panel.querySelector('textarea:focus'))draw()}}
  catch{if(!active()){bubble.hidden=true;panel.close()}else if(!data){bubble.hidden=shared;bubble.title='重新讀取通知'}}
 };
-const open=bubble.onclick;bubble.onclick=()=>{if(!cloverHome){if(data)open();else window.muroBoardRefresh();return}showClover('quiz');panel.showModal();window.muroBoardRefresh();if(!window.MuroQuizStatus&&typeof window.refreshMuroRound==='function')window.refreshMuroRound()};
+const open=bubble.onclick;bubble.onclick=()=>{if(!cloverHome){if(data)open();else window.muroBoardRefresh();return}showClover('quiz');panel.showModal();window.muroBoardRefresh();if(!user.admin&&!window.MuroQuizStatus&&typeof window.refreshMuroRound==='function')window.refreshMuroRound()};
 panel.onclose=()=>window.muroBoardRefresh();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){window.muroBoardRefresh();window.muroStock(true)}});
 setInterval(()=>{if(!document.hidden){window.muroBoardRefresh();window.muroStock()}},60000);
