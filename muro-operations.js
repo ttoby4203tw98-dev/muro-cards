@@ -2,7 +2,10 @@
 (()=>{
 'use strict';
 if(typeof account==='undefined'||typeof renderAssistantFields!=='function'||window.MuroOps)return;
-const own=(person)=>!!account.admin&&account.same('思維')&&(account.same(person)||account.same(personName(person)));
+const selectionOwner=!!account.admin&&account.same('思維');
+const own=(person)=>selectionOwner&&(account.same(person)||account.same(personName(person)));
+const selectionPerson=person=>['思維','思维'].some(n=>[person,personName(person)].some(v=>String(v||'').normalize('NFKC').trim()===n))||own(person);
+let mode='operations';
 const staffName=(person)=>['曉惠','曉慧'].some(n=>String(person||'').normalize('NFKC').trim()===n||String(personName(person)||'').normalize('NFKC').trim()===n);
 const canStaff=person=>staffName(person)&&(account.admin||account.same('曉惠'));
 window.MuroOps=Object.freeze({own,canStaff});
@@ -23,11 +26,11 @@ renderAssistantFields=function(fields,item){
  const person=$('#person').value;
  if(own(person)){
   originalFields(fields,item);
-  const title=el(fields,'p','選品由管理者負責；出貨、商品上架與客服由曉惠處理。');title.className='muted';fields.prepend(title);return
+  const title=el(fields,'p','負責人：思維 · 商品選擇、樣品核對與現貨盤點。');title.className='muted';fields.prepend(title);return
  }
  fields.replaceChildren();
  if(!canStaff(person)){el(fields,'p','今日運營執行工作由曉惠負責。請使用指定人員帳號。');return}
- const intro=el(fields,'p','負責人：曉惠 · 選品由主管負責。');intro.className='muted';
+ const intro=el(fields,'p','負責人：曉惠 · 出貨、商品上架與客服售後。');intro.className='muted';
  const shipping=el(fields,'p');const a=el(shipping,'a','前往每日出貨流程 ↗');a.href='shipping.html';
  const hint=el(fields,'small','出貨明細仍在原出貨流程記錄；此處只確認今日工作的完成狀態。');hint.className='muted';
  checklist(fields,'今日例行工作','completed',tasks,Array.isArray(item?.completed)?item.completed:[]);
@@ -60,13 +63,62 @@ renderLogForm=function(item){
  if(log.elements.date.value===today())$('#log-title').textContent=isOwner?'選品工作 · '+account.name:'運營工作 · '+personName(person);
  const save=log.querySelector('button[type=submit]');save.textContent=isOwner?'儲存選品紀錄':'儲存運營紀錄';save.disabled=!isOwner&&!isStaff;
 };
+// Keep the existing assistant role and persisted log schema for cloud compatibility.
 setRolePeople=function(current){
- originalPeople(current);
- if(role!=='assistant'||!account.admin)return;
- for(const opt of $('#person').options){
-  if(own(opt.value))opt.textContent=account.name+'（選品）';
-  else if(staffName(opt.value))opt.textContent='曉惠（運營執行）';
- }
+ if(role!=='assistant'||!account.admin)return originalPeople(current);
+ const entries=selectionOwner&&mode==='selection'?[myEntry('assistant')]:peopleFor('assistant').filter(([id,label])=>staffName(id)||staffName(label));
+ options($('#person'),entries,entries[0]?.[0]);
+ $('#choose-person').hidden=entries.length===1;
+ $('#single-person').hidden=entries.length!==1;
+ $('#single-person').textContent=entries.length===1?'填寫人員｜'+entries[0][1]:'';
+ if(!entries.length)options($('#person'),[['','尚無此職務人員']]);
+ $('button[type=submit]',log).disabled=!entries.length;
+ selectPerson();
 };
+// A dedicated visual tab for each responsibility without registering a new server role.
+if(selectionOwner&&tab&&!tab.disabled){
+ const nav=tab.parentElement;
+ const makeTab=(id,text)=>{const b=document.createElement('button');b.id=id;b.type='button';b.textContent=text;b.setAttribute('aria-pressed','false');nav.insertBefore(b,tab);return b};
+ const operations=makeTab('operations-tab','運營'),selection=makeTab('selection-tab','選品');
+ tab.hidden=true;tab.style.display='none';
+ const sync=()=>{
+  const active=tab.getAttribute('aria-pressed')==='true';
+  for(const [b,name] of [[operations,'operations'],[selection,'selection']]){
+   const flag=String(active&&mode===name);
+   if(b.getAttribute('aria-pressed')!==flag)b.setAttribute('aria-pressed',flag);
+  }
+ };
+ const switchMode=next=>{
+  if(tab.getAttribute('aria-pressed')==='true'&&mode===next)return;
+  if(log.dataset.dirty==='1'&&!confirm('目前紀錄尚未儲存，確定要切換嗎？'))return;
+  mode=next;
+  if(tab.getAttribute('aria-pressed')!=='true')tab.click();
+  if(tab.getAttribute('aria-pressed')==='true')setRolePeople();
+  sync();window.refreshOps?.();
+ };
+ operations.onclick=()=>switchMode('operations');selection.onclick=()=>switchMode('selection');
+ nav.addEventListener('click',sync);
+ new MutationObserver(sync).observe(tab,{attributes:true,attributeFilter:['aria-pressed']});
+ sync();
+}
+// Separate the manager's existing selection logs from operational history without moving data.
+if(account.admin){
+ const originalManager=renderManager,opsList=$('#assistant-logs');
+ const holder=opsList?.closest('section');
+ if(holder){
+  holder.querySelector('h2').textContent='運營紀錄與待交接';
+  const section=document.createElement('section');el(section,'h2','選品紀錄');const selectionList=el(section,'div');selectionList.id='selection-logs';holder.after(section);
+  renderManager=function(...args){
+   originalManager(...args);
+   const person=$('#filter-person').value,date=$('#filter-date').value;
+   const items=newest(read().logs).filter(item=>item.role==='assistant'&&(!person||item.person===person)&&(!date||item.date===date));
+   const show=(target,rows)=>list(target,rows,'目前沒有符合條件的紀錄。',(parent,item)=>logCard(parent,item,true));
+   show(opsList,items.filter(item=>!selectionPerson(item.person)));
+   show(selectionList,items.filter(item=>selectionPerson(item.person)));
+  };
+  $('#filter-person').onchange=$('#filter-date').onchange=renderManager;
+  if(!$('#manager').hidden)renderManager();
+ }
+}
 if(role==='assistant'&&!$('#staff').hidden){setRolePeople($('#person').value);renderStaffLists(false)}
 })();

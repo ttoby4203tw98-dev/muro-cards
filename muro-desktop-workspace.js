@@ -61,7 +61,7 @@ function mount(){
 function makeFrame(id){
  const host=el(workspace,'section',null,'muro-workspace-pane');host.hidden=true;
  const label=defs.find(d=>d[0]===id)[1],status=el(host,'div','載入'+label+'…','muro-workspace-status');status.setAttribute('role','status');
- const iframe=el(host,'iframe',null,'muro-workspace-frame');iframe.title=label;iframe.dataset.muroWorkspace='1';iframe.referrerPolicy='same-origin';iframe.src=path(id)+'?muro_embed=1&v=operations1';
+ const iframe=el(host,'iframe',null,'muro-workspace-frame');iframe.title=label;iframe.dataset.muroWorkspace='1';iframe.referrerPolicy='same-origin';iframe.src=path(id)+'?muro_embed=1&v=selection2';
  const record={id,host,status,iframe,doc:null,ready:false};frames.set(id,record);
  iframe.addEventListener('load',()=>inspect(record));return record
 }
@@ -104,9 +104,9 @@ function attachContext(record){
  if(current!==record.id||!record.ready||!record.doc)return;
  if(contextFrame!==record){
   contextClear();contextFrame=record;
+  // Observe the live document, including a navigation that mounts or is replaced later.
   contextObs=new MutationObserver(()=>syncContext(record));
-  const target=record.id==='work-log'?record.doc.querySelector('main>nav[aria-label="工作日誌功能"]'):record.id==='muro-hub'?record.doc.getElementById('muro-library'):null;
-  if(target)contextObs.observe(target,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current','aria-pressed','hidden','disabled','style']});
+  if(record.id==='work-log'||record.id==='muro-hub')contextObs.observe(record.doc,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-current','aria-pressed','hidden','disabled','style']});
  }
  syncContext(record)
 }
@@ -122,7 +122,7 @@ function syncContext(record){
  if(items.length)el(context,'div',work?'日誌功能':'智庫分類','muro-side-label');
  for(const n of items){
   const selected=n.getAttribute('aria-pressed')==='true'||n.hasAttribute('aria-current');
-  const b=el(context,'button',n.textContent,'muro-side-subitem');b.type='button';b.setAttribute('aria-pressed',String(selected));b.onclick=()=>{if(!n.hidden&&!n.disabled&&n.isConnected)n.click()}
+  const b=el(context,'button',n.textContent,'muro-side-subitem');b.type='button';b.setAttribute('aria-pressed',String(selected));b.onclick=()=>{const target=n.id?doc.getElementById(n.id):n;if(target&&!target.hidden&&!target.disabled&&target.isConnected){target.click();syncContext(record);queueMicrotask(()=>syncContext(record));setTimeout(()=>syncContext(record),0)}}
  }
 }
 function display(id){

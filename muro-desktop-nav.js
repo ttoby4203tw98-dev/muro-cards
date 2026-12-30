@@ -50,7 +50,7 @@ function refresh(){
   for(const n of items){
    const selected=n.getAttribute('aria-pressed')==='true'||n.hasAttribute('aria-current');
    if(page==='work-log'){
-    const id=n.id,b=el(context,'button',n.textContent,'muro-side-subitem');b.type='button';b.setAttribute('aria-pressed',String(selected));b.onclick=()=>{const original=document.getElementById(id);if(original&&!original.hidden&&!original.disabled)original.click()};
+    const id=n.id,b=el(context,'button',n.textContent,'muro-side-subitem');b.type='button';b.setAttribute('aria-pressed',String(selected));b.onclick=()=>{const original=document.getElementById(id);if(original&&!original.hidden&&!original.disabled){original.click();schedule();setTimeout(schedule,0)}};
    }else{
     const a=el(context,'a',n.textContent,'muro-side-subitem');a.href=n.getAttribute('href');if(selected)a.setAttribute('aria-current','page');
    }

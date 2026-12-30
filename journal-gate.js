@@ -142,7 +142,7 @@ async function verify(){
    if(result.me.email!=='murohouse2000@gmail.com'||!chosen.rights.every(r=>result.me.rights.includes(r))){location.reload();return}
    result.me={...result.me,name:chosen.name,id:result.me.id+':'+chosen.name,admin:false,rights:chosen.rights};
   }
-  const html=location.pathname.endsWith('/work-log.html')?source.defaultValue.replaceAll('營運助理','運營').replace('<script src="ops-google.js?v=10"></script>','<script src="muro-operations.js?v=1"></script><script src="ops-google.js?v=11"></script>').replace('muro-inbox.js?v=10','muro-inbox.js?v=ops1'):source.defaultValue;
+  const html=location.pathname.endsWith('/work-log.html')?source.defaultValue.replaceAll('營運助理','運營').replace('<script src="ops-google.js?v=10"></script>','<script src="muro-operations.js?v=2"></script><script src="ops-google.js?v=11"></script>').replace('muro-inbox.js?v=10','muro-inbox.js?v=ops1'):source.defaultValue;
   loaded=true;
   document.open();
   enableSync(result.me);
@@ -162,7 +162,7 @@ async function verify(){
    layoutStyle.rel='stylesheet';layoutStyle.href='muro-desktop.css?v=3';layoutStyle.media=embedded?'all':'(min-width:900px)';
    document.head.append(layoutStyle);
    if(embedded)window.parent.postMessage({type:'muro-embedded-ready'},location.origin);
-   else{const desktopNav=document.createElement('script');desktopNav.src='muro-desktop-nav.js?v=3';document.head.append(desktopNav);}
+   else{const desktopNav=document.createElement('script');desktopNav.src='muro-desktop-nav.js?v=4';document.head.append(desktopNav);}
   }
 
   if(/\/(work-log|punch)\.html$/.test(location.pathname)){
