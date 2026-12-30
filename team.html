@@ -375,12 +375,53 @@ function dashboard(me,users,audit){
  const log=el(view,'details');el(log,'summary','最近操作紀錄');
  for(const a of audit)el(log,'p',[new Date(a.at).toLocaleString('zh-TW'),a.actor,verbs[a.event],a.subject,JSON.parse(a.roles).map(r=>roles[r]).join('、')].join(' · '),'muted');
 }
-function login({configured,clientId,nonce}){
+function qqLogin(panel,beginNonce){
+ const group=el(panel,'div','','qq-login');
+ group.style.cssText='margin-top:22px;padding-top:18px;border-top:1px solid #eadbd5';
+ el(group,'h2','QQ 郵箱登入');
+ const form=el(group,'form');
+ const field=(label,type,placeholder)=>{const wrap=el(form,'label',label);wrap.style.cssText='display:block;margin:10px 0';const input=el(wrap,'input');input.type=type;input.placeholder=placeholder;input.required=true;input.style.cssText='display:block;width:100%;margin-top:5px';return input};
+ const email=field('QQ 郵箱','email','123456789@qq.com');email.autocomplete='email';email.maxLength=71;
+ const name=field('工作姓名','text','請輸入團隊使用的姓名');name.autocomplete='name';name.maxLength=24;
+ const send=el(form,'button','寄送驗證碼','primary');send.type='button';
+ const code=field('6 位數驗證碼','text','請查看 QQ 郵箱');code.inputMode='numeric';code.autocomplete='one-time-code';code.maxLength=6;code.pattern='[0-9]{6}';code.disabled=true;
+ const verify=el(form,'button','驗證並登入','primary');verify.type='submit';verify.disabled=true;
+ const status=el(form,'p','','muted');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ el(group,'p','驗證碼 5 分鐘內有效。首次登入須由主管核准。','muted');
+ let challenge='',sentEmail='',busy=false,nextSend=0,validUntil=0,currentNonce=beginNonce,tick;
+ const address=()=>email.value.trim().toLowerCase();
+ const update=()=>{const remaining=Math.max(0,Math.ceil((nextSend-Date.now())/1000));send.disabled=busy||remaining>0;send.textContent=remaining?'重新寄送（'+remaining+' 秒）':challenge?'重新寄送驗證碼':'寄送驗證碼';verify.disabled=busy||!challenge||address()!==sentEmail||Date.now()>=validUntil;code.disabled=verify.disabled;if(!group.isConnected)clearInterval(tick)};
+ email.addEventListener('input',()=>{if(address()!==sentEmail){challenge='';code.value='';status.textContent='郵箱已變更，請重新寄送驗證碼。'}update()});
+ send.addEventListener('click',async()=>{
+  if(busy||Date.now()<nextSend)return;
+  const addr=address();if(!/^[a-z0-9][a-z0-9._-]{0,63}@qq\.com$/.test(addr)||addr.includes('..')||addr.includes('.@')){status.textContent='請輸入完整的 @qq.com 郵箱。';email.focus();return}
+  busy=true;challenge='';code.value='';status.textContent='正在寄送驗證碼…';update();
+  try{
+   const fresh=await api('begin');if(!fresh.qqMail)throw Error('QQ 郵箱登入尚未開通。');currentNonce=fresh.nonce;
+   const data=await api('qqSend',{email:addr,nonce:currentNonce});
+   if(!data.challenge)throw Error('未取得驗證碼請求，請重試。');
+   sentEmail=addr;challenge=data.challenge;nextSend=Date.now()+60000;validUntil=Date.now()+300000;
+   status.textContent='驗證碼已寄出，請查看 QQ 郵箱（含垃圾郵件）。';
+  }catch(err){status.textContent=err.message||'寄送失敗，請稍後再試。'}
+  finally{busy=false;update();if(!code.disabled)code.focus()}
+ });
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(busy||!challenge||address()!==sentEmail||Date.now()>=validUntil)return;
+  const worker=name.value.trim().normalize('NFKC');if(!/^[\p{L}\p{N} ._-]{1,24}$/u.test(worker)){status.textContent='請填寫工作姓名（最多 24 字）。';name.focus();return}
+  if(!/^\d{6}$/.test(code.value)){status.textContent='請輸入 6 位數驗證碼。';code.focus();return}
+  busy=true;update();status.textContent='正在驗證…';
+  try{await api('qqVerify',{email:sentEmail,challenge,code:code.value,name:worker,nonce:currentNonce});clearInterval(tick);await refresh()}
+  catch(err){status.textContent=err.message||'驗證失敗，請重試。';if(/已失效/.test(status.textContent)){challenge='';code.value=''}}
+  finally{busy=false;update()}
+ });
+ tick=setInterval(update,1000);update();
+}
+function login({configured,clientId,nonce,qqMail}){
  const panel=el(view,'section','','login');
  el(panel,'h1','登入暮若團隊');
  el(panel,'p','首次登入會自動送出申請，由主管核准後開通。','muted');
  const slot=el(panel,'div');slot.id='google';
-
+ if(qqMail)qqLogin(panel,nonce);
  if(!configured){
   el(panel,'p','Google 登入尚未啟用，等待設定網頁用戶端 ID。','muted');
   btn(panel,'重新檢查',refresh);
@@ -388,14 +429,14 @@ function login({configured,clientId,nonce}){
  }
  function initialize(){
   google.accounts.id.initialize({client_id:clientId,nonce,auto_select:false,callback:async({credential})=>{
-   try{await api('google',{credential});await refresh()}
+   try{await api('google',{credential,nonce});await refresh()}
    catch(err){slot.replaceChildren();notice(err.message);btn(slot,'重新登入',()=>location.reload())}
   }});
   google.accounts.id.renderButton(slot,{theme:'outline',size:'large',locale:'zh_TW',text:'signin_with',width:Math.max(200,Math.min(330,slot.clientWidth-8))});
  }
  if(window.google?.accounts?.id){initialize();return}
  const script=el(document.head,'script');script.onload=initialize;
- script.onerror=()=>notice('Google 登入載入失敗，請檢查網路後重新整理。');
+ script.onerror=()=>{slot.textContent=qqMail?'Google 登入載入失敗，可使用 QQ 郵箱登入。':'Google 登入載入失敗，請檢查網路後重新整理。';};
  script.src='https://accounts.google.com/gsi/client';
 }
 const endpoint='https://script.google.com/macros/s/AKfycbweAUhzBWH408I7f15_0wRawkMTwQN8CfVIsJW2QHFlhsQmd_luoof-AAGm70-Tw5iXUQ/exec';
@@ -447,13 +488,13 @@ let nonce='',timer,identity,rendered,screen=0;
 async function api(op,fields={}){
  const session=localStorage.getItem(storageKey);
  if(op==='me'&&!session)op='begin';
- const response=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...fields,op,session,nonce}),signal:AbortSignal.timeout(45000)});
+ const response=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...fields,op,session,nonce:fields.nonce??nonce}),signal:AbortSignal.timeout(45000)});
  if(!response.ok)throw Error('登入服務連線失敗，請稍後再試。');
  const data=await response.json();
  if(data.expired){if(localStorage.getItem(storageKey)===session)localStorage.removeItem(storageKey);location.reload();throw Error('請重新登入')}
  if(data.error)throw Error(data.error);
  if(op==='begin')nonce=data.nonce;
- if(op==='google'){
+ if(op==='google'||op==='qqVerify'){
   if(!data.session)throw Error('沒有取得登入授權。');
   localStorage.setItem(storageKey,data.session);
  }
