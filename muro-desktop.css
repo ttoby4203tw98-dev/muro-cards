@@ -144,3 +144,42 @@
   html.muro-desktop-shell[data-muro-layout="team"] #team-portal .grid{grid-template-columns:1fr}
   html.muro-desktop-shell[data-muro-layout="muro-hub"] body.library{padding-right:16px;padding-left:calc(var(--muro-side-width) + 16px)}
 }
+
+/* Single-window desktop workspace. The protected route runs in the right pane
+   and remains mounted while switching functions. Mobile route UI is unchanged. */
+#muro-desktop-workspace[hidden]{display:none!important}
+@media (min-width:900px){
+ html.muro-workspace-active,html.muro-workspace-active body{height:100%;overflow:hidden;scroll-padding-bottom:0}
+ html.muro-workspace-active body{margin:0;padding-bottom:0!important}
+ html.muro-workspace-active #team-portal>.hero,html.muro-workspace-active #team-portal>.wrap{display:none!important}
+ html.muro-workspace-active #team-portal .welcome a[href*="punch.html"]{display:none!important}
+ html.muro-desktop-shell[data-muro-layout="team"] body{padding-bottom:0!important}
+ html.muro-desktop-shell #muro-desktop-nav .muro-side-brand{cursor:default}
+ #muro-desktop-workspace{height:100vh;height:100dvh;min-width:0;position:relative;display:block;padding:0;margin:0;max-width:none;background:#f8f4f0}
+ #muro-desktop-workspace .muro-workspace-pane{position:relative;display:block;height:100%;width:100%;border:0;margin:0;padding:0}
+ #muro-desktop-workspace .muro-workspace-pane[hidden]{display:none!important}
+ #muro-desktop-workspace .muro-workspace-frame{width:100%;height:100%;display:block;border:0;background:#faf6f2}
+ #muro-desktop-workspace .muro-workspace-frame[hidden]{display:none!important}
+ #muro-desktop-workspace .muro-workspace-status{position:absolute;inset:0 0 auto;z-index:1;padding:18px 24px;color:#715664;background:#faf6f2;border-bottom:1px solid #e9dcd5;font-size:14px}
+ #muro-desktop-workspace .muro-workspace-status[hidden]{display:none!important}
+}
+@media (max-width:899px){#muro-desktop-workspace{display:none!important}}
+html[data-muro-embed] body{padding-bottom:0!important;min-width:0}
+html[data-muro-embed]{scroll-padding-bottom:0}
+html[data-muro-embed] #muro-desktop-nav,html[data-muro-embed] #muro-mobile,html[data-muro-embed] #muro-bubble{display:none!important}
+html[data-muro-embed="work-log"] body>header .inner,html[data-muro-embed="work-log"] body>main{max-width:none!important;padding-inline:clamp(12px,2vw,32px)}
+html[data-muro-embed="work-log"] body>main{padding-block:16px 44px}
+html[data-muro-embed="work-log"] body>header{padding-block:14px}
+html[data-muro-embed="work-log"] #staff{min-width:0}
+html[data-muro-embed="work-log"].muro-embed-context main>nav[aria-label="工作日誌功能"]{display:none!important}
+html[data-muro-embed="muro-hub"] body.library{max-width:none!important;width:auto;margin:0;padding:20px clamp(12px,2vw,32px) 48px;box-sizing:border-box}
+html[data-muro-embed="muro-hub"] #muro-library{display:block!important}
+html[data-muro-embed="muro-hub"].muro-embed-context #muro-library>nav{display:none!important}
+html[data-muro-embed="muro-hub"] #guide-content{padding:24px;min-width:0}
+html[data-muro-embed="muro-hub"] body.library>header{border-radius:15px}
+html[data-muro-embed="calendar"] body>.wrap,html[data-muro-embed="shipping"] body>.wrap,html[data-muro-embed="sop"] body>.wrap{max-width:none!important;padding-inline:clamp(12px,2vw,32px)}
+html[data-muro-embed="calendar"] .top-inner,html[data-muro-embed="calendar"] .top>a{max-width:none!important}
+html[data-muro-embed] body>footer a[href="team.html"],html[data-muro-embed] body>.wrap>footer a[href="team.html"],html[data-muro-embed="work-log"] #back,html[data-muro-embed="muro-hub"] body.library>a[href="team.html"],html[data-muro-embed="calendar"] .top>a[href="team.html"]{display:none!important}
+
+html[data-muro-embed] body{padding-left:0!important}
+html[data-muro-embed="muro-hub"] body.library{padding-left:clamp(12px,2vw,32px)!important}

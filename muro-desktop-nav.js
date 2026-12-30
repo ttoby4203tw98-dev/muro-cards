@@ -4,7 +4,7 @@ window.MuroDesktopNav=true;
 const html=document.documentElement,media=matchMedia('(min-width:900px)');
 const page=html.getAttribute('data-muro-layout')||location.pathname.split('/').pop().replace(/\.html$/i,'');
 const path=(p)=>p+'.html';
-const defs=[['team','工作台','home'],['work-log','工作日誌','clipboard'],['muro-hub','MURO 智庫','book'],['calendar','行事曆','calendar'],['shipping','每日出貨','box'],['sop','售後判斷','shield']];
+const defs=[['work-log','工作日誌','clipboard'],['muro-hub','MURO 智庫','book'],['calendar','行事曆','calendar'],['shipping','每日出貨','box'],['sop','售後判斷','shield']];
 const icons={
  home:'M3 11 12 3l9 8v10h-6v-6H9v6H3Z',
  clipboard:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12h8M8 16h6',
@@ -34,7 +34,7 @@ function refresh(){
   side=document.createElement('aside');side.id='muro-desktop-nav';side.setAttribute('aria-label','MURO 電腦版功能');
   const brand=el(side,'a',null,'muro-side-brand');brand.href=path('team');el(brand,'strong','暮若');el(brand,'small','MURO TEAM');
   const nav=el(side,'nav',null,'muro-side-primary');nav.setAttribute('aria-label','主要功能');
-  for(const [id,label,i] of defs){if(id==='work-log'&&!work)continue;link(nav,label,path(id),i,page===id&&!owner)}
+  for(const [id,label,i] of defs){if(id==='work-log'&&!work)continue;link(nav,label,path('team')+'#desk/'+id,i,page===id&&!owner)}
   if(admin)link(nav,'管理設定',path('team')+'#siwei/approvals','shield',owner);
   context=el(side,'nav',null,'muro-side-context');context.hidden=true;
   const bottom=el(side,'div',null,'muro-side-bottom');if(u.name)el(bottom,'div',u.name,'muro-side-user');

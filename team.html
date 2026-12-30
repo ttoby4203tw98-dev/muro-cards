@@ -83,8 +83,8 @@
   .prog .rf{border:1px solid var(--line);background:none;border-radius:99px;padding:1px 9px;margin-left:6px;font:inherit;color:var(--rose);cursor:pointer}
   .prog .rf:disabled{opacity:.5}
 </style>
-<link rel="stylesheet" href="muro-learn.css?v=cloud2"><link rel="stylesheet" href="muro-desktop.css?v=2" media="(min-width:900px)">
-<script defer src="muro-desktop-nav.js?v=2"></script>
+<link rel="stylesheet" href="muro-learn.css?v=cloud2"><link rel="stylesheet" href="muro-desktop.css?v=3" media="(min-width:900px)">
+<script defer src="muro-desktop-workspace.js?v=1"></script>
 </head>
 
 <body>
@@ -546,7 +546,7 @@ async function renderHome(data){
  portal.append(fragment);
  if(data.me.admin)portal.querySelector('#muro-round')?.remove();
  window.muroCompany=data.me.email==='murohouse2000@gmail.com';
- const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=sun2';document.body.append(inbox);
+ const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=sun3';document.body.append(inbox);
  if(!data.me.admin&&!(data.me.rights||data.me.roles||[]).length)portal.querySelector('a[href^="work-log.html"]')?.remove();
  const brand=portal.querySelector('.brand');
  btn(brand,'登出 MURO',logout,'muro-signout');
