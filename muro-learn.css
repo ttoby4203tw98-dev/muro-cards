@@ -14,3 +14,10 @@
 .library section input,.library section select{display:block;width:100%;box-sizing:border-box;padding:11px;border-radius:12px;margin:10px 0;font:inherit;color:inherit;background:#fff;border:1px solid #ae8e95}
 .library h3.subhead{margin-top:24px}.library section{overflow-wrap:anywhere}.library article{padding:8px 0}.library article h2{font-size:20px}.library article p{margin:9px 0}.library .lang{float:right;padding:8px 12px;border-radius:16px;color:#573040;border:1px solid #bf9ba5;background:#fff9f7;font:inherit}
 @media(max-width:380px){.library{padding:10px}.library section{padding:14px}.library nav a{font-size:14px;padding:10px}.library .product summary{font-size:14px}}
+
+.library .knowledge-article{padding:16px 0;border-top:1px solid #eaded6}
+.library .knowledge-article h3{font-size:19px;margin:0 0 8px;color:#492d3b}
+.library .knowledge-article p{margin:7px 0;line-height:1.7}
+.library .knowledge-basis{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.library .knowledge-basis a{width:auto;margin:0;padding:3px 0;border:0;border-radius:0;background:transparent;font-size:13px;color:#805263;text-decoration:underline;text-underline-offset:3px}
+.library .knowledge-more,.library .knowledge-skills{margin-top:20px;padding-top:8px;border-top:1px solid #eaded6}

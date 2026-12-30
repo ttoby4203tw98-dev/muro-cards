@@ -34,21 +34,32 @@ if(hub&&window.MuroCourse){
    }
    search.oninput=filter.onchange=update;update()
   }else{
-   const [name,title,desc,examples,...links]=lessons[current];
-   block.append(el('small',name+'　／　'+version),el('h2',title),el('p',desc));
-   links.forEach(([path,label])=>block.append(link(path+'.html?v=kb1229',label+' ↗')));
-   if(current===3&&Array.isArray(window.MuroHostSkills)){
-    for(const skill of window.MuroHostSkills){
-     const lesson=el('details',null,'product');lesson.append(el('summary',skill.title),el('p','情境：'+skill.situation),el('p','做法：'+skill.action),el('p','示範：'+skill.example),el('div','避免：'+skill.avoid,'warning'));block.append(lesson)
-    }
+   const [name,title,desc,,...links]=lessons[current];
+   const library=window.MuroKnowledge,category=library?.categories[current];
+   block.append(el('small',name+'　／　'+(library?'內容查核 '+library.reviewed:version)),el('h2',category?.title||title),el('p',category?.intro||desc));
+   for(const entry of category?.lessons||[]){
+    const article=el('article',null,'knowledge-article');
+    article.append(el('h3',entry.title),el('p',entry.idea),el('p','為什麼：'+entry.why),el('p','工作應用：'+entry.use));
+    const basis=el('div',null,'knowledge-basis');
+    if(entry.internal)basis.append(el('small','教材依據：MURO 內部工作框架（非外部研究）'));
+    else for(const key of entry.refs){const ref=library.sources[key];if(!ref)continue;const a=link(ref[1],ref[0]+' ↗');a.target='_blank';a.rel='noopener noreferrer';basis.append(a)}
+    article.append(basis);block.append(article)
    }
-   block.append(el('h3','現場怎麼回？','subhead'));
-   examples.forEach(code=>block.append(card(items.find(p=>p.sku===code))));
-   block.append(link('#5','查全部 '+items.length+' 款 →'))
+   if(current===3&&Array.isArray(window.MuroHostSkills)){
+    const skills=el('div',null,'knowledge-skills');skills.append(el('h3','暮若主播實務延伸（內部訓練）'));
+    for(const skill of window.MuroHostSkills){
+     const lesson=el('details',null,'product');lesson.append(el('summary',skill.title),el('p','情境：'+skill.situation),el('p','做法：'+skill.action),el('p','示範：'+skill.example),el('div','避免：'+skill.avoid,'warning'));skills.append(lesson)
+    }
+    block.append(skills)
+   }
+   const more=el('div',null,'knowledge-more');more.append(el('h3','延伸閱讀'));links.forEach(([path,label])=>more.append(link(path+'.html?v=kb1229',label+' ↗')));block.append(more);
+
   }
   hub.replaceChildren(nav,block)
  };
  view();addEventListener('hashchange',view)
+ // Daily quiz belongs in the team home's sun panel. This page is a learning library.
+ mount.hidden=true;return;
 }
 const endpoint='https://script.google.com/macros/s/AKfycbxjj5EISnh_bW_dM0-X38v8A07OlrSvYDAAOihZHEmLOBLEboc4t9k2Lt-h80ILODQyiA/exec';
 const message={auth:'請重新登入團隊 APP。',attendance:'尚未讀到今天的上班打卡，請稍後重試。',draft:'今日題組尚未就緒，暫不計分。',changed:'日期或題目已更新，請重新讀取。',busy:'正在同步其他作答，請重試。'};
