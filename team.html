@@ -167,7 +167,7 @@
       <div><b>工作日誌</b><small id="home-work-status">主播備播・直播流程・複盤</small></div>
       <div class="arrow">›</div>
     </a>
-    <a class="card" href="muro-hub.html?v=cloud2">
+    <a class="card" href="muro-hub.html?v=host1230">
       <div class="ico c4">📖</div>
       <div><b>MURO 智庫</b><small>塑身・面料・版型・直播・洗護售後</small></div>
       <div class="arrow">›</div>
@@ -289,7 +289,7 @@
   window.addEventListener('pageshow',refreshWorkReminder);
   window.addEventListener('storage',refreshWorkReminder);
 </script>
-<script src="learn-google.js?v=clover1"></script></template>
+<script src="learn-google.js?v=host1230"></script></template>
 <script>(()=>{const roles = {host:'主播',control:'中控',assistant:'營運助理'};
 
 const states={new:'尚未綁定',pending:'待審核',active:'已開通',rejected:'未通過',disabled:'已停權',released:'已解除綁定'};
@@ -544,7 +544,7 @@ async function renderHome(data){
  portal.append(fragment);
  if(data.me.admin)portal.querySelector('#muro-round')?.remove();
  window.muroCompany=data.me.email==='murohouse2000@gmail.com';
- const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=sun1';document.body.append(inbox);
+ const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=sun2';document.body.append(inbox);
  if(!data.me.admin&&!(data.me.rights||data.me.roles||[]).length)portal.querySelector('a[href^="work-log.html"]')?.remove();
  const brand=portal.querySelector('.brand');
  btn(brand,'登出 MURO',logout,'muro-signout');

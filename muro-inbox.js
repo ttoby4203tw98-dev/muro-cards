@@ -162,7 +162,7 @@ make(document.head,'style',`
 const sunIcon='<svg aria-hidden="true" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="10.5" fill="currentColor"/><g stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M24 4.5v6M24 37.5v6M4.5 24h6M37.5 24h6M10.2 10.2l4.2 4.2M33.6 33.6l4.2 4.2M37.8 10.2l-4.2 4.2M14.4 33.6l-4.2 4.2"/></g></svg>';
 const bubble=btn(document.body,cloverHome?'每日智庫與通知':'協助',()=>{draw();panel.showModal()});bubble.id='muro-bubble';bubble.innerHTML=(cloverHome?sunIcon:icon('talk'))+'<span></span>';bubble.hidden=!cloverHome;
 const panel=make(document.body,'dialog');panel.id='muro-mail';panel.setAttribute('aria-label',cloverHome?'每日智庫與專屬通知':'團隊協助');
-let quizPane,noticePane,quizTab,noticeTab,quizProgress,quizFallback;
+let quizPane,noticePane,quizTab,noticeTab,quizProgress,quizFallback,answersPane,previewPane,answersTab,previewTab,adminUI,activeSunTab='quiz';
 if(cloverHome){
  bubble.classList.add('muro-clover');bubble.setAttribute('aria-label','小太陽：每日智庫與專屬通知');
  panel.classList.add('muro-clover-panel');
@@ -177,7 +177,25 @@ if(cloverHome){
  #muro-mail .sun-admin-link{display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none;background:white;border:1px solid #e8d6c5;border-radius:14px;color:#724d37;padding:14px;font-weight:650;line-height:1.5}
  #muro-mail .sun-admin-link:focus-visible{outline:2px solid #a06d43;outline-offset:3px}
  #muro-mail .sun-admin-link svg{width:18px;height:18px;flex-shrink:0}
- #muro-mail .sun-admin-note{font-size:13px;margin:10px 0;color:#846d5b;white-space:normal}
+
+ #muro-mail .sun-admin-note{display:block;font-size:13px;margin:10px 0;color:#846d5b;white-space:normal}
+ #muro-mail .clover-tabs.sun-admin-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ #muro-mail .clover-tabs.sun-admin-tabs button{font-size:13px;padding:10px 4px}
+ #muro-mail .sun-admin-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+ #muro-mail .sun-admin-toolbar input{flex:1;min-width:0;color:#684d3e;background:#fff;border:1px solid #e6d9ca;border-radius:10px;padding:9px;font:inherit}
+ #muro-mail .sun-admin-status{color:#79563a;background:#f9eedc;border:1px solid #eadaae;border-radius:12px;padding:12px;line-height:1.5;font-size:14px}
+ #muro-mail .sun-question,#muro-mail .sun-member{padding:14px;margin:10px 0;background:#fff;border:1px solid #e8dcd1;border-radius:14px}
+ #muro-mail .sun-question-top,#muro-mail .sun-member-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:default;color:#674838}
+ #muro-mail .sun-member-summary{cursor:pointer}#muro-mail .sun-member-summary span{color:#a36a44;font-weight:700}
+ #muro-mail .sun-field{display:block;font-size:13px;margin:10px 0;color:#7c5e4c}
+ #muro-mail .sun-field input,#muro-mail .sun-field textarea,#muro-mail .sun-field select{display:block;box-sizing:border-box;width:100%;min-height:37px;margin:4px 0 0;padding:8px;border:1px solid #e4d7ca;border-radius:8px;font:inherit;font-size:15px;color:#604231;background:#fffdf9;resize:vertical}
+ #muro-mail .sun-field textarea{min-height:52px}#muro-mail .sun-field :disabled{background:#f6f2ec;color:#897a70}
+ #muro-mail .sun-primary{width:100%;background:#a36a44;border:0;color:#fff;font-weight:650;padding:11px}
+ #muro-mail .sun-answer{margin:11px 0 0;padding-top:9px;border-top:1px solid #efe5da;font-size:14px;line-height:1.5}
+ #muro-mail #muro-preview-round .mq{margin:0;padding:13px;border:1px solid #eee2d6;background:#fff}
+ #muro-mail #muro-preview-round .mq p{background:none;box-shadow:none;max-width:none;width:auto;margin:6px 0;padding:0}
+ #muro-mail #muro-preview-round .mq button{display:block;width:100%;text-align:left;white-space:normal;background:#f9f0e6;border-color:#eddecf;color:#795039}
+ 
  #muro-mail .clover-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
  #muro-mail .clover-tabs button{padding:11px 5px;background:#f4eee5;border:1px solid #e7d9c8;color:#805a40;font-weight:600}
  #muro-mail .clover-tabs button[aria-selected=true]{background:#a36a44;border-color:#a36a44;color:#fff}
@@ -193,15 +211,21 @@ if(cloverHome){
  #muro-mail .clover-pane[hidden],#muro-mail .clover-fallback[hidden]{display:none!important}
  `);
  const closeRow=make(panel,'div');closeRow.className='sun-panel-close';const closeBtn=btn(closeRow,'',()=>panel.close());closeBtn.innerHTML=icon('close');closeBtn.setAttribute('aria-label','關閉');
- const tabs=make(panel,'div');tabs.className='clover-tabs';tabs.setAttribute('role','tablist');
- quizTab=btn(tabs,user.admin?'題庫管理':'每日挑戰',()=>showClover('quiz'));noticeTab=btn(tabs,'專屬通知',()=>showClover('notice'));
+ const tabs=make(panel,'div');tabs.className='clover-tabs'+(user.admin?' sun-admin-tabs':'');tabs.setAttribute('role','tablist');
+ quizTab=btn(tabs,user.admin?'題庫':'每日挑戰',()=>showClover('quiz'));
+ if(user.admin){answersTab=btn(tabs,'答題積分',()=>showClover('answers'));previewTab=btn(tabs,'員工預覽',()=>showClover('preview'));answersTab.setAttribute('role','tab');previewTab.setAttribute('role','tab')}
+ noticeTab=btn(tabs,'專屬通知',()=>showClover('notice'));
  quizTab.setAttribute('role','tab');noticeTab.setAttribute('role','tab');
  quizPane=make(panel,'section');quizPane.className='clover-pane';quizPane.setAttribute('role','tabpanel');
  if(user.admin){
   const round=document.getElementById('muro-round');if(round)round.remove();
-  const link=make(quizPane,'a');link.className='sun-admin-link';link.href='https://script.google.com/macros/s/AKfycbw5zcSi_Rr--sOMCdotoj4UYyXocUnI-8ufCd_kQxtgbdYoDs2m8EVlVXNKZVOHU73kjg/exec';link.target='_blank';link.rel='noopener noreferrer';
-  const textBox=make(link,'span');make(textBox,'b','今日題目與答題紀錄');make(textBox,'small','查看、編輯題目・查看團隊作答');const arrow=make(link,'span');arrow.innerHTML=icon('next');
-  make(quizPane,'div','使用原本的主管管理頁，不需上班打卡。').className='sun-admin-note';
+  make(quizPane,'div','正在載入題庫管理…','sun-admin-note');
+  answersPane=make(panel,'section');answersPane.className='clover-pane';answersPane.setAttribute('role','tabpanel');
+  previewPane=make(panel,'section');previewPane.className='clover-pane';previewPane.setAttribute('role','tabpanel');
+  const adminScript=document.createElement('script');adminScript.src='muro-quiz-admin.js?v=1';
+  adminScript.onload=()=>{if(!active())return;adminUI=window.MuroQuizAdmin?.mount({quizPane,answersPane,previewPane,active,visible:()=>activeSunTab});if(panel.open)adminUI?.open(activeSunTab)};
+  adminScript.onerror=()=>{quizPane.textContent='無法載入題庫管理，請重新整理。';answersPane.textContent='無法載入答題紀錄。';previewPane.textContent='無法載入員工預覽。'};
+  document.body.append(adminScript);
  }else{
  const score=make(quizPane,'div');score.className='clover-score';
  make(score,'small','雲端學習積分');quizProgress=make(score,'strong','—');make(score,'small','每天 2 題 · 答對 1 題 1 分');
@@ -223,9 +247,9 @@ if(cloverHome){
 }
 function showClover(tab){
  if(!cloverHome||!quizPane||!noticePane)return;
- const quiz=tab==='quiz';quizPane.hidden=!quiz;noticePane.hidden=quiz;
- quizTab.setAttribute('aria-selected',String(quiz));noticeTab.setAttribute('aria-selected',String(!quiz));
- if(!quiz)draw();
+ activeSunTab=tab;
+ for(const [key,pane,control] of [['quiz',quizPane,quizTab],['answers',answersPane,answersTab],['preview',previewPane,previewTab],['notice',noticePane,noticeTab]]){if(pane)pane.hidden=tab!==key;if(control)control.setAttribute('aria-selected',String(tab===key))}
+ if(tab==='notice')draw();else if(panel.open)adminUI?.open(tab);
 }
 
 let data=null,busy=false,serial=0;
@@ -290,7 +314,7 @@ window.muroBoardRefresh=async()=>{
  try{const d=await request('deskBoard');if(seq===serial&&Array.isArray(d.items)){const changed=panel.open&&JSON.stringify(d.items)!==JSON.stringify(data?.items);update(d);if(changed&&(!cloverHome||!noticePane.hidden)&&!panel.querySelector('textarea:focus'))draw()}}
  catch{if(!active()){bubble.hidden=true;panel.close()}else if(!data){bubble.hidden=shared;bubble.title='重新讀取通知'}}
 };
-const open=bubble.onclick;bubble.onclick=()=>{if(!cloverHome){if(data)open();else window.muroBoardRefresh();return}showClover('quiz');panel.showModal();window.muroBoardRefresh();if(!user.admin&&!window.MuroQuizStatus&&typeof window.refreshMuroRound==='function')window.refreshMuroRound()};
+const open=bubble.onclick;bubble.onclick=()=>{if(!cloverHome){if(data)open();else window.muroBoardRefresh();return}showClover('quiz');panel.showModal();adminUI?.open('quiz');window.muroBoardRefresh();if(!user.admin&&!window.MuroQuizStatus&&typeof window.refreshMuroRound==='function')window.refreshMuroRound()};
 panel.onclose=()=>window.muroBoardRefresh();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){window.muroBoardRefresh();window.muroStock(true)}});
 setInterval(()=>{if(!document.hidden){window.muroBoardRefresh();window.muroStock()}},60000);

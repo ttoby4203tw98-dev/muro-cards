@@ -37,6 +37,11 @@ if(hub&&window.MuroCourse){
    const [name,title,desc,examples,...links]=lessons[current];
    block.append(el('small',name+'　／　'+version),el('h2',title),el('p',desc));
    links.forEach(([path,label])=>block.append(link(path+'.html?v=kb1229',label+' ↗')));
+   if(current===3&&Array.isArray(window.MuroHostSkills)){
+    for(const skill of window.MuroHostSkills){
+     const lesson=el('details',null,'product');lesson.append(el('summary',skill.title),el('p','情境：'+skill.situation),el('p','做法：'+skill.action),el('p','示範：'+skill.example),el('div','避免：'+skill.avoid,'warning'));block.append(lesson)
+    }
+   }
    block.append(el('h3','現場怎麼回？','subhead'));
    examples.forEach(code=>block.append(card(items.find(p=>p.sku===code))));
    block.append(link('#5','查全部 '+items.length+' 款 →'))
