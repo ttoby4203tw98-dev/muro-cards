@@ -1,0 +1,21 @@
+name: MURO selection pool verification
+on:
+  push:
+    branches: ["feature/muro-selection-pool"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  selection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/muro-selection.test.cjs
+      - run: node --check muro-selection.js
+      - run: npm install --no-save playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/muro-selection-ui.test.cjs

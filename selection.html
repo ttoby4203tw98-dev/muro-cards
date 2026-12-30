@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>選品池｜暮若</title><script defer src="gate.js?v=3"></script></head><body><p id="muro-status">正在確認登入…</p><textarea hidden id="muro-source"><!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>選品池｜暮若</title><link rel="stylesheet" href="muro-selection.css?v=1"></head><body>
+<header><a href="team.html">‹ 暮若團隊</a><h1>選品池</h1><p>團隊推薦・商品規劃・樣品評估</p></header>
+<main id="selection">
+ <div class="toolbar"><div><strong id="viewer"></strong><p id="status" role="status">正在讀取雲端選品…</p></div><div class="actions"><button id="reload">重新整理</button><button class="primary" id="recommend" disabled>＋ 推薦商品</button><button class="primary" id="plan" hidden disabled>＋ 產品規劃</button></div></div>
+ <nav aria-label="選品流程" id="filters"><button data-route="pool" aria-pressed="true">推薦池 <span></span></button><button data-route="market" aria-pressed="false">1688 現成採購 <span></span></button><button data-route="custom" aria-pressed="false">訂製開發 <span></span></button></nav>
+ <div class="filterbar"><input id="search" type="search" placeholder="搜尋商品、需求或推薦人" aria-label="搜尋選品"><label>進度 <select id="stage"></select></label></div>
+ <div id="cards" aria-live="polite"></div>
+</main><dialog id="edit"><form id="form"><div class="dialoghead"><h2 id="form-title"></h2><button type="button" id="close">關閉</button></div><div id="fields"></div><p role="status" id="form-status"></p><div class="actions"><button type="submit" class="primary" id="save">送出</button></div></form></dialog>
+<script src="muro-selection.js?v=1"></script></body></html>
+</textarea></body></html>

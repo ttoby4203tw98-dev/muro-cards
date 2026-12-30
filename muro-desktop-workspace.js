@@ -2,8 +2,9 @@
 if(window.MuroDesktopWorkspace||window.top!==window)return;
 window.MuroDesktopWorkspace=true;
 const html=document.documentElement,media=matchMedia('(min-width:900px)'),path=p=>p+'.html';
-const defs=[['work-log','工作日誌','clipboard'],['muro-hub','MURO 智庫','book'],['calendar','行事曆','calendar'],['shipping','每日出貨','box'],['sop','售後判斷','shield']];
+const defs=[['work-log','工作日誌','clipboard'],['selection','選品池','selection'],['muro-hub','MURO 智庫','book'],['calendar','行事曆','calendar'],['shipping','每日出貨','box'],['sop','售後判斷','shield']];
 const icons={
+ selection:'M12 3 3 8l9 5 9-5-9-5M3 8v8l9 5 9-5V8M12 13v8',
  home:'M3 11 12 3l9 8v10h-6v-6H9v6H3Z',
  clipboard:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12h8M8 16h6',
  book:'M3 5h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6v15h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3H3zM12 8v14',
