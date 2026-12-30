@@ -33,9 +33,20 @@ renderAssistantFields=function(fields,item){
  const intro=el(fields,'p','負責人：曉惠 · 出貨、商品上架與客服售後。');intro.className='muted';
  const shipping=el(fields,'p');const a=el(shipping,'a','前往每日出貨流程 ↗');a.href='shipping.html';
  const hint=el(fields,'small','出貨明細仍在原出貨流程記錄；此處只確認今日工作的完成狀態。');hint.className='muted';
- checklist(fields,'今日例行工作','completed',tasks,Array.isArray(item?.completed)?item.completed:[]);
- addField(fields,['productNotes','上架商品／工作備註','記錄今日上架或更新的商品、未完成原因。'],item?.productNotes);
- addField(fields,['handoff','待交接事項','未完成的出貨、客服或其他需追蹤事項。'],item?.handoff);
+ const group=checklist(fields,'今日例行工作','completed',tasks,Array.isArray(item?.completed)?item.completed:[]);
+ const status=el(group,'small','');status.id='muro-ops-save-status';status.className='muted';status.setAttribute('role','status');status.hidden=true;
+ group.addEventListener('change',event=>{
+  if(event.target.name!=='completed'||role!=='assistant'||!canStaff($('#person').value))return;
+  // Reuse the existing validated journal submit and sync path for each checkbox.
+  $('#message').textContent='';
+  if(typeof log.requestSubmit==='function')log.requestSubmit();
+  else log.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+  const currentStatus=document.getElementById('muro-ops-save-status');
+  if(currentStatus){
+   currentStatus.textContent=$('#message').textContent||'尚未儲存，請確認日期或同步狀態。';
+   currentStatus.hidden=false;
+  }
+ });
 };
 assistantLogValues=function(form,values,person){
  if(own(person))return originalValues(form,values,person);
@@ -45,7 +56,7 @@ assistantLogValues=function(form,values,person){
  const prior=editingLog?read().logs[editingLog]:null;
  const legacy=(Array.isArray(prior?.completed)?prior.completed:[]).filter(x=>!tasks.some(t=>t[0]===x));
  values.completed=[...new Set([...legacy,...selected])];
- if(!selected.length&&!values.productNotes&&!values.handoff&&!editingLog)return '請勾選已完成的工作，或填寫未完成／待交接事項。';
+ if(!selected.length&&!editingLog)return '請勾選已完成的工作。';
  return '';
 };
 dailyWork=function(data,person,workRole,date){
@@ -57,11 +68,14 @@ dailyWork=function(data,person,workRole,date){
 };
 renderLogForm=function(item){
  originalForm(item);
+ const save=log.querySelector('button[type=submit]');
+ const isStaff=role==='assistant'&&canStaff($('#person').value);
+ save.hidden=isStaff;save.style.display=isStaff?'none':'';
  if(role!=='assistant')return;
  const person=$('#person').value;
- const isOwner=own(person),isStaff=canStaff(person);
+ const isOwner=own(person);
  if(log.elements.date.value===today())$('#log-title').textContent=isOwner?'選品工作 · '+account.name:'運營工作 · '+personName(person);
- const save=log.querySelector('button[type=submit]');save.textContent=isOwner?'儲存選品紀錄':'儲存運營紀錄';save.disabled=!isOwner&&!isStaff;
+ save.textContent=isOwner?'儲存選品紀錄':'儲存運營紀錄';save.disabled=!isOwner&&!isStaff;
 };
 // Keep the existing assistant role and persisted log schema for cloud compatibility.
 setRolePeople=function(current){
