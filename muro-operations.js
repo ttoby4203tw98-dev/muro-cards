@@ -14,7 +14,7 @@ const tasks=[
  ['上架商品','商品上架：今日應上架或更新的商品已完成／無待上架'],
  ['客服售後','客服：今日訊息與售後已處理，未結案已記錄']
 ];
-const originalFields=renderAssistantFields,originalValues=assistantLogValues,originalDaily=dailyWork,originalForm=renderLogForm,originalPeople=setRolePeople;
+const originalFields=renderAssistantFields,originalDaily=dailyWork,originalForm=renderLogForm,originalPeople=setRolePeople;
 roles.assistant='運營';
 if(typeof renderImprovement==='function'){
  const oldImprovement=renderImprovement;
@@ -34,8 +34,6 @@ renderAssistantFields=function(fields,item){
    note.placeholder='貨號、試播結果、留退決定或下次追蹤日期';note.value=item?.productNotes||'';
   }else{
    check.closest('.merch-head').remove();
-   window.MuroPickStyles?.(grid,item?.merch);
-   if(item?.merch?.checked)el(grid,'small','舊紀錄 · 樣品已核對');
   }
   return
  }
@@ -67,17 +65,7 @@ assistantLogValues=function(form,values,person){
    delete values.sampleCheck;
    return values.merch.checked||values.productNotes?'':'請填寫樣品追蹤內容或勾選已核對。';
   }
-  const problem=originalValues(form,values,person);
-  if(!problem){
-   const old=editingLog?read().logs[editingLog]?.merch:null;
-   const styles=Array.from(log.querySelectorAll('.pick-styles select,.pick-styles input'),n=>n.value.trim());
-   const count=values.merch.counts[0]||0;
-   const legacy=old&&!old.styles&&old.counts?.[0]===count&&styles.every(v=>!v);
-   if(!legacy&&(styles.length!==count||styles.some(v=>!v)))return '請為每一款塑身商品選擇主款式。';
-   if(!legacy)values.merch.styles=styles;
-   if(old?.checked)values.merch.checked=true;else values.merch.kind='selection';
-  }
-  return problem;
+  return '選品由商品庫自動更新。';
  }
  if(!canStaff(person))return '運營工作請由曉惠或管理者處理。';
  const selected=form.getAll('completed').filter(x=>tasks.some(t=>t[0]===x));delete values.completed;
@@ -106,12 +94,13 @@ renderLogForm=function(item){
  }
  const save=log.querySelector('button[type=submit]');
  const isStaff=role==='assistant'&&canStaff($('#person').value);
- save.hidden=isStaff;save.style.display=isStaff?'none':'';
+ const auto=owner&&mode==='selection';
+ save.hidden=isStaff||auto;save.style.display=isStaff||auto?'none':'';
  if(role!=='assistant')return;
  const person=$('#person').value;
  const isOwner=own(person);
  if(log.elements.date.value===today())$('#log-title').textContent=isOwner?(mode==='samples'?'樣品工作 · ':'選品工作 · ')+account.name:'運營工作 · '+personName(person);
- save.textContent=isOwner?(mode==='samples'?'儲存樣品紀錄':'儲存選品紀錄'):'儲存運營紀錄';save.disabled=!isOwner&&!isStaff;
+ save.textContent=isOwner?'儲存樣品紀錄':'儲存運營紀錄';save.disabled=auto||(!isOwner&&!isStaff);
 };
 // Keep the existing assistant role and persisted log schema for cloud compatibility.
 setRolePeople=function(current){

@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>暮若團隊</title><script defer src="journal-gate.js?v=pick5"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>暮若團隊</title><script defer src="journal-gate.js?v=pick6"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
 <html lang="zh-Hant">
 <head>
   
@@ -302,9 +302,6 @@
 #ops-products .merch-head a{font-weight:600;color:#66384a;text-decoration:none;padding:6px 0}
 #ops-products .merch-head label{display:flex;align-items:center;gap:6px;margin:0}
 #ops-products input[type=checkbox]{width:20px;height:20px;accent-color:#63394c}
-#ops-products .merch-picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;text-align:center;padding-bottom:12px}
-#ops-products .merch-picks label{font-size:13px;margin:0;min-width:0}
-#ops-products input[type=number]{text-align:center;padding:8px 0;margin:6px 0 0;min-width:0;width:100%;font-size:16px}
 #ops-products strong{font-size:14px;color:#8e5368}
 #stock-line{background:#f8f2ed;padding:12px;color:#59384b;border-radius:10px;margin-bottom:10px;font-size:14px}
 #stock-refresh{font-size:13px;padding:8px}
@@ -2424,7 +2421,7 @@
           if (Number.isFinite(item.assistantRates?.[id])) line(article,label + '｜' + kpiText(item.assistantRates[id],'%'));
         }
       }
-      if (!managerView &amp;&amp; item.role !== 'host') button(article,'編輯',() => {
+      if (!managerView &amp;&amp; item.role !== 'host' &amp;&amp; !(item.role==='assistant' &amp;&amp; window.MuroOps?.own(item.person) &amp;&amp; item.session!=='樣品')) button(article,'編輯',() => {
         renderLogForm(item);
         $('#log-title').scrollIntoView({block:'start'});
       });
@@ -3269,24 +3266,12 @@
       fields.replaceChildren();
       const previous=item?.merch||{}, grid=document.createElement('div');
       grid.id='ops-products';
-      grid.innerHTML=`<div class="merch-head"><a target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid=1117248827">選品總覽 ↗</a><strong id="pick-sum"></strong></div>
-      <div class="merch-picks"></div>
+      grid.innerHTML=`<div class="merch-head"><a target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid=1117248827">選品總覽 ↗</a></div>
       <div class="merch-head"><a target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid=2067511640">直播樣品 ↗</a><label><input type="checkbox" name="sampleCheck"> 已核對樣品</label></div>
       <div class="merch-head"><a target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid=1708956500">深圳現貨 ↗</a><button type="button" id="stock-refresh">更新數量</button></div>
       <div id="stock-line" role="status">正在讀取盤點表…</div>`;
       fields.append(grid);
       const ch=grid.querySelector('[name=sampleCheck]');ch.checked=!!previous.checked;
-      const area=grid.querySelector('.merch-picks');
-      productCategories.forEach((name,i)=>{
-        const label=document.createElement('label');label.textContent=name;
-        const f=document.createElement('input');f.type='number';f.min=0;f.max=999;f.step=1;f.inputMode='numeric';f.name='pick'+i;f.placeholder='—';f.value=previous.counts?.[i]??'';
-        label.append(f);area.append(label);
-      });
-      function sum(){
-        const values=Array.from(area.querySelectorAll('input'),n=>n.value);
-        grid.querySelector('#pick-sum').textContent=values.some(Boolean)?'共 '+values.reduce((n,v)=>n+Number(v),0)+' 款':'填選中款數';
-      }
-      area.oninput=sum;sum();
       grid.querySelector('#stock-refresh').onclick=()=>window.muroStock?.(true);
       window.muroStock?.();
     }
@@ -3297,14 +3282,7 @@
       if(m.kind!=='selection')list.push(m.checked?'樣品已核對':'樣品未核對');
       return list.join('、');
     }
-    function assistantLogValues(form,values,person){
-      const counts=productCategories.map((n,i)=>{const v=values['pick'+i];delete values['pick'+i];return v===''?null:Number(v)});
-      if(counts.some(v=>v!==null&amp;&amp;(!Number.isInteger(v)||v<0||v>999)))return '款數請填 0 到 999 的整數。';
-      const checked=form.has('sampleCheck');delete values.sampleCheck;
-      if(!checked&amp;&amp;counts.every(v=>v===null)&amp;&amp;!editingLog)return '請填選品款數或確認樣品，沒有選到可填 0。';
-      values.merch={counts,checked};
-      return '';
-    }
+    function assistantLogValues(){return '請重新載入工作日誌。'}
     function renderAssistantRates(){ $('#livestream-kpi').hidden=true; }
     function assistantRateStats(data,person,asOf) {
       const firstDay = new Date(Date.parse(asOf) - 29 * 86400000).toISOString().slice(0,10);

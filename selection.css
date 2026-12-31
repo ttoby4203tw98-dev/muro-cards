@@ -49,3 +49,13 @@ nav:has(#samples-tab){flex-wrap:wrap}
 .pick-styles label{display:flex;gap:10px;align-items:center;margin:6px 0;font-size:14px}
 .pick-styles select,.pick-styles input{min-width:0;flex:1;padding:9px}
 @media(max-width:440px){.sel-board .plan-row{font-size:12px;grid-template-columns:minmax(7em,2.7fr) repeat(4,1fr);padding:9px 1px}.goal-strip span{font-size:12px}.sel-board .goal-strip strong{font-size:21px}.plan-heading,.plan-heading span{font-size:13px}.plan-row>span:first-child{padding-left:3px}}
+.sel-board .strength-row{display:grid;grid-template-columns:1.65fr 1fr 1fr;gap:4px;align-items:center;padding:10px 6px;border-bottom:1px solid #efeaec;text-align:center;font-size:14px}
+.sel-board .strength-row>span:first-child{text-align:left;padding-left:3px}
+.sel-board .strength-head>span:first-child:before{content:'＋';color:#93546f;margin-right:3px}
+.sel-board details[open] .strength-head>span:first-child:before{content:'−'}
+.sel-board .strength-row span span{display:block}
+.sel-board .level-ok{color:#176252;font-weight:650}
+.sel-board .level-gap{color:#a3384a}
+.sel-board .level-check{color:#846423}
+.sel-board .cut-list .cut-ids{padding:6px 10px;background:#fbf6ee;margin:0}
+@media(max-width:450px){.sel-board .strength-row{font-size:12px;grid-template-columns:1.55fr 1fr 1fr;padding:9px 2px;gap:2px}}

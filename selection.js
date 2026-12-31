@@ -34,12 +34,28 @@ function dashboard(root,sample=false,api=request){
    if(ticket!==seq)return;
    panel.replaceChildren();
    if(sample)samples(panel,d);
-   else if(name===tabs[0]){overview(panel,d);document.querySelector('#ops-products .pick-styles')?.refreshPlan?.(d)}
+   else if(name===tabs[0])overview(panel,d);
    else audience(panel,d,n=>{page=tabs[2];++seq;for(const b of nav.children)b.setAttribute('aria-pressed',String(b.textContent===page));const id=seq;projects(panel,api,()=>seq===id,n)});
    add(panel,'small','商品庫讀取時間　'+d.asof.slice(0,16).replace('T',' '));
-  }).catch(()=>{if(ticket===seq)panel.textContent='商品庫暫時無法讀取。請確認本機數據服務後重新整理，仍可填寫日誌。'})
+  }).catch(()=>{if(ticket===seq)panel.textContent='商品庫暫時無法讀取。請確認本機數據服務後重新整理，可從下方連結查看原表。'})
  }
- open(page)
+ open(page);
+ if(!sample&&api===request){
+  const timer=setInterval(async()=>{
+   if(!wrap.isConnected){clearInterval(timer);return}
+   if(document.hidden||page!==tabs[0]||!wrap.getClientRects().length||loading)return;
+   const current=seq;
+   try{
+    const data=await api('selection');
+    if(!wrap.isConnected||current!==seq)return;
+    cache={at:Date.now(),data};
+    const expanded=Array.from(panel.querySelectorAll('details'),n=>n.open);
+    panel.replaceChildren();overview(panel,data);
+    panel.querySelectorAll('details').forEach((n,i)=>n.open=!!expanded[i]);
+    add(panel,'small','商品庫讀取時間　'+data.asof.slice(0,16).replace('T',' '))
+   }catch{if(seq===current&&!panel.querySelector('.refresh-error'))add(panel,'small','自動更新未完成，保留上次結果。','refresh-error')}
+  },120000)
+ }
 }
 function overview(p,d){
  const sum=i=>d.categories.reduce((n,r)=>n+r[i],0);
@@ -62,100 +78,65 @@ function overview(p,d){
  const table=add(p,'div','','plan-table');
  line(table,['分類','目標','在售','待上','尚缺'],'plan-labels');
  for(const [name,target,live,pending,gap] of d.categories)line(table,[name.slice(2),target,live,pending,gap]);
- add(p,'small','尚缺已扣待上架，今日選中款數另計。');
- if(!aligned){
-  add(p,'p','塑身明細待核對，暫停細分建議。請重新整理或查看商品庫。')
+add(p,'small','尚缺已扣待上架。塑身大類是長期配置，選款請看下方版型。');
+ if(d.recent){
+  const recent=add(p,'details');
+  add(recent,'summary','近 7 天上新 · '+d.recent.length+' 款');
+  add(recent,'small','依商品庫 A 欄日期、已上架狀態及不重複貨號統計。');
+  for(const [sku,date] of d.recent)add(recent,'div',date+'　'+sku)
+ }
+ if(!aligned||!groups.every(g=>g.styles.every(s=>s.slots))){
+  add(p,'p','塑身明細待核對，請查看商品庫或重新整理。')
  }else{
-  heading('塑身款式規劃',total('live')+' / '+total('target')+' 款');
-  const reserve=a[1]-total('target');
-  const note=add(p,'p','','plan-note');
-  add(note,'b','本階段尚缺 '+total('gap')+' 款');
-  add(note,'span',reserve>0?'其餘 '+reserve+' 款先保留':reserve<0?'目標不一致，請核對商品庫':'已分配全部目標');
-  const pending=groups.flatMap(g=>[...g.unknown.live,...g.unknown.pending]);
+  heading('塑身選款',total('target')/2+' 種版型 · 每型 2 款');
+  const cuts=groups.flatMap(g=>g.styles);
+  const unknown=groups.flatMap(g=>g.unknown.live.concat(g.unknown.pending));
+  const unrated=cuts.flatMap(s=>s.unrated);
+  const outside=cuts.flatMap(s=>s.outside);
+  add(p,'p','每型中塑、強塑各 1 款。已確認 '+total('filled')+' / '+total('target')+' 款。','plan-note');
   const shape=add(p,'div','','plan-table plan-shape');
-  line(shape,['點分類看款式','目標','在售','待上','尚缺'],'plan-labels');
+  const head=(root,labels,cls)=>{
+   const n=add(root,'div','','strength-row '+cls);
+   for(const l of labels)add(n,'span',l);
+   return n
+  };
+  head(shape,['點開看版型','中塑','強塑'],'plan-labels');
   for(const g of groups){
    const detail=add(shape,'details');
    const summary=add(detail,'summary');
-   line(summary,[g.name,g.target,g.live,g.pending,g.gap]);
+   const levels=['中塑','強塑'];
+   head(summary,[g.name,...levels.map(k=>g.styles.filter(s=>s.slots[k].some(e=>!e.pending)).length+' / '+g.styles.length)],'strength-head');
    const body=add(detail,'div','','cut-list');
-   const unknown=g.unknown.live.concat(g.unknown.pending);
-   if(!g.aligned)add(body,'small','商品庫目標已調整，細項分配待重核。');
-   if(unknown.length)add(body,'p',unknown.join('、')+' 已計入總數，請先確認所屬款式。以下缺額合計先扣 '+unknown.length+' 款，最多補 '+g.gap+' 款。','cut-warn');
-   line(body,['建議款式','目標','在售','待上','差額'],'plan-labels');
-   for(const s of [...g.styles].sort((a,b)=>b.gap-a.gap)){
-    const gap=s.target-s.live.length-s.pending.length;
-    const row=line(body,[s.name,s.target,s.live.length,s.pending.length,gap<0?'超 '+(-gap):gap||'滿'],gap>0?'cut-open':'cut-full');
-    const info=row.firstChild;
-    add(info,'small',s.area+' · '+s.scene);
-    if(s.target>1){
-     const distinction={'AU1-bike':'薄網眼／無痕褲腳','AU1-high':'按支撐度區分','AU1-mid':'包臀／側臀修飾','AT1-warm':'按厚薄區分','AF1-short':'寬肩帶／細肩帶'};
-     if(distinction[s.id])add(info,'small','建議區分 · '+distinction[s.id]);
-    }
-    if(s.live.length||s.pending.length)add(info,'small',s.live.concat(s.pending.map(k=>k+'（待上）')).join('、'),'cut-skus')
+   const uncut=g.unknown.live.concat(g.unknown.pending);
+   if(uncut.length)add(body,'small','款式待確認 · '+uncut.join('、')+'。先核對再補款。','cut-warn');
+   for(const s of g.styles){
+    const r=head(body,[s.name,'',''],'');
+    add(r.firstChild,'small',s.area+' · '+s.scene);
+    levels.forEach((level,i)=>{
+     const cell=r.children[i+1],entries=s.slots[level];
+     if(entries.length){
+      for(const e of entries)add(cell,'span',e.sku+(e.pending?' 待上':''));
+      if(entries.length>1)add(cell,'small','同級撞款','cut-warn');
+      cell.className='level-ok'
+     }else{
+      cell.textContent=s.unrated.length||uncut.length?'待核':'缺 1';
+      cell.className=cell.textContent==='待核'?'level-check':'level-gap'
+     }
+    });
+    if(s.unrated.length)add(body,'small','強度待核 · '+s.unrated.join('、'),'cut-ids')
    }
   }
-  add(p,'small','款式為試行分配，每個貨號只計一次。'+(pending.length?pending.join('、')+' 款式待確認。':''));
+  add(p,'small','數字為已確認在售／目標。待上架先占位，待核先不採購。');
+  const info=add(p,'details');
+  add(info,'summary','待核對 '+(unknown.length+unrated.length)+' 款 · 原輕塑 '+outside.length+' 款');
+  if(unknown.length)add(info,'p','先補款式 · '+unknown.join('、'));
+  if(unrated.length)add(info,'p','再核強度 · '+unrated.join('、'));
+  if(outside.length)add(info,'p','保留原級別，不占本輪名額 · '+outside.join('、'));
+  add(info,'small','只讀商品庫現行塑型等級。壓力襪需另核實規格，丹數不自動換算強度。');
  }
  const details=add(p,'details');add(details,'summary',d.month+' 優先檢視 · '+d.review+' 款');add(details,'p',d.codes.join('、')||'請查看商品庫月檢');
- const similar=(d.groups||[]).filter(([,rows])=>rows.length>1);
- if(similar.length){
-  const box=add(p,'details');add(box,'summary','相似款比對 · '+similar.length+' 組');
-  for(const [name,rows] of similar){
-   add(box,'b',name);for(const [sku,n,u,tags] of rows)add(box,'small',sku+' ／ '+(n==null?'資料待補':n+' 場 · '+u+' 件')+' ／ '+tags)
-  }
- }
- const check=add(p,'details');add(check,'summary','拿樣前檢查');
- for(const t of ['有買家詢問或試穿紀錄','和現有貨號有明確差異','含運費與退貨後仍達毛利標準']){
-  const label=add(check,'label'),c=add(label,'input');c.type='checkbox';c.style.cssText='display:inline;width:auto;margin-right:7px';label.append(t)
- }
 }
-function pickStyles(grid,previous){
- const count=grid.querySelector('[name=pick0]');
- const panel=add(grid,'div','','pick-styles');
- grid.querySelector('.merch-picks').after(panel);
- const selected=[...(previous?.styles||[])];
- let data=cache?.data;
- function draw(){
-  const n=Math.min(999,Math.max(0,Math.floor(Number(count.value)||0)));
-  panel.replaceChildren();panel.hidden=!n;
-  if(!n)return;
-  add(panel,'small','塑身每款選一個主款式，避免重複。');
-  const groups=data?.shape||[];
-  const fields=[];
-  const warn=add(panel,'small');
-  function check(){
-   const choice=fields.map(f=>f.value).filter(Boolean),warnings=[];
-   for(const g of groups){
-    const used=g.styles.reduce((k,s)=>k+choice.filter(v=>v===s.name).length,0);
-    if(used>g.gap)warnings.push(g.name+' 超出階段缺口');
-    for(const s of g.styles){
-     const picks=choice.filter(v=>v===s.name).length;
-     if(picks>s.gap)warnings.push(s.name+' 已滿或重複，請先比對 '+s.live.concat(s.pending).join('、'));
-    }
-   }
-   warn.textContent=warnings.join('；');warn.className='cut-warn';warn.hidden=!warnings.length;
-  }
-  for(let i=0;i<n;i++){
-   const label=add(panel,'label','第 '+(i+1)+' 款');
-   const f=add(label,groups.length?'select':'input');fields.push(f);
-   if(groups.length){
-    f.add(new Option('請選款式',''));
-    for(const g of groups){
-     const opt=add(f,'optgroup');opt.label=g.name+' · 缺 '+g.gap;
-     for(const s of g.styles)opt.append(new Option(s.name+' ／ '+(s.gap?'差 '+s.gap:'已滿'),s.name))
-    }
-    if(selected[i]&&![...f.options].some(o=>o.value===selected[i]))f.add(new Option(selected[i],selected[i]))
-   }else{f.maxLength=40;f.placeholder='請填主款式'}
-   f.value=selected[i]||'';
-   f.oninput=()=>{selected[i]=f.value;check()};
-  }
-  check()
- }
- panel.refreshPlan=d=>{data=d;draw()};count.addEventListener('input',draw);draw();
- (loading||Promise.resolve(cache)).then(r=>{if(r?.data&&panel.isConnected){data=r.data;draw()}}).catch(()=>{})
-}
-window.MuroPickStyles=pickStyles;
+
 function audience(p,d,start){
  const [date,n,f,a,am,pm]=d.audience;
  add(p,'h3',date+' 直播買家 · '+n+' 人次');
