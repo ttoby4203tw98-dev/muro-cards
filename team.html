@@ -596,6 +596,27 @@ async function showReport(parent){
  const check=el(title,'button','重新檢查');check.onclick=()=>request('check');
  const status=el(header,'div');status.setAttribute('aria-live','polite');
  const stamp=el(header,'small');
+ const sources=el(area,'section','','table-card');
+ el(sources,'h2','資料取得與人工補件');
+ el(sources,'div','直播每天 06:00 更新至昨天。營運請按下方「更新」。兩者都需要本機連線。','muted');
+ function group(name,help){
+  const box=el(sources,'div');box.style.marginTop='14px';
+  el(box,'b',name);el(box,'div',help,'muted');
+  const list=el(box,'div');list.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:7px';return list;
+ }
+ function sourceLink(box,name,url){
+  const a=el(box,'a',name+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+  a.style.cssText='display:inline-block;padding:7px 11px;border:1px solid #bddbd6;border-radius:9px;color:#11645d;background:#f3fbf9;font-size:14px;font-weight:600';
+ }
+ const common=group('共用｜平時自動取得','如遇驗證，執行 07_蝦皮本人驗證下載。已有報表紀錄就直接下載，保留原檔名。退款只計已退款。');
+ const seller='https://seller.shopee.tw';
+ for(const [name,path] of [['全部訂單','/portal/sale/order'],['退貨與退款','/portal/sale/returnrefundcancel'],['廣告帳單','/portal/marketing/pas/wallet?tab=ads_credit_bill_label'],['蝦幣','/portal/marketing/coins']])sourceLink(common,name,seller+path);
+ const liveSources=group('直播｜自動抓場次，人工核對例外','補主播、中控、重開場與合併廣告費。請在月份明細修改，無扣款才填 0。');
+ sourceLink(liveSources,'直播後台','https://creator.shopee.tw/insight/live/list');
+ const opsSources=group('營運｜按更新後擷取，人工補成本與售後','核對庫存、貨號、進價、匯率、固定與其他支出。另登記補寄與售後原因。');
+ sourceLink(opsSources,'全店數據',seller+'/datacenter/overview');
+ sourceLink(opsSources,'台灣庫存','https://www.bigseller.pro/web/inventory/index.htm');
+ sourceLink(opsSources,'大麥倉庫','https://www.damaibb.com/warehouse/levels');
  const main=el(area,'div');
  let busy=false,poll;
  const enabled=()=>area.isConnected&&location.hash==='#siwei/data'&&identity?.admin;
