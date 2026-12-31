@@ -36,7 +36,7 @@ const kinds={sale:'出貨現貨',gift:'贈品庫存'};
 let active='sale';
 for(const button of document.querySelectorAll('[data-kind]')){
  button.onclick=()=>{
-  active=button.dataset.kind;if(active==='gift'&&!demo&&!giftFile)readGifts();
+  active=button.dataset.kind;if(active==='gift'&&Date.now()-giftTime>60000)readGifts();
   $('#filter').value='all';$('#search').value='';draw();
  };
 }
@@ -61,47 +61,6 @@ function validate(rows){
 }
 let rows=[],raw,editing,pageSize=100;
 const linked={},more=document.createElement('button');$('.list').after(more);more.onclick=()=>{pageSize+=100;draw()};
-const canCreate=demo&&!tw&&typeof window.muroCreateDmbProduct==='function';
-const statusKey=key+':matches';
-const outcomes={sending:'建檔中，請勿重送',exists:'大邁寶已有此 SKU · 數量依倉庫回報',created:'已建檔 · 尚未入庫',review:'建檔結果待核對，請查商品庫存',blocked:'尚未建檔，請確認 muro 登入與查詢頁面',busy:'上一筆處理中，稍後再試'};
-function records(){return new Map(JSON.parse(localStorage.getItem(statusKey)||'[]'))}
-function getResult(sku){return records().get(sku.toUpperCase())}
-function updateResult(sku,result){
- const entries=records();entries.set(sku.toUpperCase(),result);
- localStorage.setItem(statusKey,JSON.stringify([...entries]));draw();
-}
-const autoLine=node(form,'label','');
-autoLine.style.cssText='background:#fbf3ee;padding:12px;border-radius:10px;margin-top:12px;display:block';
-const auto=node(autoLine,'input','');auto.type='checkbox';auto.id='sendDmb';auto.style.cssText='display:inline;width:auto;margin-right:8px';
-autoLine.append('儲存時同步到大邁寶（muro）');
-node(autoLine,'small','只建立單品 SKU 和品名。實盤數量留在本機，需由倉庫收貨入庫。');
-$('#estimate').before(autoLine);
-function showOption(){
- const show=canCreate&&!editing&&field('kind').value==='sale';
- autoLine.style.display=show?'block':'none';auto.checked=show;
-}
-field('kind').addEventListener('change',showOption);
-let running=false;
-async function submitDmb(r){
- if(!canCreate||r.kind!=='sale'||running)return;
- if(!r.title){alert('請先編輯並填寫品名');return}
- running=true;
- try{
-  updateResult(r.sku,'sending');
-  let result;
-  try{result=await window.muroCreateDmbProduct({kind:r.kind,sku:r.sku,title:r.title})}catch{result='review'}
-  updateResult(r.sku,Object.hasOwn(outcomes,result)?result:'review');
- }finally{running=false;draw()}
-}
-if(!demo){
- $('#scope').textContent='資料僅存於此瀏覽器，換裝置請先備份。試用版資料可用「還原兩類」匯入。';
- if(!tw)node($('.platform'),'small','網頁版唯讀更新已建檔的現貨。要同步建檔，請使用本機同步版。');
-}
-if(!tw&&demo){
- const hint=node($('.platform'),'small',canCreate?'已連接本機建檔程式 · 新增出貨現貨可同步建檔。':'要同步建檔，請從「啟動深圳庫存同步版.cmd」開啟。本頁仍可查詢庫存。');
- hint.style.marginTop='8px';
-}
-
 const giftSheet='https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid=1588670871';
 const giftPanel=document.createElement('section');
 giftPanel.className='platform giftPanel';giftPanel.hidden=true;
@@ -112,7 +71,7 @@ function giftLink(root,txt,url){
  const a=node(root,'a',txt);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
 }
 giftLink(giftBar,'開啟贈品分頁 ↗',giftSheet);
-const refreshGift=node(giftBar,'button',demo?'重新讀取':'連結本機清單');
+const refreshGift=node(giftBar,'button','更新清單');
 const giftStatus=node(giftPanel,'small','正在讀取贈品清單…');
 const chooseGift=node(giftBar,'button','從商品庫新增','primary');
 chooseGift.id='chooseGift';chooseGift.disabled=true;
@@ -134,8 +93,8 @@ function displayGift(parent,g){
 }
 function renderGiftControls(){
  const gift=active==='gift';
- giftPanel.hidden=!gift;$('.platform:not(.giftPanel)').hidden=gift;
- $('#add').textContent=gift?'＋ 手動新增贈品':'＋ 新增商品';
+ giftPanel.hidden=!gift;$('.platform:not(.giftPanel)').hidden=gift&&tw;
+ $('#add').textContent=gift?'＋ 手動新增贈品':'＋ 新增貨號';
 
  $('#search').placeholder=gift?'搜尋贈品貨號、品名、廠商':'搜尋貨號、SKU、顏色、尺碼';
 }
@@ -157,99 +116,138 @@ function loadGifts(data){
  giftStatus.textContent=(Date.now()-giftTime>35*60000?'清單可能已過期 · ':'')+'上次更新 '+new Date(giftTime).toLocaleString('zh-TW')+(data.skipped?' · 略過 '+data.skipped+' 筆缺少或重複貨號的資料':'')+'。選取後才加入本倉，已儲存的成本與件數不會被覆寫。';
  draw();
 }
-// Persist read handles only on this device and within the current MURO account.
-async function fileAccess(name,file){
- if(demo||!window.indexedDB||!window.muroSession())return;
- let db;
- try{
-  db=await new Promise((resolve,reject)=>{
-   const req=indexedDB.open('muro-inventory-handles',1);
-   req.onupgradeneeded=()=>req.result.createObjectStore('files');
-   req.onsuccess=()=>resolve(req.result);req.onerror=req.onblocked=()=>reject();
-  });
-  return await new Promise((resolve,reject)=>{
-   const tx=db.transaction('files',file?'readwrite':'readonly');
-   const store=tx.objectStore('files'),id=JSON.stringify([user.id,name]);
-   const req=file?store.put(file,id):store.get(id);
-   tx.oncomplete=()=>resolve(req.result);tx.onabort=tx.onerror=()=>reject();
-  });
- }catch{}finally{db?.close()}
-}
-async function restoreHandle(name){
- const file=await fileAccess(name);
- if(file?.name===name&&await file.queryPermission({mode:'read'})==='granted')return file;
+
+const endpoint='https://script.google.com/macros/s/AKfycbzlZmZFOk0EIvBZYTuDCZ8pQz8mGRiTMzKcrPg-QTnOgQZMBdyvEiVp_FeFehgUeAVs/exec';
+const scope=$('#scope'),refresh=$('#refresh'),feed=node($('.platform'),'small','');
+let rev=-1,busy=false,lastRead=0,pending=null;
+const session=window.muroSession();
+async function request(op,extra={}){
+ check(session&&session===window.muroSession(),'請重新登入');
+ const res=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({session,region:tw?'tw':'sz',op,...extra}),signal:AbortSignal.timeout(60000)});
+ const data=await res.json();
+ check(session===window.muroSession()&&data.ok,data.error==='auth'?'請重新登入':data.error==='conflict'?'版本衝突':'雲端未回應');
+ return data;
 }
 async function readGifts(){
- if(loadingGifts||editor.open||document.hidden)return;
- loadingGifts=true;
- try{
-  if(demo){
-   await new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    window.receiveMuroGifts=data=>{try{loadGifts(data);resolve()}catch{reject()}};
-    script.onload=()=>{script.remove();delete window.receiveMuroGifts;reject()};
-    script.onerror=()=>{script.remove();delete window.receiveMuroGifts;reject()};
-    script.src='./muro-gifts.js?t='+Date.now();document.head.append(script);
-   });
-  }else{
-   giftFile??=await restoreHandle('muro-gifts.js');
-   if(!giftFile){giftStatus.textContent='首次請連結這台電腦的 muro-gifts.js，兩地共用清單。也可手動新增。';return}
-   const content=await (await giftFile.getFile()).text();
-   const match=content.match(/^window\.receiveMuroGifts\?\.\((.*)\);\s*$/s);
-   if(!match)throw Error();
-   loadGifts(JSON.parse(match[1]));
-  }
- }catch{giftStatus.textContent='清單讀取失敗，'+(gifts.size?'保留上次清單。':'可先手動新增。')}
- finally{loadingGifts=false}
+ if(loadingGifts||editor.open)return;
+ loadingGifts=true;refreshGift.disabled=true;
+ try{loadGifts((await request('gifts')).gifts)}
+ catch{giftStatus.textContent='清單更新失敗，請重試。仍可手動新增。'}
+ finally{loadingGifts=false;refreshGift.disabled=false}
 }
-refreshGift.onclick=async()=>{
- if(!demo){
-  try{
-   const [file]=await window.showOpenFilePicker({multiple:false});
-   if(file.name!=='muro-gifts.js'){giftStatus.textContent='請選取 muro-gifts.js。';return}
-   giftFile=file;await fileAccess(file.name,file);
+refreshGift.onclick=readGifts;
+function cache(){
+ try{
+  localStorage.setItem(key+':cloud','1');localStorage.setItem(key,JSON.stringify(rows));
+  if(parent!==window)parent.dispatchEvent(new parent.Event('muro-stock-change'));
+ }catch{}
+}
+function lock(text,on){
+ scope.textContent=text;busy=on;refresh.disabled=on;
+ for(const el of document.querySelectorAll('main > :not(:first-child)'))el.inert=on||rev<0||!!pending;
+ $('#restore').disabled=on||rev<0||!!pending;
+}
+const stamp=t=>new Date(t).toLocaleString('zh-TW',{hour12:false});
+function synced(){
+ pending=null;lastRead=Date.now();refresh.textContent='重新同步';
+ cache();draw();lock('雲端已同步 · '+stamp(lastRead),false);
+}
+async function sync(){
+ if(busy||document.querySelector('dialog[open]'))return;
+ if(pending)return upload();
+ lock('正在讀取'+region+'雲端庫存…',true);
+ try{
+  const data=await request('read',{rev});
+  let legacy;
+  if(rev<0&&localStorage.getItem(key)&&!localStorage.getItem(key+':cloud')){
+   const old=localStorage.getItem(key);
+   if(old!=='[]'&&old!==JSON.stringify(data.rows)){
+    localStorage.setItem(key+':legacy',old);
+    legacy=validate(JSON.parse(old));
+   }
   }
-  catch(e){if(e.name!=='AbortError')giftStatus.textContent='請用電腦版 Chrome 選取 muro-gifts.js。';return}
+  if(data.rows)rows=validate(data.rows);
+  rev=data.rev;
+  if(!tw){
+   const f=data.feed;
+   $('#sourceName').textContent='大邁寶 · 自動同步';
+   feed.textContent=(f?.checked?((Date.now()-f.checked>2100000?'同步逾時 · ':'')+stamp(f.checked)+' · '+f.total+' 筆，已比對 '+f.matches+' 筆，重複 '+f.duplicates+' 筆'):'等待排程')+'。主機登入後每 15 分鐘更新兩類已建檔的唯一 SKU，空清單保留原值。';
+  }
+  synced();
+  if(legacy?.length){
+   if(!rev&&!rows.length&&confirm('偵測到舊版庫存，是否匯入空白雲端？'))save(legacy);
+   else download(legacy);
+  }
+ }catch(e){lock('讀取失敗，請重新同步或登入 · '+e.message,false)}
+}
+function save(next){
+ for(const r of next)for(const k of ['product','color','size'])check(r[k]===undefined||typeof r[k]==='string'&&r[k].length<=120,'貨號、顏色或尺碼格式錯誤');
+ check(rev>=0&&!busy&&!pending,'請先完成雲端同步');
+ const used=new Set(next.filter(r=>!r.header).map(groupKey));
+ rows=validate(next.filter(r=>!r.header||!used.has(groupKey(r))));
+ pending={rev,rows};draw();upload();
+}
+async function upload(){
+ lock('正在儲存至雲端，請勿關閉…',true);
+ try{const data=await request('save',pending);rev=data.rev;synced()}
+ catch(e){
+  if(e.message==='版本衝突'){
+   download(rows);pending=null;rev=-1;
+   alert('其他裝置已更新或上次儲存已完成。已下載本次副本，請比對最新雲端庫存。');busy=false;return sync();
+  }
+  refresh.textContent='重試儲存';lock('尚未同步，請重試或備份 · '+e.message,false);
  }
- readGifts();
-};
+}
+refresh.onclick=sync;
+addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}});
+const expanded=new Set();
+function parts(r){
+ const m=r.sku.match(/(?:^|[-_])([a-z]{1,4}\d{3,7})(?:[-_](.*))?$/i);
+ const [color,size]=(m?.[2]||'').split(/[-_]/);
+ return {product:r.product||m?.[1]||r.sku,color:r.color??(size?color:''),size:r.size??size??''};
+}
+const groupKey=r=>r.kind+':'+parts(r).product.toUpperCase();
+const productDialog=$('#productEditor'),pf=productDialog.querySelector('form'),pc=$('#code'),pd=$('#productDays'),price=$('#productCost'),gp=$('#catalog');
+function photo(root,code){
+ if(!/^[a-z0-9_-]{1,99}$/i.test(code))return;
+ const img=document.createElement('img');img.className='stock-photo';img.alt=code;img.loading='lazy';
+ img.onerror=()=>{if(img.parentElement===root){img.remove();if(root.id==='photo')root.textContent='商品庫暫無圖片，仍可建檔'}};
+ img.src='img/'+code.toUpperCase()+'.jpg?v='+Math.floor(Date.now()/3600000);root.prepend(img);
+}
+function preview(){
+ const box=$('#photo'),code=pc.value.trim();box.textContent=code?'MURO 商品庫 · '+code:'';
+ if(code)photo(box,code);
+}
+let typing;
+pc.oninput=()=>{clearTimeout(typing);typing=setTimeout(preview,300)};
+
+function newProduct(catalog){
+ pf.reset();preview();gp.replaceChildren(...Array.from(picker.options,o=>o.cloneNode(true)));gp.parentElement.hidden=!catalog;
+ productDialog.showModal();if(catalog)gp.focus();else pc.focus();
+}
+gp.onchange=()=>{const g=gifts.get(gp.value);pc.value=g?.sku||'';price.value=g?giftCost(g)??'':'';preview()};
+chooseGift.onclick=()=>newProduct(true);
+pf.onsubmit=e=>{e.preventDefault();attempt(()=>{
+ const product=pc.value.trim(),g=gifts.get(gp.value);
+ check(product&&(!g||product===g.sku),'請確認貨號');
+ const r={...blank(),header:true,sku:'@'+product,product,title:g?giftTitle(g).slice(0,180):'',giftCode:g?.sku,lead:pd.value===''?null:pd.valueAsNumber,cost:price.value===''?null:price.valueAsNumber};
+ check(!rows.some(x=>groupKey(x)===groupKey(r)),'此貨號已存在，請展開新增 SKU');
+ $('#search').value='';$('#filter').value='all';expanded.add(groupKey(r));save([r,...rows]);productDialog.close();
+})};
+let suggested;
+function suggest(){
+ const sku=field('sku'),s=['product','color','size'].map(k=>field(k).value.trim()).filter(Boolean).join('-');
+ if(!editing&&(!sku.value||sku.value===suggested))sku.value=suggested=s;
+}
+for(const k of ['color','size'])field(k).oninput=suggest;
+
+
 function details(g){
  giftInfo.replaceChildren();giftHint.textContent='';
  if(!g)return;
  displayGift(giftInfo,g);
  const c=giftCost(g);
  giftHint.textContent=c===null?'成本資料不完整，請自行填寫。':(tw?'商品成本 ¥'+g.cny+' × 商品庫匯率 '+rate+'，未加運費。':'商品庫進貨成本為人民幣。')+'可依實際進價調整。';
-}
-function selectGift(){
- const g=gifts.get(picker.value);details(g);
- if(g){
-  field('sku').value=g.sku;field('title').value=giftTitle(g).slice(0,180);
-  field('cost').value=giftCost(g)??'';
- }else if(!editing){for(const k of ['sku','title','cost'])field(k).value=''}
- estimate();
-}
-picker.onchange=selectGift;
-function configureGift(data){
- const gift=field('kind').value==='gift';
- giftBox.hidden=!gift;
- if(!gift&&picker.value&&!editing){picker.value='';selectGift()}
- picker.value=gift?data?.giftCode||'':'';
- details(gifts.get(picker.value));
- if(gift&&!picker.value)giftHint.textContent='可直接手動輸入，或從上方選擇 MURO 貨號。';
-}
-field('kind').addEventListener('change',()=>configureGift(null));
-chooseGift.onclick=()=>{edit();picker.focus();try{picker.showPicker()}catch{}};
-function enableGiftRefresh(){
- addEventListener('muro-workspace-shown',()=>{if(!demo&&!giftFile)readGifts()});readGifts();setInterval(()=>{if(active==='gift')readGifts()},60000);
- document.addEventListener('visibilitychange',()=>{if(active==='gift')readGifts()});
-}
-
-function save(next){
- validate(next);
- check(window.muroSession()&&raw===localStorage.getItem(key),'登入或其他頁面的資料已變更，請重新整理再試。');
- const data=JSON.stringify(next);
- localStorage.setItem(key,data);raw=data;rows=next;draw();
- if(parent!==window&&window.frameElement?.dataset.muroWorkspace)parent.dispatchEvent(new parent.Event('muro-stock-change'));
 }
 function node(parent,tag,text,cls=''){
  const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el;
@@ -259,9 +257,9 @@ function worth(items){
 }
 function draw(){
  renderGiftControls();
- $('#overall').textContent='兩類庫存總貨值　'+worth(rows)+(rows.some(r=>missing(r)||r.qty===null)?'（尚有資料未填）':'');
+ $('#overall').textContent='兩類庫存總貨值　'+worth(rows)+(rows.some(r=>!r.header&&(missing(r)||r.qty===null))?'（尚有資料未填）':'');
  for(const button of document.querySelectorAll('[data-kind]')){
-  const items=rows.filter(r=>r.kind===button.dataset.kind);
+  const items=rows.filter(r=>!r.header&&r.kind===button.dataset.kind);
   const alerts=items.filter(r=>status(r)==='low').length;
   button.setAttribute('aria-pressed',String(active===button.dataset.kind));
   button.querySelector('small').textContent=items.length+' 個 SKU · '+worth(items)+(alerts?' · '+alerts+' 需叫貨':'');
@@ -271,7 +269,8 @@ function draw(){
  $('#again').hidden=!linked[active];
  drawCategory(rows.filter(r=>r.kind===active));
 }
-function drawCategory(rows){
+const allRows=()=>rows;
+function drawCategory(all){const rows=all.filter(r=>!r.header);
  const count=fn=>rows.filter(fn).length, uncounted=count(r=>r.qty===null);
  $('#total').textContent=worth(rows);
  $('#missing').textContent=(uncounted||count(missing)?'部分資料 · ':'')+count(missing)+' 個 SKU 缺成本';
@@ -282,15 +281,43 @@ function drawCategory(rows){
  $('#limits').textContent=count(r=>r.limit===null)+' 個 SKU 未設叫貨點';
  const filter=$('#filter').value,q=$('#search').value.trim().toLowerCase(),body=$('tbody');
  body.replaceChildren();
- const ranked=['low','pending','unknown','normal'];
- let shown=0;for(const r of [...rows].sort((a,b)=>ranked.indexOf(status(a))-ranked.indexOf(status(b)))){
-  const state=status(r);
-  if(filter!=='all'&&!(filter==='missing'?missing(r):filter==='unknown'?r.qty===null:filter===state))continue;
-  const gift=r.kind==='gift'&&r.giftCode?gifts.get(r.giftCode):null;
-  if(![r.sku,r.title,r.giftCode,gift?.type,gift?.supplier,gift?.vendorCode].join(' ').toLowerCase().includes(q))continue;
-  if(++shown>pageSize)continue;const tr=node(body,'tr','');
+
+ const groups=new Map();
+ for(const r of all){
+  const k=groupKey(r);
+  if(!groups.has(k))groups.set(k,[]);
+  groups.get(k).push(r);
+ }
+ let shown=0;
+ const rank=a=>a.some(r=>status(r)==='low')?0:a.some(r=>status(r)==='pending')?1:2;
+ for(const [k,list] of [...groups].sort((a,b)=>rank(a[1])-rank(b[1]))){
+  const base=list[0],items=list.filter(x=>!x.header),product=parts(base).product;
+  if(!list.some(r=>{
+   const g=gifts.get(r.giftCode),s=parts(r);
+   return [product,r.sku,r.title,s.color,s.size,g?.supplier,g?.type,g?.vendorCode].join(' ').toLowerCase().includes(q)
+    &&(filter==='all'||(!r.header&&(filter==='missing'?missing(r):filter==='unknown'?r.qty===null:status(r)===filter)));
+  }))continue;
+  if(++shown>pageSize)continue;
+  const head=node(body,'tr','','product'),open=expanded.has(k);
+  const col=t=>{const c=node(head,'td',t);c.dataset.label=$('thead tr').cells[c.cellIndex].textContent;return c};
+  const firstCol=col(''),toggle=node(firstCol,'button',(open?'▾ ':'▸ ')+product);
+  toggle.setAttribute('aria-expanded',String(open));toggle.onclick=()=>{if(open)expanded.delete(k);else expanded.add(k);draw()};
+  photo(firstCol,product);node(firstCol,'small',base.title);
+  const counted=items.filter(x=>x.qty!==null),low=items.filter(x=>status(x)==='low').length,waiting=items.filter(x=>status(x)==='pending').length;
+  const total=col(counted.length?counted.reduce((n,r)=>n+r.qty,0)+' 件':items.length?'未盤點':'0 件');
+  if(counted.length<items.length)node(total,'small',(items.length-counted.length)+' 未盤');
+  node(col(''),'mark',low?low+' 需叫貨':items.length+' SKU',low?'low':'');
+  col(waiting?waiting+' 待到貨':base.lead==null?'—':'預計 '+base.lead+' 天');col(items.some(r=>r.cost!==base.cost)?'依規格':base.cost==null?'—':money(Math.round(base.cost*100)));
+  const v=col(worth(items));if(items.some(missing))node(v,'small','缺成本');
+  const ops=col('');
+  node(ops,'button','＋ 新增 SKU').onclick=()=>{expanded.add(k);edit(null,base)};
+  if(base.header)node(ops,'button','移除').onclick=()=>attempt(()=>{if(confirm('移除空貨號 '+product+'？'))save(allRows().filter(x=>x!==base))});
+  if(!open)continue;
+  for(const r of items){
+   const state=status(r),gift=gifts.get(r.giftCode),tr=node(body,'tr','','variant');
+
   function cell(text=''){const td=node(tr,'td',text);td.dataset.label=$('thead tr').cells[td.cellIndex].textContent;return td}
-  const first=cell();node(first,'b',r.sku);node(first,'small',r.title);
+  const first=cell();node(first,'b',r.sku);node(first,'small',[parts(r).color,parts(r).size].filter(Boolean).join(' / ')||r.title);
   if(r.kind==='gift'&&r.giftCode)displayGift(first,gift);
   const amount=cell((r.qty??'未盤')+' / '+(r.limit??'未設'));
   if(r.available!=null)node(amount,'small','可用 '+r.available+' 件 · 依此提醒');
@@ -303,14 +330,6 @@ function drawCategory(rows){
   node(cell(),'b',value(r)===null?'—':money(value(r)));
   const actions=cell();
   node(actions,'button','編輯').onclick=()=>edit(r);
-  if(!tw&&r.kind==='sale'){
-   const status=getResult(r.sku);
-   if(status)node(first,'small',r.dmb?'已讀到大邁寶庫存':outcomes[status]+(r.qty>0?' · 本機數量未經倉庫確認':''));
-   if(canCreate&&!r.dmb&&!['created','exists'].includes(status)){
-    const send=node(actions,'button',status==='review'||status==='sending'?'核對建檔':'同步建檔');
-    send.disabled=running;
-    send.onclick=e=>{if(e.isTrusted&&confirm('核對 '+r.sku+'，未建檔時將以「'+r.title+'」新增到大邁寶 muro 帳號。此操作不會入庫。'))submitDmb(r)};
-   }
   }
  }
  more.hidden=shown<=pageSize;more.textContent='再顯示 100 筆（共 '+shown+' 筆）';
@@ -329,10 +348,14 @@ function addOrder(o={start:today(),end:''}){
  const del=node(row,'button','移除此筆');del.type='button';del.onclick=()=>row.remove();
 }
 const blank=()=>({kind:active,sku:'',title:'',qty:null,limit:null,cost:null,lead:null,orders:[]});
-function edit(r){
- editing=r;const data=r||blank();
+function edit(r,base=r){
+ editing=r;const data=r||{...blank(),title:base.title,kind:base.kind,product:parts(base).product,giftCode:base.giftCode,cost:base.cost,lead:base.lead};
+ const p=r?parts(r):data;
+ for(const k of ['product','color','size'])field(k).value=p[k]??'';
+ field('kind').disabled=true;editor.querySelector('h2').textContent=(r?'編輯':'新增')+' SKU · '+p.product;
+ suggested='';giftBox.hidden=!data.giftCode;picker.disabled=true;picker.value=data.giftCode||'';details(gifts.get(data.giftCode));form.dataset.gift=data.giftCode||'';
  for(const k of ['kind','sku','title','qty','available','limit','cost','lead'])field(k).value=data[k]??'';
- showOption();configureGift(data);$('#orders').replaceChildren();data.orders.forEach(addOrder);$('#remove').hidden=!r;estimate();editor.showModal();
+ suggest();$('#orders').replaceChildren();data.orders.forEach(addOrder);$('#remove').hidden=!r;estimate();editor.showModal();
 }
 const number=k=>field(k).value===''?null:field(k).valueAsNumber;
 function estimate(){
@@ -343,25 +366,17 @@ form.oninput=estimate;
 form.onsubmit=e=>{e.preventDefault();attempt(()=>{
  const orders=Array.from(document.querySelectorAll('.dates'),row=>{const [a,b]=row.querySelectorAll('input');return {start:a.value,end:b.value}});
  const r={kind:field('kind').value,sku:field('sku').value.trim(),title:field('title').value.trim(),qty:number('qty'),available:number('available'),limit:number('limit'),cost:number('cost'),lead:number('lead'),orders};
- if(r.kind==='gift'){
-  if(picker.value)r.giftCode=picker.value;
-  else if(editing?.giftCode&&!gifts.has(editing.giftCode))r.giftCode=editing.giftCode;
- }
- if(editing&&editing.sku===r.sku&&editing.kind===r.kind&&editing.qty===r.qty&&editing.available===r.available){
+ for(const k of ['product','color','size'])r[k]=field(k).value.trim();if(form.dataset.gift)r.giftCode=form.dataset.gift; if(editing&&editing.sku===r.sku&&editing.kind===r.kind&&editing.qty===r.qty&&editing.available===r.available){
   r.dmb=editing.dmb;r.imported=editing.imported;r.warehouse=editing.warehouse;
  }
- if(editing&&editing.kind!==r.kind&&!confirm('要將此 SKU 的全部件數與叫貨紀錄移至「'+kinds[r.kind]+'」嗎？'))return;
- const send=canCreate&&!editing&&auto.checked&&e.isTrusted&&r.kind==='sale';
- if(send)check(r.title&&!running,r.title?'上一筆尚未完成，請稍候。':'同步建檔需要品名。');
  save(editing?rows.map(x=>x===editing?r:x):[...rows,r]);
  if(active!==r.kind)document.querySelector('[data-kind="'+r.kind+'"]').click();
- editor.close();if(send)submitDmb(r);
-})};
-$('#add').onclick=()=>edit();$('#order').onclick=()=>addOrder();
-$('#remove').onclick=()=>attempt(()=>{if(confirm('刪除「'+kinds[editing.kind]+'」'+editing.sku+' 和所有叫貨紀錄？')){save(rows.filter(x=>x!==editing));editor.close()}});
+ editor.close();})};
+$('#add').onclick=()=>newProduct(false);$('#order').onclick=()=>addOrder();
+$('#remove').onclick=()=>attempt(()=>{if(confirm('刪除「'+kinds[editing.kind]+'」'+editing.sku+' 和所有叫貨紀錄？')){const next=rows.filter(x=>x!==editing);if(!next.some(x=>groupKey(x)===groupKey(editing))&&editing.product)next.push({...blank(),sku:'@'+editing.product,title:editing.title,product:editing.product,header:true,cost:editing.cost,lead:editing.lead,giftCode:editing.giftCode});save(next);editor.close()}});
 document.querySelectorAll('.cancel').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('#search').oninput=$('#filter').onchange=draw;
-$('#backup').onclick=()=>{
+$('#backup').onclick=()=>download(rows);function download(rows){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:3,region,rows})],{type:'application/json'}));
  a.download=region+'庫存-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 };
@@ -384,7 +399,7 @@ $('#apply').onclick=()=>attempt(()=>{
   check(cols.length>=6&&cols.length<=8&&code&&sku&&(qty===''||/^\d+$/.test(qty)),'請確認 A 至 H 欄、貨號、SKU 與實盤件數：'+line.slice(0,48));
   const id=sku.toUpperCase(),pair=JSON.stringify([id,loc.toUpperCase()]);
   check(!seen.has(pair),'重複的 SKU 和庫位：'+sku+' '+loc);seen.add(pair);
-  const r=group.get(id)||{...blank(),sku,title:[code,color,size].filter(Boolean).join(' · '),qty:0};
+  const r=group.get(id)||{...blank(),sku,product:code,color,size,title:[code,color,size].filter(Boolean).join(' · '),qty:0};
   r.qty=qty===''||r.qty===null?null:r.qty+Number(qty);group.set(id,r);
  }
  check(group.size,'請先貼上盤點資料');
@@ -397,91 +412,11 @@ $('#apply').onclick=()=>attempt(()=>{
  if(confirm('「'+kinds[active]+'」新增 '+group.size+' 個 SKU，更新 '+(n-group.size)+' 個 SKU 的實盤件數？')){save(next);$('#batch').close()}
 });
 stockReader({$,tw,region,platform,currency,linked,blank,check,validate,save,draw,kinds,get:()=>({rows,active})});
-try{raw=localStorage.getItem(key);rows=validate(JSON.parse(raw??'[]'));draw()}
-catch(err){$('main').textContent='無法讀取庫存，未覆寫原資料。'+err.message}
-function enableDmb(){
- const source=$('#sourceName'),panel=$('.platform');
- source.textContent='大邁寶 · 深圳現貨同步';
- const note=node(panel,'div','正在讀取同步狀態…');
- note.id='syncNote';note.setAttribute('role','status');
- const rule=node(panel,'small','登入這台電腦後每 15 分鐘查詢一次。只更新已手動新增的出貨現貨，保留自訂成本、叫貨點與到貨紀錄。贈品不自動異動。');
- const messages={empty:'大邁寶回傳 0 筆，保留原有庫存。',connection:'連線失敗，保留上次資料。',key:'請在這台電腦重新連結大邁寶。',duplicate:'有重複庫存編碼，暫停更新。',warehouse:'倉庫範圍不明，暫停更新。',format:'庫存欄位需要核對，暫停更新。',incomplete:'分頁不完整，保留上次資料。',remote:'大邁寶拒絕查詢，請檢查授權。'};
- let handle,busy=false;
- const button=node(panel.querySelector('.bar'),'button',demo?'讀取最新結果':'連結同步檔');
- const fmt=ts=>new Date(ts).toLocaleString('zh-TW',{hour12:false});
- function receive(data){
-  try{
-   check(Number.isSafeInteger(data.checked)&&data.checked<Date.now()+300000,'無效的同步時間');
-   const stale=Date.now()-data.checked>35*60000;
-   const prefix=(stale?'同步已逾時 · ':'')+'最近查詢 '+fmt(data.checked)+'　';
-   if(!window.muroSession())return;
-   if(document.querySelector('dialog[open]')){note.textContent='編輯完成後將重新讀取同步資料。';return}
-   if(!data.rows?.length){note.textContent=prefix+(messages[data.status]||'無有效庫存資料，保留原值。');return}
-   check(Array.isArray(data.rows)&&Number.isSafeInteger(data.at)&&data.at<=data.checked,'請確認同步檔格式');
-   const cacheKey=key+':dmbTime',last=Number(localStorage.getItem(cacheKey)||0);
-   check(data.at>=last,'同步檔比本機紀錄舊，已保留目前資料。');
-   const gifts=new Set(rows.filter(x=>x.kind==='gift').map(x=>x.sku.toUpperCase()));
-   const mapped=new Map();let skipped=0;
-   for(const item of data.rows){
-    const id=item.sku.trim().toUpperCase();
-    check(id&&!mapped.has(id),'庫存編碼重複，已保留原資料。');
-    if(gifts.has(id)){skipped++;continue}
-    mapped.set(id,item);
-   }
-   const count=rows.filter(r=>r.kind==='sale'&&mapped.has(r.sku.toUpperCase())).length;const unmatched=mapped.size-count;
-   const unlisted=rows.filter(r=>r.kind==='sale'&&!mapped.has(r.sku.toUpperCase())).length;
-   if(data.at>last){
-    const merge=(base,item)=>{
-     const state=getResult(base.sku);
-     if(!base.dmb&&state&&base.qty>0&&item.qty===0)return base;
-     return {...base,qty:item.qty,available:item.available,warehouse:item.warehouse,imported:data.at,dmb:true};
-    };
-    const next=rows.map(r=>{
-     const id=r.sku.toUpperCase(),item=mapped.get(id);
-     if(!item||r.kind!=='sale')return r;
-     mapped.delete(id);return merge(r,item);
-    });
-    // Only an existing manually added sale SKU may be updated by the warehouse.
-    if(count)save(next);
-    localStorage.setItem(cacheKey,String(data.at));
-   }
-   note.textContent=prefix+(data.status==='ok'?'':' '+(messages[data.status]||'查詢異常')+' 上次成功 '+fmt(data.at)+' · ')+count+' 個出貨 SKU'+(unmatched?' · '+unmatched+' 個新編碼待手動新增':'')+(skipped?' · '+skipped+' 個編碼與贈品相同，未同步':'')+(unlisted?' · '+unlisted+' 個本機 SKU 未更新，保留原值':'');
-  }catch(e){note.textContent='同步暫停 · '+e.message}
- }
- async function read(){
-  if(busy||document.hidden||!window.muroSession())return;
-  busy=true;
-  try{
-   if(demo){
-    await new Promise((resolve,reject)=>{
-     const script=document.createElement('script');
-     let received=false;
-     window.muroDmbReceive=data=>{received=true;receive(data)};
-     script.onload=()=>{script.remove();received?resolve():reject()};
-     script.onerror=()=>{script.remove();reject()};
-     script.src='./dmb-live.js?t='+Date.now();document.head.append(script);
-    });
-   }else{
-    handle??=await restoreHandle('大邁寶同步.json');
-    if(handle){receive(JSON.parse(await (await handle.getFile()).text()))}
-   else note.textContent='請選擇這台電腦的「大邁寶同步.json」。頁面開啟期間會自動讀取更新。';}
-  }catch{note.textContent='未讀到同步檔，已保留原庫存。請確認本機同步程式與檔案位置。'}
-  finally{busy=false}
- }
- button.onclick=async()=>{
-  if(!demo){
-   try{
-    if(!window.showOpenFilePicker)throw Error();
-    [handle]=await window.showOpenFilePicker({types:[{description:'大邁寶同步.json',accept:{'application/json':['.json']}}]});
-    if(handle.name!=='大邁寶同步.json'){handle=null;note.textContent='請選擇「大邁寶同步.json」。';return}
-    await fileAccess(handle.name,handle);
-   }catch(e){if(e.name!=='AbortError')note.textContent='請使用電腦版 Chrome 開啟，並允許選取同步檔。';return}
-  }
-  read()
- };
- setInterval(read,60000);document.addEventListener('visibilitychange',read);
- addEventListener('muro-workspace-shown',read);read();
+draw();sync();readGifts();
+function poll(){
+ if(document.hidden||window.frameElement?.hidden)return;
+ if(!pending&&Date.now()-lastRead>60000)sync();
+ if(active==='gift'&&Date.now()-giftTime>300000)readGifts();
 }
-if(!tw&&$('#sourceName'))enableDmb();
-if($('#sourceName'))enableGiftRefresh();
+setInterval(poll,90000);addEventListener('muro-workspace-shown',poll);document.addEventListener('visibilitychange',poll);
 })();

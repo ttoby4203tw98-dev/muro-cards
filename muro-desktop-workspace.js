@@ -79,7 +79,7 @@ function mount(){
 function makeFrame(id){
  const host=el(workspace,'section',null,'muro-workspace-pane');host.hidden=true;
  const label=defs.find(d=>d[0]===id)[1],status=el(host,'div','載入'+label+'…','muro-workspace-status');status.setAttribute('role','status');
- const iframe=el(host,'iframe',null,'muro-workspace-frame');iframe.title=label;iframe.dataset.muroWorkspace='1';iframe.referrerPolicy='same-origin';iframe.src=path(id)+'?muro_embed=1&v=selection2';
+ const iframe=el(host,'iframe',null,'muro-workspace-frame');iframe.title=label;iframe.dataset.muroWorkspace='1';iframe.referrerPolicy='same-origin';iframe.src=path(id)+'?muro_embed=1&v=cloud1';
  const record={id,host,status,iframe,doc:null,ready:false};frames.set(id,record);
  iframe.addEventListener('load',()=>inspect(record));return record
 }
