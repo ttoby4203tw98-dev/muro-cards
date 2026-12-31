@@ -84,7 +84,7 @@
   .prog .rf:disabled{opacity:.5}
 </style>
 <link rel="stylesheet" href="muro-learn.css?v=cloud2"><link rel="stylesheet" href="muro-desktop.css?v=3" media="(min-width:900px) and (min-height:541px), (min-width:900px) and (pointer:fine)">
-<script src="qc-alerts.js?v=3"></script>
+<script src="qc-alerts.js?v=7"></script>
 <script defer src="muro-desktop-workspace.js?v=mobile12-stock6"></script>
 </head>
 
@@ -169,7 +169,7 @@
       <div class="arrow">›</div>
     </a>
     <div id="muro-round" hidden></div>
-    <a class="card" href="work-log.html?v=pick6">
+    <a class="card" href="work-log.html?v=pick7">
       <div class="ico c4" aria-hidden="true">📋</div>
       <div><b>工作日誌</b><small id="home-work-status">主播備播・直播流程・複盤</small></div>
       <div class="arrow">›</div>
@@ -557,13 +557,18 @@ async function renderHome(data){
  const brand=portal.querySelector('.brand');
  btn(brand,'登出 MURO',logout,'muro-signout');
  portal.querySelector('.hero p').textContent='團隊工作台｜'+(data.me.admin?'思維':data.me.name);
+ if(!data.me.admin||!(window.muroUser.same('思維')||window.muroUser.same('思维'))){
+  const entry=document.createElement('a');entry.className='card';entry.href='./work-log.html?v=pick7&open=selection';
+  entry.innerHTML='<div class="ico c4">📦</div><div><b>選品池</b><small>加入商品 · 試穿審核</small></div><div class="arrow">›</div>';
+  portal.querySelector('a[href^="work-log.html"]').after(entry)
+ }
  if(data.me.admin){
   const owner=document.createElement('a');
   owner.className='card';owner.id='siwei';owner.href='#siwei/approvals';
   owner.innerHTML='<div class="ico c3" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="#94642f" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 5 9 9 10 5-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/></svg></div><div><b>思維專用</b><small>登入設定 · 資料確認</small></div><span id="owner-count" class="badge" hidden></span><div class="arrow">›</div>';
   portal.querySelector('a[href^="punch.html"]').before(owner);badge(data);
   if(window.muroUser.same('思維')||window.muroUser.same('思维')){
-   const qc=document.createElement('a');qc.className='card';qc.href='./work-log.html?v=pick6&open=selection';
+   const qc=document.createElement('a');qc.className='card';qc.href='./work-log.html?v=pick7&open=selection';
    qc.innerHTML='<div class="ico c4">📦</div><div><b>選品與到貨初審</b><small role="status">1688 物流追蹤與到貨初審</small></div><div class="arrow">›</div>';
    owner.before(qc);window.MuroAlerts?.start(qc.querySelector('small'));
   }

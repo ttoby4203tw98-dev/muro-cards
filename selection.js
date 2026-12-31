@@ -16,15 +16,23 @@ let cache,loading;
 function dashboard(root,sample=false,api=request){
  const wrap=add(root,'div','','sel-board');
  const nav=add(wrap,'div','','sel-nav'),panel=add(wrap,'div');
- let page=sample?'直播樣品':'選品總覽',seq=0;
- const tabs=sample?[page,'1688 品控']:[page,'受眾與藍海','訂製審核','1688 品控'];
+ const live=!sample&&api===request&&!!window.poolBoard;
+ const owner=!live||(account.admin&&(account.same('思維')||account.same('思维')));
+ let page=live?'選品池':sample?'直播樣品':'選品總覽',seq=0;
+ const tabs=live?['選品池','試穿審核','選品總覽']:sample?[page,'1688 品控']:[page,'受眾與藍海','訂製審核','1688 品控'];
  for(const name of tabs)button(nav,name,()=>open(name)).dataset.page=name;
  if(api===request)window.MuroAlerts?.update();
- button(nav,'重新整理',()=>open(page,true));
+ const refresh=button(nav,live?'↻':'重新整理',()=>open(page,true));refresh.setAttribute('aria-label','重新整理');
+ if(live&&owner){
+  const tools=add(wrap,'details','','pool-tools');add(tools,'summary','其他工具');
+  for(const n of ['1688 品控','受眾與藍海','訂製審核'])button(tools,n,()=>{tools.open=false;open(n)}).dataset.page=n
+ }
  function open(name,reload=false){
   const ticket=++seq;page=name;
   for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.page===name));
   panel.replaceChildren();add(panel,'p','讀取中…');
+  if(live&&tabs.slice(0,2).includes(name)){panel.replaceChildren();window.poolBoard(panel,api,name==='試穿審核',open,nav);return}
+  if(!owner){panel.replaceChildren();const a=add(panel,'a','查看商品庫選品總覽 ↗');a.href='https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit#gid=1117248827';a.target='_blank';a.rel='noopener noreferrer';return}
   if(name==='1688 品控'){window.MuroQC(panel,api,api!==request&&!window.qcConnected);return}
   if(name==='訂製審核'){projects(panel,api,()=>ticket===seq);return}
   if(reload||!cache||Date.now()-cache.at>300000){
@@ -34,8 +42,8 @@ function dashboard(root,sample=false,api=request){
    if(ticket!==seq)return;
    panel.replaceChildren();
    if(sample)samples(panel,d);
-   else if(name===tabs[0])overview(panel,d);
-   else audience(panel,d,n=>{page=tabs[2];++seq;for(const b of nav.children)b.setAttribute('aria-pressed',String(b.textContent===page));const id=seq;projects(panel,api,()=>seq===id,n)});
+   else if(name==='選品總覽')overview(panel,d);
+   else audience(panel,d,n=>{page='訂製審核';++seq;for(const b of nav.children)b.setAttribute('aria-pressed',String(b.textContent===page));const id=seq;projects(panel,api,()=>seq===id,n)});
    add(panel,'small','商品庫讀取時間　'+d.asof.slice(0,16).replace('T',' '));
   }).catch(()=>{if(ticket===seq)panel.textContent='商品庫暫時無法讀取。請確認本機數據服務後重新整理，可從下方連結查看原表。'})
  }
@@ -43,7 +51,7 @@ function dashboard(root,sample=false,api=request){
  if(!sample&&api===request){
   const timer=setInterval(async()=>{
    if(!wrap.isConnected){clearInterval(timer);return}
-   if(document.hidden||page!==tabs[0]||!wrap.getClientRects().length||loading)return;
+   if(document.hidden||page!=='選品總覽'||!wrap.getClientRects().length||loading)return;
    const current=seq;
    try{
     const data=await api('selection');

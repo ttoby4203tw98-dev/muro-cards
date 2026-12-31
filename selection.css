@@ -59,3 +59,16 @@ nav:has(#samples-tab){flex-wrap:wrap}
 .sel-board .level-check{color:#846423}
 .sel-board .cut-list .cut-ids{padding:6px 10px;background:#fbf6ee;margin:0}
 @media(max-width:450px){.sel-board .strength-row{font-size:12px;grid-template-columns:1.55fr 1fr 1fr;padding:9px 2px;gap:2px}}
+
+main.pool-visible>:is(#staff,#manager){display:none!important}
+.sel-board .pool-card,.sel-board .pool-add{background:white;border:1px solid #eadbdc;border-radius:14px;padding:14px;margin:12px 0}
+.sel-board .pool-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+.sel-board .pool-line a{font-size:17px;font-weight:700;color:#582e42}
+.sel-board .pool-line b{font-size:13px;background:#f8ecee;padding:4px 10px;color:#823f58;border-radius:20px}
+.sel-board .pool-primary{background:#602e45;color:white}
+.sel-board .pool-fit{padding:8px 0;border-bottom:1px solid #f3ebeb}
+.sel-board .pool-msg{color:#963f4d}
+.sel-board .pool-tools{margin-top:20px;font-size:13px}
+.sel-board .pool-add summary{font-weight:700}
+.sel-board .pool-card :is(input,select),.sel-board .pool-add input{display:block;width:100%;min-width:0;margin:8px 0;padding:10px}
+@media(max-width:480px){.sel-board .sel-nav button{font-size:13px;padding:6px;margin:0}}

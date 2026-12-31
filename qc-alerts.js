@@ -4,12 +4,15 @@
  function render(){
   const key='muro-qc-v1:'+window.muroUser.id;
   const local=JSON.parse(localStorage.getItem(key)||'[]');
+  const reviewed=JSON.parse(localStorage.getItem('pool-reviewed:'+window.muroUser.id)||'[]');
   const due=Object.entries(last).filter(([id,o])=>{
-   if(!o.arrived||/退款|关闭|取消/.test(o.status))return false;
+   if(reviewed.includes(id)||!o.arrived||/退款|关闭|取消/.test(o.status))return false;
    const rows=local.filter(r=>r.number===id);
    return !rows.length||rows.some(r=>!r.qc)
   });
   const count=due.length;
+  const linked=JSON.parse(localStorage.getItem('pool-linked:'+window.muroUser.id)||'[]');
+  const path=due.some(([id])=>linked.includes(id))?'trial':'qc';
   const text=count?' · '+count+' 單待初審':'';
   const tab=document.getElementById('selection-tab');
   if(tab&&tab.textContent!=='選品'+text)tab.textContent='選品'+text;
@@ -17,7 +20,7 @@
   if(badge&&badge.textContent!=='1688 品控'+text)badge.textContent='1688 品控'+text;
   if(node){
    const link=node.closest('a');
-   if(link)link.setAttribute('href','./work-log.html?v=pick6&open='+(count?'qc':'selection'));
+   if(link)link.setAttribute('href','./work-log.html?v=pick7&open='+(count?path:'selection'));
    node.textContent=count?count+' 單到貨待初審，點此核對商品':Object.values(last).some(r=>r.error)?'部分訂單尚未同步，點此查看':'1688 物流追蹤與到貨初審';
    node.style.color=count?'#a62745':'';
   }

@@ -141,10 +141,23 @@ if(selectionOwner&&tab&&!tab.disabled){
  sync();
  window.MuroAlerts?.start();
  const landing=new URLSearchParams(location.search).get('open');
- if(['selection','qc'].includes(landing)){
+ if(['selection','qc','trial'].includes(landing)){
   switchMode('selection');
   if(landing==='qc')document.querySelector('#selection-board [data-page="1688 品控"]')?.click();
+  if(landing==='trial')document.querySelector('#selection-board [data-page="試穿審核"]')?.click();
  }
+}
+if(!selectionOwner&&tab){
+ const nav=tab.parentElement,main=nav.closest('main'),b=document.createElement('button'),zone=document.createElement('section');
+ b.type='button';b.id='selection-tab';b.textContent='選品';b.setAttribute('aria-pressed','false');nav.append(b);
+ zone.id='pool-zone';zone.hidden=true;nav.after(zone);
+ nav.addEventListener('click',e=>{
+  const active=e.target.closest('button')===b;
+  if(!active&&zone.hidden)return;
+  main.classList.toggle('pool-visible',active);zone.hidden=!active;b.setAttribute('aria-pressed',String(active));
+  zone.replaceChildren();if(active)window.MuroSelection(zone)
+ },true);
+ if(new URLSearchParams(location.search).get('open')==='selection')b.click()
 }
 // Separate the manager's existing selection logs from operational history without moving data.
 if(account.admin){
