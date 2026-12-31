@@ -109,7 +109,7 @@
 <div class="wrap">
   <div class="card">
     <div class="flabel">打卡人員</div>
-    <div class="optrow" id="whoRow"></div>
+    <div class="optrow" id="whoRow"></div><p id="assignedSite" class="manager-note" aria-live="polite"></p>
     <div class="btnrow">
       <button type="button" class="punch b-in" id="btnIn">打卡</button>
     </div>
@@ -148,7 +148,8 @@
   <a class="learn-owner" target="_blank" rel="noopener noreferrer" href="https://script.google.com/macros/s/AKfycbw5zcSi_Rr--sOMCdotoj4UYyXocUnI-8ufCd_kQxtgbdYoDs2m8EVlVXNKZVOHU73kjg/exec">🔒 今日答題管理・本人專用 ↗</a>
   <div class="admin-actions" aria-label="管理選項">
     <button type="button" class="fopt" id="personOptions">管理姓名</button>
-    <button type="button" class="fopt" id="manageAttendance">管理編輯</button>
+    <button type="button" class="fopt" id="manageAttendance">管理時段</button>
+    <a class="fopt" href="team.html#siwei/attendance">打卡設定</a>
   </div>
   <footer><a href="team.html">← 回團隊首頁</a></footer>
 </div>
@@ -252,6 +253,11 @@ setInterval(tick,1000);tick();
 function buildWho(){
   var r=document.getElementById('whoRow');r.innerHTML='';
   who=PEOPLE.find(n=>window.muroUser.same(n)||window.muroUser.same(personLabel(n)))||null;
+  if(who!==siteMember){
+    siteMember=who;
+    document.getElementById('assignedSite').textContent=who?'正在確認打卡地點…':'';
+    if(who)loadSite(who).catch(function(){if(siteMember===who)document.getElementById('assignedSite').textContent='打卡時將重新確認地點';});
+  }
   r.textContent=who?personLabel(who):'登入姓名尚未對應打卡名冊，請主管確認工作姓名。';
 }
 function hideMsg(){
@@ -311,17 +317,29 @@ function gcj(lat,lng){
 function dist(a,b){var R=6371000,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t;
   var h=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)*Math.sin(dn/2);
   return 2*R*Math.asin(Math.sqrt(h));}
+var siteMember=null,siteSeq=0;
+async function loadSite(name){
+  var seq=++siteSeq;
+  var res=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'attendanceSite',name:name}),signal:AbortSignal.timeout(15000)});
+  var data=await res.json();
+  if(!data.ok||!['TW','SZ'].includes(data.site)||name!==who||seq!==siteSeq)throw Error();
+  var label=data.site==='TW'?'台灣・台北內湖':'深圳';
+  document.getElementById('assignedSite').textContent='打卡地點　'+label+'（300 公尺內）';
+  return {label:label,tw:data.site==='TW'};
+}
 function checkPlace(ok){
   var button=document.getElementById('btnIn');
   if(!navigator.geolocation){showMsg('bad','這個瀏覽器無法定位，請用手機瀏覽器開啟打卡頁。');return;}
   button.disabled=true;
   showMsg('warn','定位中…跳出提示時，請點「允許」。');
-  navigator.geolocation.getCurrentPosition(function(position){
+  navigator.geolocation.getCurrentPosition(async function(position){
     var place={lat:position.coords.latitude,lng:position.coords.longitude};
-    var distance=Math.min(dist(place,OFFICE),dist(place,gcj(OFFICE.lat,OFFICE.lng)));
+    var site;
+    try{site=await loadSite(who);}catch(e){button.disabled=false;showMsg('bad','無法確認打卡地點，請重新整理後再試。');return;}
+    var distance=site.tw?dist(place,{lat:25.0595222,lng:121.5892672}):Math.min(dist(place,OFFICE),dist(place,gcj(OFFICE.lat,OFFICE.lng)));
     button.disabled=false;button.textContent='打卡';
     if(distance<=RADIUS)ok(place);
-    else showMsg('bad','📍 你目前離公司約 '+(distance>=1000?(distance/1000).toFixed(1)+' 公里':Math.round(distance)+' 公尺')+'，請到公司再打卡');
+    else showMsg('bad','📍 你目前離'+site.label+'據點約 '+(distance>=1000?(distance/1000).toFixed(1)+' 公里':Math.round(distance)+' 公尺')+'，請到指定據點再打卡');
   },function(error){
     button.disabled=false;button.textContent='重試打卡';
     if(error.code!==1){showMsg('bad','暫時取不到位置，請靠近窗邊後重試。');return;}
@@ -333,7 +351,7 @@ function punch(){
   if(!who){showMsg('warn','先選一下你是誰再打卡喔');return;}
   var selected=who;
   checkPlace(function(place){
-    if(PEOPLE.indexOf(selected)>-1)doPunch(selected,place);
+    if(who===selected&amp;&amp;PEOPLE.indexOf(selected)>-1)doPunch(selected,place);
     else showMsg('warn','名單已更新，請重新選姓名');
   });
 }
@@ -348,7 +366,7 @@ function doPunch(selected,place){
   .then(function(t){
     if(t.indexOf('ok')===0){showMsg('good','✅ '+personLabel(selected)+'　打卡成功　'+t.slice(3));}
     else if(t.indexOf('dup')===0){showMsg('warn','⚠️ '+personLabel(selected)+' 今天已經打過卡了（'+t.slice(4)+'）');}
-    else if(t==='outside'){showMsg('bad','定位不在公司範圍內，請到公司再打卡');}
+    else if(t==='outside'){showMsg('bad','不在指定據點範圍內，請確認打卡設定後重試。');}
     else if(t==='notmember'){showMsg('warn','名單已更新，請重新整理後再選姓名');}
     else if(t==='off'){showMsg('good',personLabel(selected)+' 今天行事曆有休假，不用打卡。');}
     else{showMsg('bad','打卡失敗，請再試一次');}
@@ -368,6 +386,7 @@ function doPunch(selected,place){
 document.getElementById('btnIn').onclick=punch;
 
 (function setupAttendanceManager(){
+  if(!window.muroUser.admin){document.querySelector('.admin-actions').hidden=true;document.querySelector('.admin-actions').style.display='none';return;}
   function element(id){return document.getElementById(id);}
   var dialog=element('attendanceManager'),editor=element('managerEditor');
   var list=element('managerPeople'),status=element('managerStatus');
@@ -423,7 +442,7 @@ document.getElementById('btnIn').onclick=punch;
   var schedules=Object.create(null),members=[],session='',version=0,busy=false;
   function request(payload){
     return fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
-      body:JSON.stringify(payload)}).then(function(response){
+      body:JSON.stringify({...payload,managerToken:localStorage.getItem("muro-team-google-approval-v1")})}).then(function(response){
         if(!response.ok)throw new Error('目前無法連線，請稍後再試。');
         return response.json().catch(function(){throw new Error('班表管理服務尚未啟用。');});
       }).then(function(data){if(!data.ok)throw new Error(data.message);return data;});

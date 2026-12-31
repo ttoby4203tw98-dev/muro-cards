@@ -138,7 +138,11 @@
 .muro-summary .sys-banner button{padding:6px 12px;background:#fff;color:#532a40}.muro-summary button:disabled{opacity:.55;cursor:wait}
 .muro-summary .report-head>div{margin-top:6px;font-size:14px}
 .owner-title{margin:16px 0;font-size:26px}
-.owner-tabs{display:flex;border-bottom:1px solid #ded0d6;margin-bottom:16px}
+.attendance-person{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;border-bottom:1px solid #efdfd8;padding:12px 0}
+.attendance-person input,.attendance-person select{box-sizing:border-box;min-width:0;width:100%;font:inherit;border:1px solid #decac7;background:white;color:#452a38;border-radius:10px;padding:9px}
+.attendance-person strong{overflow-wrap:anywhere}
+@media(max-width:540px){.attendance-person{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.attendance-person strong{grid-column:1/-1}.owner-tabs a{padding-inline:9px!important}}
+.owner-tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid #ded0d6;margin-bottom:16px}
 .owner-tabs a{background:transparent;color:#552c40;font-weight:700;border:0;border-radius:0;padding:10px 16px;border-bottom:3px solid #552c40}
 
 }
@@ -292,6 +296,7 @@
   window.addEventListener('storage',refreshWorkReminder);
 </script>
 <script src="learn-google.js?v=host1230"></script></template>
+<script src="muro-options.js?v=shifts1"></script>
 <script>(()=>{const roles = {host:'主播',control:'中控',assistant:'運營'};
 
 const states={new:'尚未綁定',pending:'待審核',active:'已開通',rejected:'未通過',disabled:'已停權',released:'已解除綁定'};
@@ -702,9 +707,10 @@ async function refresh(){
  if(turn!==screen)return;
  const {me,users,audit}=data;identity=me;
  notice('');view.replaceChildren();
+ const attendance=location.hash==='#siwei/attendance';
  const jobs=location.hash==='#siwei/jobs';
  const report=location.hash==='#siwei/data';
- const approval=me?.admin&&me.state==='active'&&(report||jobs||location.hash==='#siwei/approvals');
+ const approval=me?.admin&&me.state==='active'&&(attendance||report||jobs||location.hash==='#siwei/approvals');
  if(me?.admin&&data.catalog){
   for(const k of Object.keys(roles))delete roles[k];
   for(const j of data.catalog.list)roles[j.id]=opsOldName(j.name)&&j.rights?.includes('assistant')?'運營':j.name;
@@ -724,7 +730,9 @@ async function refresh(){
   const main=el(view,'nav','','owner-tabs');
   const settings=el(main,'a','登入設定');settings.href='#siwei/approvals';
   const stats=el(main,'a','數據');stats.href='#siwei/data';
-  (report?stats:settings).setAttribute('aria-current','page');
+  const punchTab=el(main,'a','打卡設定');punchTab.href='#siwei/attendance';
+  (attendance?punchTab:report?stats:settings).setAttribute('aria-current','page');
+  if(attendance){document.title='思維專用 · 打卡設定';await attendancePanel();return}
   if(report){document.title='思維專用 · 每日資料確認';await showReport(view);return}
   const tabs=el(view,'nav','','owner-tabs owner-sub');
   const tab=el(tabs,'a','登入審核');tab.href='#siwei/approvals';const editor=el(tabs,'a','職務設定');editor.href='#siwei/jobs';
@@ -739,6 +747,53 @@ async function refresh(){
  el(head,'p',me.state==='pending'?'申請已送出，主管核准後即可進入暮若首頁。':'請聯絡主管確認工作身分。');
  if(me.state==='rejected')btn(head,'重新申請',()=>changeUser(me,'apply',{name:me.name}));
  else btn(head,'重新查詢狀態',refresh);
+}
+let attendanceMenu;
+async function attendancePanel(){
+ const box=el(view,'section'),url='https://script.google.com/macros/s/AKfycbxujluuIzHbqtxJJtssliT1bOiU8Q8J0NWhAbYJzGTueqUWaEKFhzraBMapcGLBq95QMg/exec';
+ el(box,'h2','打卡設定');
+ el(box,'p','每人限一個據點，打卡範圍為 300 公尺。未指定時沿用深圳。','muted');
+ el(box,'p','深圳　雁田天安數碼城　｜　台灣　臺北市內湖區新明路 108 號 14 樓','muted');
+ const form=el(box,'form'),msg=el(box,'p','載入班表中…','muted');
+ msg.setAttribute('role','status');
+ async function request(payload){
+  const managerToken=window.muroSession?.();
+  if(!managerToken)throw Error('請重新登入主管帳號。');
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...payload,managerToken}),signal:AbortSignal.timeout(25000)});
+  const result=await res.json();
+  if(!result.ok||!result.sites)throw Error(result.message||'請重新載入打卡設定。');
+  return result;
+ }
+ try{
+  attendanceMenu??=MuroOptions.connect({csv:'https://docs.google.com/spreadsheets/d/1SsIRULQjX5dQJgnEzfijQuZV5lfJKHmwHy2CJvG_XwE/gviz/tq?tqx=out:csv',script:url});
+  const [data]=await Promise.all([request({action:'attendanceManagerLogin'}),attendanceMenu.load()]);
+  if(!box.isConnected)return;
+  let current=data,busy=false;
+  const rows=data.members.map(member=>{
+   const name=attendanceMenu.label('person',member),row=el(form,'div','','attendance-person');
+   el(row,'strong',name);
+   const time=el(el(row,'label','上班時間'),'input');time.type='time';time.value=data.schedules[member]?.start||'';
+   time.setAttribute('aria-label',name+' 上班時間');
+   const site=el(el(row,'label','打卡地點'),'select');
+   site.setAttribute('aria-label',name+' 打卡地點');
+   site.add(new Option('深圳','SZ'));site.add(new Option('台灣','TW'));site.value=data.sites[member]||'SZ';
+   return {member,time,site};
+  });
+  el(form,'p','時間留空仍可打卡，不計遲到。行事曆休假日免打卡。','muted');
+  const save=el(form,'button','儲存設定','primary');save.type='submit';save.disabled=true;msg.textContent='';
+  const changes=()=>rows.filter(({member,time,site})=>time.value!==(current.schedules[member]?.start||'')||site.value!==(current.sites[member]||'SZ')).map(({member,time,site})=>({member,schedule:time.value?{start:time.value}:null,site:site.value}));
+  form.oninput=form.onchange=()=>{save.disabled=busy||!changes().length;msg.textContent=''};
+  form.onsubmit=async e=>{
+   e.preventDefault();const updates=changes();if(busy||!updates.length)return;
+   busy=true;for(const c of form.elements)c.disabled=true;
+   msg.textContent='正在儲存…';
+   try{
+    current=await request({action:'attendanceManagerSave',version:current.version,session:data.session,changes:updates});
+    msg.textContent='已儲存 '+updates.length+' 人的打卡設定。';
+   }catch(e){msg.textContent=e.message||'儲存失敗，請重新整理。'}
+   finally{busy=false;for(const c of form.elements)c.disabled=false;save.disabled=!changes().length}
+  };
+ }catch(e){msg.textContent='載入失敗，請按「更新名單」重試。'+e.message}
 }
 async function checkStatus(){
  if(document.hidden||!identity||statusBusy)return;
