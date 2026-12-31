@@ -181,7 +181,37 @@ async function sync(){
   }
  }catch(e){lock('讀取失敗，請重新同步或登入 · '+e.message,false)}
 }
+function purchaseUrl(value){
+ if(typeof value!=='string'||value.length>4096||!/^https?:\/\//i.test(value))return '';
+ try{const u=new URL(value);return u.hostname&&!u.username&&!u.password?u.href:''}catch{return ''}
+}
+function readPurchase(el){
+ const value=el.value.trim();
+ check(!value||purchaseUrl(value),'請輸入完整的 https:// 或 http:// 商品連結，不要包含帳號密碼。');
+ return value;
+}
+function purchaseControls(root,base,group){
+ const url=purchaseUrl(base.buyUrl);
+ const bar=node(root,'small','','giftLinks');
+ if(url){
+  const link=giftLink(bar,'前往叫貨 ↗',url);
+  link.title=new URL(url).hostname;link.style.fontWeight='bold';
+ }
+ const change=node(bar,'button',url?'編輯連結':'＋ 購買連結');
+ change.onclick=()=>{
+  const dialog=$('#purchaseEditor'),input=$('#editUrl');
+  $('#purchaseCode').textContent=[parts(base).product,base.title].filter(Boolean).join(' · ');
+  input.value=url?base.buyUrl:'';
+  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();attempt(()=>{
+   const buyUrl=readPurchase(input);
+   save(rows.map(r=>groupKey(r)===group?{...r,buyUrl}:r));dialog.close();
+  })};
+  dialog.showModal();input.focus();
+ };
+}
 function save(next){
+ const links=new Map(rows.filter(r=>r.buyUrl).map(r=>[groupKey(r),r.buyUrl]));
+ next=next.map(r=>r.buyUrl===undefined&&links.has(groupKey(r))?{...r,buyUrl:links.get(groupKey(r))}:r);
  for(const r of next)for(const k of ['product','color','size'])check(r[k]===undefined||typeof r[k]==='string'&&r[k].length<=120,'貨號、顏色或尺碼格式錯誤');
  check(rev>=0&&!busy&&!pending,'請先完成雲端同步');
  const used=new Set(next.filter(r=>!r.header).map(groupKey));
@@ -226,12 +256,12 @@ function newProduct(catalog){
  pf.reset();preview();gp.replaceChildren(...Array.from(picker.options,o=>o.cloneNode(true)));gp.parentElement.hidden=!catalog;
  productDialog.showModal();if(catalog)gp.focus();else pc.focus();
 }
-gp.onchange=()=>{const g=gifts.get(gp.value);pc.value=g?.sku||'';pn.value=g?giftTitle(g).slice(0,180):'';price.value=g?giftCost(g)??'':'';preview()};
+gp.onchange=()=>{const g=gifts.get(gp.value);pc.value=g?.sku||'';$('#buyUrl').value=/^\d+$/.test(g?.offer)?'https://detail.1688.com/offer/'+g.offer+'.html':'';pn.value=g?giftTitle(g).slice(0,180):'';price.value=g?giftCost(g)??'':'';preview()};
 chooseGift.onclick=()=>newProduct(true);
 pf.onsubmit=e=>{e.preventDefault();attempt(()=>{
  const product=pc.value.trim(),g=gifts.get(gp.value);
  check(product&&(!g||product===g.sku),'請確認貨號');
- const r={...blank(),header:true,sku:'@'+product,product,title:pn.value.trim(),giftCode:g?.sku,lead:pd.value===''?null:pd.valueAsNumber,cost:price.value===''?null:price.valueAsNumber};
+ const r={...blank(),header:true,sku:'@'+product,product,title:pn.value.trim(),buyUrl:readPurchase($('#buyUrl')),giftCode:g?.sku,lead:pd.value===''?null:pd.valueAsNumber,cost:price.value===''?null:price.valueAsNumber};
  check(!rows.some(x=>groupKey(x)===groupKey(r)),'此貨號已存在，請展開新增 SKU');
  $('#search').value='';$('#filter').value='all';expanded.add(groupKey(r));save([r,...rows]);productDialog.close();
 })};
@@ -350,6 +380,7 @@ function drawCategory(all){const rows=all.filter(r=>!r.header);
   const v=col(worth(items));if(items.some(missing))node(v,'small','缺成本');
   const ops=col('');
   node(ops,'button','＋ 新增 SKU').onclick=()=>{expanded.add(k);edit(null,base)};
+  purchaseControls(firstCol,base,k);
   if(base.header)node(ops,'button','移除').onclick=()=>attempt(()=>{if(confirm('移除空貨號 '+product+'？'))save(allRows().filter(x=>x!==base))});
   if(!open)continue;
   for(const r of items){
