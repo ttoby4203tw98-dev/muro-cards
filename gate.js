@@ -75,7 +75,7 @@ if(!source||!token){
  home();return;
 }
 const status=document.getElementById('muro-status');
-const ownerOnly=/\/(finance|boss)\.html$/i.test(location.pathname);
+const ownerOnly=/\/(finance|boss|shenzhen|taiwan)\.html$/i.test(location.pathname);
 let memberRev,loaded=false,busy=false,lastVerified=0;
 async function verify(){
  if(busy)return;
@@ -113,7 +113,7 @@ async function verify(){
   document.close();
   // Presentation only: the same protected page adapts to the viewport.
   const layoutPath=location.pathname.split('/').pop().replace(/\.html$/i,'');
-  if(['punch','calendar','shipping','muro-hub','sop','work-log'].includes(layoutPath)){
+  if(['taiwan','shenzhen','punch','calendar','shipping','muro-hub','sop','work-log'].includes(layoutPath)){
    document.documentElement.setAttribute('data-muro-layout',layoutPath);
    const embedded=window.top!==window&&window.frameElement?.dataset?.muroWorkspace==='1';
    if(embedded)document.documentElement.setAttribute('data-muro-embed',layoutPath);
@@ -121,7 +121,7 @@ async function verify(){
    layoutStyle.rel='stylesheet';layoutStyle.href='muro-desktop.css?v=3';layoutStyle.media=embedded?'all':'(min-width:900px)';
    document.head.append(layoutStyle);
    if(embedded)window.parent.postMessage({type:'muro-embedded-ready'},location.origin);
-   else{const desktopNav=document.createElement('script');desktopNav.src='muro-desktop-nav.js?v=3';document.head.append(desktopNav);}
+   else{const desktopNav=document.createElement('script');desktopNav.src='muro-desktop-nav.js?v=4';document.head.append(desktopNav);}
   }
 
   if(/\/(work-log|punch)\.html$/.test(location.pathname)){

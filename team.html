@@ -84,7 +84,7 @@
   .prog .rf:disabled{opacity:.5}
 </style>
 <link rel="stylesheet" href="muro-learn.css?v=cloud2"><link rel="stylesheet" href="muro-desktop.css?v=3" media="(min-width:900px)">
-<script defer src="muro-desktop-workspace.js?v=3"></script>
+<script defer src="muro-desktop-workspace.js?v=5"></script>
 </head>
 
 <body>
@@ -556,6 +556,11 @@ async function renderHome(data){
   owner.className='card';owner.id='siwei';owner.href='#siwei/approvals';
   owner.innerHTML='<div class="ico c3" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="#94642f" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 5 9 9 10 5-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/></svg></div><div><b>思維專用</b><small>登入設定 · 資料確認</small></div><span id="owner-count" class="badge" hidden></span><div class="arrow">›</div>';
   portal.querySelector('a[href^="punch.html"]').before(owner);badge(data);
+  const stock=document.createElement('a');
+  stock.href='shenzhen.html';stock.className='card';
+  stock.innerHTML='<div class="ico c5">📦</div><div><b>深圳庫存</b><small>貨值、到貨天數與叫貨提醒</small></div><div class="arrow">›</div>';
+  owner.before(stock);
+  const tw=stock.cloneNode(true);tw.href='taiwan.html';tw.querySelector('b').textContent='台灣庫存';tw.querySelector('small').textContent='BigSeller 庫存清單與叫貨提醒';stock.after(tw);
  }
  for(const src of scripts){
   if(!data.me.admin&&src.textContent.includes('muro-personal-report'))continue;

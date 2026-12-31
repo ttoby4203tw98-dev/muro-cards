@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>深圳庫存｜暮若</title><script defer src="gate.js?v=sz1"></script></head><body><p id="muro-status">正在確認管理員權限…</p><textarea hidden id="muro-source"><!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>深圳庫存｜暮若</title>
+<link rel="stylesheet" href="shenzhen.css"></head>
+<body><header><a href="team.html">暮若　／　團隊首頁</a><h1>深圳庫存</h1><div id="regions"><a href="shenzhen.html">深圳庫存</a><a href="taiwan.html">台灣庫存</a></div><span id="overall"></span></header>
+<main>
+<div class="bar"><span id="scope">僅存於本機瀏覽器，清除資料前請備份。未與雲端同步。</span><button id="backup">備份兩類</button><button id="restore">還原兩類</button><input hidden type="file" accept=".json" id="file"></div>
+<section class="platform"><div class="bar"><b id="sourceName"></b><a id="portal" target="_blank" rel="noopener noreferrer">前往平台 ↗</a><button id="link">連結庫存報表</button><button id="again" hidden>重新讀取</button><input type="file" multiple hidden id="reports" accept=".xlsx,.tsv"></div><small id="last"></small></section>
+<nav class="types" aria-label="庫存用途"><button data-kind="sale" aria-pressed="true">出貨現貨<small></small></button><button data-kind="gift" aria-pressed="false">贈品庫存<small></small></button></nav><section class="stats">
+<article>本類成本合計 · 人民幣<strong id="total"></strong><small id="missing"></small></article>
+<article>實盤件數<strong id="units"></strong><small id="counts"></small></article>
+<article>需叫貨<strong id="low"></strong><small id="limits"></small></article>
+<article>待到貨<strong id="pending"></strong><small>已叫貨、尚未填到貨日</small></article>
+</section>
+<div class="bar"><input type="search" id="search" placeholder="搜尋貨號、SKU、顏色、尺碼" aria-label="搜尋商品"><select id="filter" aria-label="篩選"><option value="all">全部商品</option><option value="low">需叫貨</option><option value="pending">待到貨</option><option value="missing">缺成本</option><option value="unknown">未盤點</option></select><button id="paste">貼上盤點表</button><button class="primary" id="add">＋ 新增商品</button></div>
+<section class="list"><table><thead><tr><th>商品 / SKU</th><th>件數 / 叫貨點</th><th>狀態</th><th>最近採購</th><th>單件成本</th><th>庫存價值</th><th>操作</th></tr></thead><tbody></tbody></table><p id="empty"></p></section>
+<p>庫存價值按實盤件數 × 單件進貨成本計算。到貨後請更新實盤件數，在途貨品不計入庫存。</p>
+</main>
+<dialog id="editor"><form><h2>商品資料</h2><label>庫存用途　<select name="kind"><option value="sale">出貨現貨</option><option value="gift">贈品庫存</option></select></label><div class="fields">
+<label>完整 SKU<input name="sku" required maxlength="100"></label><label>品名 / 貨號與規格<input name="title" maxlength="180"></label>
+<label>可用件數<input name="available" type="number" min="0" max="9999999" placeholder="留空沿用實盤件數"></label><label>實盤件數<input name="qty" type="number" min="0" max="9999999" placeholder="未盤點"></label>
+<label>叫貨點（件）<input name="limit" type="number" min="0" max="9999999" placeholder="留空不提醒"></label>
+<label>單件成本（人民幣）<input name="cost" type="number" min="0" max="999999" step=".01" placeholder="尚未填寫"></label><label>預計到貨天數<input name="lead" type="number" min="0" max="3650"></label>
+</div><h3>到貨紀錄</h3><div id="orders"></div><button type="button" id="order">＋ 記一筆叫貨</button>
+<p id="estimate"></p><div class="bar"><button id="remove" type="button">刪除商品</button><button type="button" class="cancel">取消</button><button class="primary">儲存</button></div></form></dialog>
+<dialog id="batch"><h2 id="batchTitle"></h2><p>只貼上本類商品，依「深圳現貨」格式複製A 至 H 欄，從第 7 列開始。相同 SKU 的不同庫位會合計。任一庫位未盤點，該 SKU 就列為未盤點。</p>
+<div contenteditable="plaintext-only" id="clip" role="textbox" aria-label="貼上試算表資料"></div>
+<p>僅更新貼上商品的實盤件數，請包含該商品所有庫位。原有成本與叫貨設定會保留。</p><div class="bar"><button class="cancel">取消</button><button class="primary" id="apply">檢查並匯入</button></div></dialog>
+<dialog id="mapping"><h2 id="mapTitle"></h2><p>請確認檔案只包含選定用途的商品，並核對欄位。未出現在檔案的 SKU 保留原值。</p><div class="fields" id="columns"></div><p id="note"></p><div class="bar"><button class="cancel">取消</button><button id="merge" class="primary">預覽更新</button></div></dialog>
+<script src="stock-zip.js"></script><script src="stock-reader.js"></script><script src="shenzhen.js"></script></body></html></textarea></body></html>

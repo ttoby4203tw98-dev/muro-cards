@@ -1,0 +1,23 @@
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 "Microsoft JhengHei",sans-serif;color:#472839;background:#f9f6f3;font-variant-numeric:tabular-nums}
+header{padding:24px 3%;color:white;background:linear-gradient(110deg,#492938,#784555);border-radius:0 0 22px 22px}
+a{color:inherit}html[data-muro-embed] header a{display:none}h1,h2,h3,p{margin:6px 0 12px}main{padding:8px 3% 40px}
+.bar,.fields,.stats,.dates{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:15px 0}
+.bar span,#search,.bar #remove{margin-right:auto}#search{flex:1;min-width:min(255px,100%)}article,.list,dialog,#clip{background:white;border:1px solid #ebded9;border-radius:16px}
+.stats{display:grid;grid-template-columns:1.4fr repeat(3,1fr)}article{padding:18px;overflow-wrap:anywhere}strong{display:block;font-size:clamp(22px,2vw,34px)}article:first-child{background:#512e40;color:white}article:first-child small{color:#efdcd9}
+small,p,#scope{font-size:13px;color:#796570}small,b{display:block}#low,#remove{color:#ae4517}
+input,button,select,#clip{font:inherit;padding:9px 12px;border:1px solid #dfcfd0;border-radius:9px;background:white;color:inherit;max-width:100%}
+button,select{cursor:pointer}button:hover{border-color:#673146;background:#f5e8e4}.primary{background:#562f41;color:white}.primary:hover{background:#763e57}
+.list{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:left;padding:14px;border-bottom:1px solid #f1e9e6}th{background:#fcfaf9;font-size:13px}td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:150px;max-width:270px}
+mark{background:#e3f2eb;color:#266450;padding:5px 9px;border-radius:8px;font-size:13px}.low{background:#ffecda;color:#a83d11}.pending{background:#e9eefc;color:#384e8c}.unknown{background:#f1edef;color:#745c6b}
+#empty{text-align:center;padding:42px 8px}dialog{width:min(610px,95%);padding:24px;color:inherit}dialog::backdrop{background:#2c122566}label{flex:1;min-width:40%;font-size:14px}label input{display:block;width:100%;margin-top:4px}#clip{height:180px;white-space:pre;overflow:auto}.dates{padding-top:10px;border-top:1px solid #eee}.dates small{flex:auto}.dates label{min-width:42%}dialog .bar{justify-content:flex-end;margin-bottom:0}
+@media(max-width:780px){.stats{grid-template-columns:1fr 1fr}article{padding:12px}dialog{padding:14px}input,button,select{font-size:14px;padding:9px}table,tbody,tr{display:block}thead{display:none}tr{padding:12px;border-bottom:1px solid #e4d6d1}td,td:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:none;border:0;padding:5px;flex-wrap:wrap}td:before{content:attr(data-label);color:#796570;font-size:13px}td:first-child{display:block}td:first-child:before,td:last-child:before{display:none}td:last-child button{width:100%}}
+
+.types{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+.types button{font-weight:bold;font-size:17px;padding:12px;border-radius:13px}
+.types button[aria-pressed=true]{background:#f4e5de;border:2px solid #64394c;padding:11px}
+.types small{font-size:13px;font-weight:400;color:#694355}
+#overall{font-size:16px}#editor select{margin-bottom:6px}
+#regions{display:flex;gap:10px;margin:8px 0}#regions a{border:1px solid #ffffff80;border-radius:8px;text-decoration:none;padding:5px 14px}#regions a[aria-current]{background:#fff;color:#512e40}
+.platform{padding:14px;background:white;border-radius:14px;border:1px solid #ebded9}.platform .bar{margin:0 0 6px}.platform b{margin-right:auto}#columns select{width:100%}#columns label{min-width:45%;max-width:100%}#more{margin-top:10px}
+#syncNote{margin:12px 0 6px;background:#f6eee7;padding:11px 14px;border-radius:10px;font-weight:bold;font-size:14px;overflow-wrap:anywhere}
+.giftPanel{background:#fffaf5;border-color:#e7d1bf}.giftBox{background:#fcf4ed;padding:12px 14px;border-radius:12px;margin-top:12px}.giftBox select{width:100%;min-width:0}.giftBox small{margin-top:6px}.giftLinks{display:flex;gap:12px;flex-wrap:wrap;color:#743c54;margin-top:4px}.giftPanel a{font-size:14px}.giftPanel[hidden],.platform[hidden],.giftBox[hidden]{display:none!important}

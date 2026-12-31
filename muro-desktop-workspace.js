@@ -2,8 +2,9 @@
 if(window.MuroDesktopWorkspace||window.top!==window)return;
 window.MuroDesktopWorkspace=true;
 const html=document.documentElement,media=matchMedia('(min-width:900px)'),path=p=>p+'.html';
-const defs=[['work-log','工作日誌','clipboard'],['muro-hub','MURO 智庫','book'],['calendar','行事曆','calendar'],['shipping','每日出貨','box'],['sop','售後判斷','shield']];
+const defs=[['work-log','工作日誌','clipboard'],['muro-hub','MURO 智庫','book'],['calendar','行事曆','calendar'],['shipping','每日出貨','box'],['shenzhen','深圳庫存','warehouse'],['taiwan','台灣庫存','warehouse'],['sop','售後判斷','shield']];
 const icons={
+ warehouse:'M3 21V8l9-5 9 5v13H3ZM7 21V11h10v10M7 14h10M7 17h10',
  home:'M3 11 12 3l9 8v10h-6v-6H9v6H3Z',
  clipboard:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12h8M8 16h6',
  book:'M3 5h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6v15h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3H3zM12 8v14',
@@ -18,7 +19,7 @@ function link(parent,text,href,i,selected){const a=el(parent,'a',null,'muro-side
 
 const portal=()=>document.getElementById('team-portal');
 let sidebar=null,primary=null,context=null,workspace=null,frames=new Map(),current='',who='',scheduled=false,contextKey='',contextFrame=null,contextObs=null;
-function permitted(id){return defs.some(d=>d[0]===id)&& (id!=='work-log'||window.muroUser?.admin||window.muroUser?.roles?.length>0)}
+function permitted(id){return (!['shenzhen','taiwan'].includes(id)||window.muroUser?.admin)&&defs.some(d=>d[0]===id)&& (id!=='work-log'||window.muroUser?.admin||window.muroUser?.roles?.length>0)}
 function fallback(){return permitted('work-log')?'work-log':'muro-hub'}
 function route(){const m=location.hash.match(/^#desk\/([a-z-]+)$/);return m&&permitted(m[1])?m[1]:fallback()}
 function ownerRoute(){return /^#siwei\//.test(location.hash)}
@@ -43,6 +44,22 @@ function select(id){
  history.replaceState(history.state,'','#desk/'+id);
  display(id)
 }
+function stockReminder(){
+ for(const [id,key] of [['shenzhen','muro-sz-v1:'],['taiwan','muro-tw-v1:']])updateBadge(id,key);
+}
+function updateBadge(id,key){
+ const u=window.muroUser,button=primary?.querySelector('[data-desk="'+id+'"]');
+ if(!u?.admin||!button)return;
+ const badge=button.querySelector('small')||el(button,'small','');
+ badge.style.cssText='background:#b04225;color:white;border-radius:12px;padding:1px 8px;margin-left:auto';
+ try{
+  const rows=JSON.parse(localStorage.getItem(key+u.id)||'[]');
+  const n=rows.filter(r=>r.qty!==null&&r.limit!==null&&(r.available??r.qty)<=r.limit&&!r.orders.some(o=>!o.end)).length;
+  badge.hidden=!n;badge.textContent=n||'';badge.title=n+' 個 SKU 需叫貨';
+ }catch{badge.hidden=true}
+}
+addEventListener('storage',e=>{if(/^muro-(sz|tw)-v1:/.test(e.key))stockReminder()});
+addEventListener('muro-stock-change',stockReminder);
 function mount(){
  const u=window.muroUser;
  sidebar=document.createElement('aside');sidebar.id='muro-desktop-nav';sidebar.setAttribute('aria-label','MURO 電腦版功能');
@@ -50,6 +67,7 @@ function mount(){
  primary=el(sidebar,'nav',null,'muro-side-primary');primary.setAttribute('aria-label','主要功能');
  function action(label,id,ico){const b=el(primary,'button',null,'muro-side-item');b.type='button';b.dataset.desk=id;icon(b,ico);el(b,'span',label);b.onclick=()=>select(id)}
  for(const [id,label,ico] of defs)if(permitted(id))action(label,id,ico);
+ stockReminder();
  if(u.admin)action('管理設定','owner','shield');
  context=el(sidebar,'nav',null,'muro-side-context');context.hidden=true;
  const bottom=el(sidebar,'div',null,'muro-side-bottom');
