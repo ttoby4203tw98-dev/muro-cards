@@ -1,0 +1,23 @@
+.sel-board{font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif;color:#442e39;margin:12px 0 20px;overflow-wrap:anywhere;min-width:0}
+.sel-board *{box-sizing:border-box}
+.sel-board .sel-nav{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.sel-board button{width:auto;min-height:38px;margin:3px 3px 3px 0;padding:7px 10px;background:#f6eef1;color:#63364b;font:600 14px/1.4 inherit;font-size:14px;border:1px solid #e6d4dc;border-radius:10px;cursor:pointer}
+.sel-board button[aria-pressed=true],.sel-board article button{background:#603149;color:white}
+.sel-board .sel-hero{background:linear-gradient(115deg,#50293d,#804a60);color:white;padding:16px 20px;border-radius:16px;margin:12px 0}
+.sel-board .sel-hero strong{display:block;font:600 34px/1.35 Georgia;color:white}
+.sel-board .sel-hero small{color:#ffe9d7}
+.sel-board small{display:block;font-size:13px;color:#715c66;line-height:1.6;margin:5px 0}
+.sel-board .sel-line{display:grid;grid-template-columns:4em minmax(0,1fr) 4em;gap:10px;align-items:center;margin:10px 0}
+.sel-board progress{width:100%;accent-color:#9a526d;display:block;height:10px}
+.sel-board article,.sel-board details{background:#fcf8f6;border:1px solid #ebded8;border-radius:12px;padding:12px;margin:10px 0}
+.sel-board summary{cursor:pointer;font-weight:bold}
+.sel-board label{display:block;margin:8px 0}
+.sel-board input,.sel-board select{display:block;width:100%;padding:10px;border:1px solid #d7c4cb;border-radius:9px;font:inherit;background:white;color:inherit;min-width:0}
+.sel-board p{margin:8px 0}
+.sel-board .sel-list{max-height:42vh;overflow:auto}
+.sel-board .sel-hero strong{font-size:clamp(21px,5vw,30px)}
+.sel-board summary{margin-bottom:6px}
+.sel-board details b{display:block;margin-top:12px}
+.sel-board input[type=file]{font-size:13px}
+.sel-board a{color:#66374d;font-size:14px}
+nav:has(#samples-tab){flex-wrap:wrap}

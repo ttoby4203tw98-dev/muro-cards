@@ -142,7 +142,7 @@ async function verify(){
    if(result.me.email!=='murohouse2000@gmail.com'||!chosen.rights.every(r=>result.me.rights.includes(r))){location.reload();return}
    result.me={...result.me,name:chosen.name,id:result.me.id+':'+chosen.name,admin:false,rights:chosen.rights};
   }
-  const html=location.pathname.endsWith('/work-log.html')?source.defaultValue.replaceAll('營運助理','運營').replace('<script src="ops-google.js?v=10"></script>','<script src="muro-operations.js?v=3"></script><script src="ops-google.js?v=11"></script>').replace('muro-inbox.js?v=10','muro-inbox.js?v=ops1'):source.defaultValue;
+  const html=location.pathname.endsWith('/work-log.html')?source.defaultValue.replaceAll('營運助理','運營').replace('<script src="ops-google.js?v=10"></script>','<link rel="stylesheet" href="selection.css?v=2"><script src="stock-zip.js"></script><script src="qc-alerts.js?v=1"></script><script src="selection-qc.js?v=3"></script><script src="selection.js?v=4"></script><script src="muro-operations.js?v=5"></script><script src="ops-google.js?v=11"></script>').replace('muro-inbox.js?v=10','muro-inbox.js?v=ops1'):source.defaultValue;
   loaded=true;
   document.open();
   enableSync(result.me);

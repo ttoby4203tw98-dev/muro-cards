@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>暮若團隊</title><script defer src="journal-gate.js?v=mobile12"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>暮若團隊</title><script defer src="journal-gate.js?v=pick4"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
 <html lang="zh-Hant">
 <head>
   
@@ -2443,7 +2443,7 @@
       const owner = JSON.stringify([role,person]);
       const previous = owner === historyOwner ? historyDate.value : '';
       historyOwner = owner;
-      const rows = Object.values(data.logs).filter(r => r.person === person &amp;&amp; r.role === role &amp;&amp; r.date);
+      const rows = Object.values(data.logs).filter(r => r.person === person &amp;&amp; r.role === role &amp;&amp; r.date &amp;&amp; (window.MuroOps?.matches(r) ?? true));
       const counts = new Map();
       for (const row of rows) counts.set(row.date,(counts.get(row.date) || 0) + 1);
       const dates = [...counts.keys()].sort().reverse();
@@ -3293,7 +3293,7 @@
     function merchText(m){
       const list=productCategories.flatMap((n,i)=>m.counts[i]>0?[n+' '+m.counts[i]+' 款']:[]);
       if(!list.length&amp;&amp;m.counts.some(v=>v===0))list.push('選品 0 款');
-      list.push(m.checked?'樣品已核對':'樣品未核對');
+      if(m.kind!=='selection')list.push(m.checked?'樣品已核對':'樣品未核對');
       return list.join('、');
     }
     function assistantLogValues(form,values,person){
@@ -3736,7 +3736,7 @@
       else { $('#control-agreements').after($('#routine-form')); $('#routine-form').after($('#ai-improvement')); }
       log.querySelector('button[type=submit]').textContent=role==='assistant'?'儲存商品紀錄':'儲存紀錄';
       if (!item &amp;&amp; role === 'assistant') {
-        item = newest(data.logs).find(row => row.person === person &amp;&amp; row.role === role &amp;&amp; row.date === date);
+        item = newest(data.logs).find(row => row.person === person &amp;&amp; row.role === role &amp;&amp; row.date === date &amp;&amp; (window.MuroOps?.matches(row) ?? true));
       }
       editingLog = item?.id || null;
       editingSnapshot = JSON.stringify(item);
