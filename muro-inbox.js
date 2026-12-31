@@ -36,11 +36,24 @@ h1,h2,h3,p{margin:0}h1{font-size:23px;margin:5px 0 16px}h2{font-size:17px;margin
 .icon{border-radius:14px;width:44px;height:44px;display:grid;place-items:center;background:#f7e9ec;color:#954961;flex:none}.t1{background:#f8ecdc;color:#9c6137}.t2{background:#e4eeea;color:#3a7063}.t3{background:#eee9f6;color:#69578f}
 .line{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:15px 0}.line+.line{border-top:1px solid var(--edge)}.line b,.line small{display:block}.line>svg:last-child{width:17px;color:#b29da3;margin-left:auto}.panel{padding:0 15px}.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.quick a{font-size:13px;text-align:center;background:white;border:1px solid var(--edge);padding:13px 0 11px;border-radius:16px;color:inherit}.quick .icon{margin:0 auto 7px}.note{margin-top:15px;font-size:12px;color:var(--muted)}.solid,.soft,#stock-refresh{background:var(--wine);color:white;border-radius:12px;padding:10px 15px;font-weight:600;font-size:14px}.soft,#stock-refresh{color:var(--wine);background:#f7edf0}.wide{width:100%;margin-top:13px}.big{height:82px;width:82px;font-size:32px}.center{text-align:center}.prefs{padding:14px 0;display:flex;align-items:center;justify-content:space-between;gap:10px}.prefs+.prefs{border-top:1px solid var(--edge)}select{padding:8px;border-radius:10px;border:1px solid var(--edge);background:white;max-width:55%}input[type=checkbox]{width:21px;height:21px;vertical-align:middle}footer{z-index:4;background:#fffffff5;box-shadow:0 -5px 25px #65384c08;justify-content:space-around;gap:0;border-top:1px solid var(--edge);padding:7px 8px calc(8px + env(safe-area-inset-bottom))}footer button{flex:1;font-size:12px;color:#84737c}footer i{display:grid;place-items:center;margin:auto;width:53px;height:32px;border-radius:18px;margin-bottom:2px}footer button[aria-current]{font-weight:bold;color:var(--wine)}footer button[aria-current] i{background:#f3e5e9}footer .pic{width:25px;height:25px}
 footer{position:fixed;inset:auto 0 0;z-index:975;margin:auto;max-width:610px;border-radius:18px 18px 0 0}
-@media(min-width:900px){footer{display:none!important}}
+@media(min-width:900px) and (min-height:541px), (min-width:900px) and (pointer:fine){footer{display:none!important}}
 dialog{color:inherit;background:#fcf9f6;border:0;width:min(410px,94vw);border-radius:22px;padding:20px;max-height:88dvh}
+@media(max-width:899px),(pointer:coarse){
+ footer{padding-left:calc(8px + var(--safe-l));padding-right:calc(8px + var(--safe-r))}
+ dialog{
+ inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);margin:auto;
+ max-width:calc(100vw - var(--safe-l) - var(--safe-r) - 20px);
+ max-height:calc(100vh - var(--safe-t) - var(--safe-b) - 20px);
+ max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 20px);
+ overflow:auto;overscroll-behavior:contain;padding:0 clamp(12px,4vw,20px) 16px;overflow-wrap:anywhere}
+ dialog>.between{position:sticky;top:0;background:#fcf9f6;z-index:1;padding:10px 0}
+ dialog h1{margin:0;font-size:clamp(21px,6vw,26px)}
+ .prefs{flex-wrap:wrap;gap:6px}.prefs select{max-width:100%;font-size:16px}
+}
 dialog::backdrop{background:#2d10255c}button:disabled{opacity:.55}.prefs{width:100%}#status{margin:12px 0;min-height:24px;color:#78394d}fieldset{border:0;margin:0;padding:0;min-width:0}
 `);
-make(document.head,'style',`body{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}html{scroll-padding-bottom:160px}
+make(document.head,'style',`:root{--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)}
+body{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}html{scroll-padding-top:var(--safe-t);scroll-padding-bottom:calc(100px + var(--safe-b))}
 body:has(#team-portal[hidden]) #muro-bubble{display:none!important}
 #team-portal .hero{background:none;color:#64354a;padding:0}
 @media(max-width:899px),(pointer:coarse){
@@ -75,7 +88,7 @@ function nav(){
  bar.replaceChildren();
  for(const label of pref.swap?['首頁','打卡','工作日誌','我的']:['首頁','工作日誌','打卡','我的']){
   if(label==='打卡'&&pref.noClock||label==='工作日誌'&&!eligible)continue;
-  const url={'首頁':'team.html','打卡':'punch.html?v=mobile10','工作日誌':'work-log.html?v=mobile10'}[label];
+  const url={'首頁':'team.html','打卡':'punch.html?v=mobile12','工作日誌':'work-log.html?v=mobile12'}[label];
   const b=btn(bar,'',()=>url?location.assign(url):showMine());
   b.innerHTML='<i>'+icon(label)+'</i>'+label;
   if(!url&&pref.pic){const i=b.querySelector('i');i.replaceChildren();const p=make(i,'span');p.className='pic';avatar(p,pref.pic)}
@@ -88,7 +101,7 @@ function form(){
  field.disabled=!ready||busyProfile;draft=pref.pic||'';avatar(get('photo'),draft);get('remove').hidden=!draft;
  get('show').checked=!pref.mute;get('order').value=pref.noClock?'0':pref.swap?'2':'1';
 }
-function showMine(){form();mine.showModal()}
+function showMine(){form();mine.showModal();mine.scrollTop=0}
 window.MuroOpenProfile=()=>{if(active())showMine()};
 async function sync(save=false){
  if(!canSave||busyProfile||!active())return;
@@ -162,7 +175,7 @@ make(document.head,'style',`
 #muro-mail textarea{display:block;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #dcc8cf;border-radius:10px;padding:10px;width:100%;min-height:65px;margin:8px 0}
 `);
 make(document.head,'style',`
-#muro-bubble{display:grid;place-items:center;bottom:calc(88px + env(safe-area-inset-bottom));right:16px;background:linear-gradient(145deg,#914b66,#572338);width:56px;height:56px;border:0;padding:0;border-radius:50%;color:white}
+#muro-bubble{display:grid;place-items:center;bottom:calc(88px + env(safe-area-inset-bottom));right:calc(16px + var(--safe-r));background:linear-gradient(145deg,#914b66,#572338);width:56px;height:56px;border:0;padding:0;border-radius:50%;color:white}
 #muro-bubble svg{width:32px;height:32px}#muro-bubble span:not(:empty){position:absolute;top:-4px;right:-2px;background:#d54545;border-radius:20px;min-width:23px;font:bold 12px/19px Arial;color:white;border:2px solid white}
 .mute-muro #muro-bubble,#muro-bubble[hidden]{display:none!important}
 #muro-mail{margin:auto max(10px,calc(50vw - 480px)) calc(20px + env(safe-area-inset-bottom)) auto;width:min(400px,95vw);max-height:88dvh;background:#fcf7f6}

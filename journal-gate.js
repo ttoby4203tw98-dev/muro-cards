@@ -159,10 +159,10 @@ async function verify(){
    const embedded=window.top!==window&&window.frameElement?.dataset?.muroWorkspace==='1';
    if(embedded)document.documentElement.setAttribute('data-muro-embed',layoutPath);
    const layoutStyle=document.createElement('link');
-   layoutStyle.rel='stylesheet';layoutStyle.href='muro-desktop.css?v=3';layoutStyle.media=embedded?'all':'(min-width:900px)';
+   layoutStyle.rel='stylesheet';layoutStyle.href='muro-desktop.css?v=3';layoutStyle.media=embedded?'all':'(min-width:900px) and (min-height:541px), (min-width:900px) and (pointer:fine)';
    document.head.append(layoutStyle);
    if(embedded)window.parent.postMessage({type:'muro-embedded-ready'},location.origin);
-   else{const desktopNav=document.createElement('script');desktopNav.src='muro-desktop-nav.js?v=4';document.head.append(desktopNav);}
+   else{const desktopNav=document.createElement('script');desktopNav.src='muro-desktop-nav.js?v=mobile12';document.head.append(desktopNav);}
   }
 
   if(/\/(work-log|punch)\.html$/.test(location.pathname)){

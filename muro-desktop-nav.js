@@ -1,7 +1,7 @@
 (()=>{'use strict';
 if(window.MuroDesktopNav)return;
 window.MuroDesktopNav=true;
-const html=document.documentElement,media=matchMedia('(min-width:900px)');
+const html=document.documentElement,media=matchMedia('(min-width:900px) and (min-height:541px), (min-width:900px) and (pointer:fine)');
 const page=html.getAttribute('data-muro-layout')||location.pathname.split('/').pop().replace(/\.html$/i,'');
 const path=(p)=>p+'.html';
 const defs=[['work-log','工作日誌','clipboard'],['muro-hub','MURO 智庫','book'],['calendar','行事曆','calendar'],['shipping','每日出貨','box'],['shenzhen','深圳庫存','warehouse'],['taiwan','台灣庫存','warehouse'],['sop','售後判斷','shield']];

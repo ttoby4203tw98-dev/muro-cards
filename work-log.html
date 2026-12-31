@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>暮若團隊</title><script defer src="journal-gate.js?v=1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>暮若團隊</title><script defer src="journal-gate.js?v=mobile12"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
 <html lang="zh-Hant">
 <head>
   
@@ -8,7 +8,7 @@
   <script src="today-google.js?v=1"></script>
 
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#4a2c3a">
   <title>工作日誌｜暮若</title>
   <style>
@@ -225,7 +225,18 @@
     .point-row.compact{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
     .point-row h3{overflow-wrap:anywhere}
 
-  </style>
+ @media(max-width:899px),(pointer:coarse){
+  body{padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px);overflow-wrap:anywhere}
+  body::before{content:"";display:block;height:env(safe-area-inset-top,0px);background:#502f3e}
+  body>div:first-child:has(>button){flex-wrap:wrap;row-gap:6px!important}
+  body>div:first-child>button{flex-shrink:0}
+  input,select,textarea,fieldset{min-width:0;max-width:100%}
+  .status{top:calc(8px + env(safe-area-inset-top,0px))}
+  nav button{flex:1 1 8em}
+  header{padding:clamp(12px,4vw,22px)}
+  h1{font-size:clamp(22px,6vw,29px)}
+ }
+ </style>
 <style>
 .ops{color:#492936;overflow-wrap:anywhere}.ops[hidden],.ops [hidden]{display:none!important}
 .ops-row,.ops-counts,.ops-filters,.ops-ranks{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
@@ -3954,8 +3965,8 @@ function setRolePeople(current) {
     }
   </script>
   <script src="journal-products.js?v=20261229"></script>
-  <script src="journal-google.js?v=1"></script>
-<script src="ops-google.js?v=10"></script><script src="muro-inbox.js?v=10"></script></body>
+  <script src="journal-google.js?v=mobile12"></script>
+<script src="ops-google.js?v=10"></script><script src="muro-inbox.js?v=ops1-safe2"></script></body>
 </html>
 
 
