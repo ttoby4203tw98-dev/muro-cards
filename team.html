@@ -598,7 +598,7 @@ async function showReport(parent){
  const stamp=el(header,'small');
  const sources=el(area,'section','','table-card');
  el(sources,'h2','資料取得與人工補件');
- el(sources,'div','直播每天 06:00 更新至昨天。營運請按下方「更新」。兩者都需要本機連線。','muted');
+ el(sources,'div','每天 06:00 自動更新直播、營運和財務至昨天，共用訂單與退款。電腦需開機並登入。','muted');
  function group(name,help){
   const box=el(sources,'div');box.style.marginTop='14px';
   el(box,'b',name);el(box,'div',help,'muted');
@@ -613,8 +613,9 @@ async function showReport(parent){
  for(const [name,path] of [['全部訂單','/portal/sale/order'],['退貨與退款','/portal/sale/returnrefundcancel'],['廣告帳單','/portal/marketing/pas/wallet?tab=ads_credit_bill_label'],['蝦幣','/portal/marketing/coins']])sourceLink(common,name,seller+path);
  const liveSources=group('直播｜自動抓場次，人工核對例外','補主播、中控、重開場與合併廣告費。請在月份明細修改，無扣款才填 0。');
  sourceLink(liveSources,'直播後台','https://creator.shopee.tw/insight/live/list');
- const opsSources=group('營運｜按更新後擷取，人工補成本與售後','核對庫存、貨號、進價、匯率、固定與其他支出。另登記補寄與售後原因。');
+ const opsSources=group('營運｜自動比對台灣倉出庫，人工補進價與售後','核對庫存、貨號、進價、匯率、固定與其他支出。另登記補寄與售後原因。');
  sourceLink(opsSources,'全店數據',seller+'/datacenter/overview');
+ sourceLink(opsSources,'BigSeller 出庫流水','https://www.bigseller.pro/web/inventory/inout/record/index.htm');
  sourceLink(opsSources,'台灣庫存','https://www.bigseller.pro/web/inventory/index.htm');
  sourceLink(opsSources,'大麥倉庫','https://www.damaibb.com/warehouse/levels');
  const main=el(area,'div');
@@ -679,7 +680,7 @@ async function showReport(parent){
     const link=el(foot,'a','開啟原表 ↗');link.href=c.url;link.target='_blank';link.rel='noopener noreferrer';
    }
   }
-  el(main,'p','開啟頁面只會讀取原表。按「更新」才會寫入所選項目，完成後會再次核對四張表。','muted');
+  el(main,'p','開啟頁面只會讀取原表。按「更新」可手動補跑所選項目，完成後會再次核對四張表。','muted');
  }
  async function request(action){
   if(busy||!enabled())return;
