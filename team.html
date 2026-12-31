@@ -546,7 +546,7 @@ async function renderHome(data){
  portal.append(fragment);
  if(data.me.admin)portal.querySelector('#muro-round')?.remove();
  window.muroCompany=data.me.email==='murohouse2000@gmail.com';
- const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=ops1';document.body.append(inbox);
+ const inbox=document.createElement('script');inbox.src='muro-inbox.js?v=ops1-safe1';document.body.append(inbox);
  if(!data.me.admin&&!(data.me.rights||data.me.roles||[]).length)portal.querySelector('a[href^="work-log.html"]')?.remove();
  const brand=portal.querySelector('.brand');
  btn(brand,'登出 MURO',logout,'muro-signout');

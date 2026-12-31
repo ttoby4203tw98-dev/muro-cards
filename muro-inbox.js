@@ -42,7 +42,18 @@ dialog::backdrop{background:#2d10255c}button:disabled{opacity:.55}.prefs{width:1
 `);
 make(document.head,'style',`body{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}html{scroll-padding-bottom:160px}
 body:has(#team-portal[hidden]) #muro-bubble{display:none!important}
-#team-portal .hero{background:none;color:#64354a;padding:0}#team-portal .brand{color:#64354a;margin-bottom:16px;display:flex;align-items:center}
+#team-portal .hero{background:none;color:#64354a;padding:0}
+@media(max-width:899px),(pointer:coarse){
+ #team-portal .hero{padding-top:calc(env(safe-area-inset-top,0px) + clamp(8px,2.8vw,14px))}
+ #team-portal{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ #team-portal .brand{gap:clamp(6px,2vw,10px);flex-wrap:wrap}
+ #team-portal .brand h1{font-size:clamp(24px,7vw,30px)}
+ #team-portal .brand button{flex-shrink:0}
+ #team-portal .welcome{padding:clamp(14px,5vw,22px)}
+ #team-portal #today{font-size:clamp(11px,3.2vw,13px);font-weight:400}
+}
+@media(max-width:374px){#team-portal .brand span{display:none}}
+#team-portal .brand{color:#64354a;margin-bottom:16px;display:flex;align-items:center}
 #team-portal .brand .muro-signout{color:#64354a;border-color:#dbc6ce;margin-left:auto}
 #team-portal .welcome{background:linear-gradient(112deg,#502539,#854a61 65%,#be7972);position:relative;isolation:isolate;overflow:hidden;color:white;padding:22px;border-radius:22px}
 #team-portal .scene{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
