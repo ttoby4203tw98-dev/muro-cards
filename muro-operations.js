@@ -34,6 +34,7 @@ renderAssistantFields=function(fields,item){
    note.placeholder='貨號、試播結果、留退決定或下次追蹤日期';note.value=item?.productNotes||'';
   }else{
    check.closest('.merch-head').remove();
+   window.MuroPickStyles?.(grid,item?.merch);
    if(item?.merch?.checked)el(grid,'small','舊紀錄 · 樣品已核對');
   }
   return
@@ -69,6 +70,11 @@ assistantLogValues=function(form,values,person){
   const problem=originalValues(form,values,person);
   if(!problem){
    const old=editingLog?read().logs[editingLog]?.merch:null;
+   const styles=Array.from(log.querySelectorAll('.pick-styles select,.pick-styles input'),n=>n.value.trim());
+   const count=values.merch.counts[0]||0;
+   const legacy=old&&!old.styles&&old.counts?.[0]===count&&styles.every(v=>!v);
+   if(!legacy&&(styles.length!==count||styles.some(v=>!v)))return '請為每一款塑身商品選擇主款式。';
+   if(!legacy)values.merch.styles=styles;
    if(old?.checked)values.merch.checked=true;else values.merch.kind='selection';
   }
   return problem;
@@ -145,9 +151,10 @@ if(selectionOwner&&tab&&!tab.disabled){
  new MutationObserver(sync).observe(tab,{attributes:true,attributeFilter:['aria-pressed']});
  sync();
  window.MuroAlerts?.start();
- if(new URLSearchParams(location.search).get('open')==='qc'){
+ const landing=new URLSearchParams(location.search).get('open');
+ if(['selection','qc'].includes(landing)){
   switchMode('selection');
-  document.querySelector('#selection-board [data-page="1688 品控"]')?.click();
+  if(landing==='qc')document.querySelector('#selection-board [data-page="1688 品控"]')?.click();
  }
 }
 // Separate the manager's existing selection logs from operational history without moving data.

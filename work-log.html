@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>暮若團隊</title><script defer src="journal-gate.js?v=pick4"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>暮若團隊</title><script defer src="journal-gate.js?v=pick5"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
 <html lang="zh-Hant">
 <head>
   
@@ -3293,6 +3293,7 @@
     function merchText(m){
       const list=productCategories.flatMap((n,i)=>m.counts[i]>0?[n+' '+m.counts[i]+' 款']:[]);
       if(!list.length&amp;&amp;m.counts.some(v=>v===0))list.push('選品 0 款');
+      if(Array.isArray(m.styles)&amp;&amp;m.styles.length)list.push('塑身款式 '+m.styles.join('、'));
       if(m.kind!=='selection')list.push(m.checked?'樣品已核對':'樣品未核對');
       return list.join('、');
     }

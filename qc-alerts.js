@@ -16,6 +16,8 @@
   const badge=document.querySelector('.sel-nav [data-page="1688 品控"]');
   if(badge&&badge.textContent!=='1688 品控'+text)badge.textContent='1688 品控'+text;
   if(node){
+   const link=node.closest('a');
+   if(link)link.setAttribute('href','./work-log.html?v=pick5&open='+(count?'qc':'selection'));
    node.textContent=count?count+' 單到貨待初審，點此核對商品':Object.values(last).some(r=>r.error)?'部分訂單尚未同步，點此查看':'1688 物流追蹤與到貨初審';
    node.style.color=count?'#a62745':'';
   }

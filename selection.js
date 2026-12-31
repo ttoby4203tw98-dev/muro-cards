@@ -34,7 +34,7 @@ function dashboard(root,sample=false,api=request){
    if(ticket!==seq)return;
    panel.replaceChildren();
    if(sample)samples(panel,d);
-   else if(name===tabs[0])overview(panel,d);
+   else if(name===tabs[0]){overview(panel,d);document.querySelector('#ops-products .pick-styles')?.refreshPlan?.(d)}
    else audience(panel,d,n=>{page=tabs[2];++seq;for(const b of nav.children)b.setAttribute('aria-pressed',String(b.textContent===page));const id=seq;projects(panel,api,()=>seq===id,n)});
    add(panel,'small','商品庫讀取時間　'+d.asof.slice(0,16).replace('T',' '));
   }).catch(()=>{if(ticket===seq)panel.textContent='商品庫暫時無法讀取。請確認本機數據服務後重新整理，仍可填寫日誌。'})
@@ -43,41 +43,119 @@ function dashboard(root,sample=false,api=request){
 }
 function overview(p,d){
  const sum=i=>d.categories.reduce((n,r)=>n+r[i],0);
- const groups=d.groups||[],similar=groups.filter(([,rows])=>rows.length>1);
- const all=groups.flatMap(([,rows])=>rows),review=all.filter(([,n,u])=>n>=3&&u<=1);
- const hero=add(p,'div','','sel-hero');
- add(hero,'small','塑身選品 ／ 先比較再拿樣');add(hero,'strong',all.length+' 款 · '+similar.length+' 組相似款');
- add(hero,'div','全店已上架 '+sum(2)+' 款　·　待上架 '+sum(3)+' 款');
- add(p,'h3','同一需求先選一款主推');
- add(p,'p','備選款要能說明適合誰，例如不同腰臀比例、支撐度或穿脫方式。只有顏色不同，優先併成規格。');
- if(review.length)add(p,'b','先複查 '+review.map(r=>r[0]).join('、'));
- add(p,'small','近 30 天講解至少 3 場、售出至多 1 件才列入複查。場次少先補測，缺資料不當零銷售。');
- for(const [title,rows] of groups){
-  if(rows.length<2)continue;
-  const box=add(p,'details');box.open=rows.length>=3;
-  add(box,'summary',title+' ／ '+rows.length+' 款');
-  for(const [sku,n,u,tags] of [...rows].sort((a,b)=>b[2]-a[2])){
-   add(box,'b',sku+'　'+(n==null?'數據待補':n+' 場 · '+u+' 件'+(n<3?'　待補測':u<=1?'　複查':'')));
-   add(box,'small',tags||'屬性待補')
+ const groups=d.shape||[],total=k=>groups.reduce((n,g)=>n+g[k],0);
+ const a=d.categories.find(r=>r[0].startsWith('A-'));
+ const aligned=groups.length===4&&a&&total('live')===a[2]&&total('pending')===a[3];
+ const hero=add(p,'div','','sel-hero goal-strip');
+ for(const [title,n] of [['上架目標',sum(1)],['已上架',sum(2)],['距目標',Math.max(0,sum(1)-sum(2))],['本月檢視',d.review]]){
+  const cell=add(hero,'div');add(cell,'span',title);add(cell,'strong',n)
+ }
+ const heading=(title,note)=>{
+  const bar=add(p,'div','','plan-heading');add(bar,'b',title);add(bar,'span',note)
+ };
+ const line=(root,cells,cls='')=>{
+  const row=add(root,'div','','plan-row '+cls);
+  for(const cell of cells)add(row,'span',cell);
+  return row
+ };
+ heading('全店商品結構','週上新 '+d.week);
+ const table=add(p,'div','','plan-table');
+ line(table,['分類','目標','在售','待上','尚缺'],'plan-labels');
+ for(const [name,target,live,pending,gap] of d.categories)line(table,[name.slice(2),target,live,pending,gap]);
+ add(p,'small','尚缺已扣待上架，今日選中款數另計。');
+ if(!aligned){
+  add(p,'p','塑身明細待核對，暫停細分建議。請重新整理或查看商品庫。')
+ }else{
+  heading('塑身款式規劃',total('live')+' / '+total('target')+' 款');
+  const reserve=a[1]-total('target');
+  const note=add(p,'p','','plan-note');
+  add(note,'b','本階段尚缺 '+total('gap')+' 款');
+  add(note,'span',reserve>0?'其餘 '+reserve+' 款先保留':reserve<0?'目標不一致，請核對商品庫':'已分配全部目標');
+  const pending=groups.flatMap(g=>[...g.unknown.live,...g.unknown.pending]);
+  const shape=add(p,'div','','plan-table plan-shape');
+  line(shape,['點分類看款式','目標','在售','待上','尚缺'],'plan-labels');
+  for(const g of groups){
+   const detail=add(shape,'details');
+   const summary=add(detail,'summary');
+   line(summary,[g.name,g.target,g.live,g.pending,g.gap]);
+   const body=add(detail,'div','','cut-list');
+   const unknown=g.unknown.live.concat(g.unknown.pending);
+   if(!g.aligned)add(body,'small','商品庫目標已調整，細項分配待重核。');
+   if(unknown.length)add(body,'p',unknown.join('、')+' 已計入總數，請先確認所屬款式。以下缺額合計先扣 '+unknown.length+' 款，最多補 '+g.gap+' 款。','cut-warn');
+   line(body,['建議款式','目標','在售','待上','差額'],'plan-labels');
+   for(const s of [...g.styles].sort((a,b)=>b.gap-a.gap)){
+    const gap=s.target-s.live.length-s.pending.length;
+    const row=line(body,[s.name,s.target,s.live.length,s.pending.length,gap<0?'超 '+(-gap):gap||'滿'],gap>0?'cut-open':'cut-full');
+    const info=row.firstChild;
+    add(info,'small',s.area+' · '+s.scene);
+    if(s.target>1){
+     const distinction={'AU1-bike':'薄網眼／無痕褲腳','AU1-high':'按支撐度區分','AU1-mid':'包臀／側臀修飾','AT1-warm':'按厚薄區分','AF1-short':'寬肩帶／細肩帶'};
+     if(distinction[s.id])add(info,'small','建議區分 · '+distinction[s.id]);
+    }
+    if(s.live.length||s.pending.length)add(info,'small',s.live.concat(s.pending.map(k=>k+'（待上）')).join('、'),'cut-skus')
+   }
+  }
+  add(p,'small','款式為試行分配，每個貨號只計一次。'+(pending.length?pending.join('、')+' 款式待確認。':''));
+ }
+ const details=add(p,'details');add(details,'summary',d.month+' 優先檢視 · '+d.review+' 款');add(details,'p',d.codes.join('、')||'請查看商品庫月檢');
+ const similar=(d.groups||[]).filter(([,rows])=>rows.length>1);
+ if(similar.length){
+  const box=add(p,'details');add(box,'summary','相似款比對 · '+similar.length+' 組');
+  for(const [name,rows] of similar){
+   add(box,'b',name);for(const [sku,n,u,tags] of rows)add(box,'small',sku+' ／ '+(n==null?'資料待補':n+' 場 · '+u+' 件')+' ／ '+tags)
   }
  }
- add(p,'small','依品類、腰高、款式和季節初篩。講解場次與售出件數不能代替曝光、退貨和毛利，請核對試穿差異後決定。');
- const check=add(p,'details');add(check,'summary','新品評估 · 是否值得拿樣？');
- const result=add(check,'p');
- const tests=['有實際詢問、退貨或試穿紀錄支持需求','已比較相近貨號，現款無法滿足','能說明適用身形及可量測的規格差異','已估算含運、退貨後的毛利並達店內標準'];
- const checks=tests.map(t=>{const label=add(check,'label'),c=add(label,'input');c.type='checkbox';c.style.cssText='display:inline;width:auto;margin-right:7px';label.append(t);return c});
- check.onchange=()=>{const i=checks.findIndex(c=>!c.checked);result.textContent=i<0?'可安排小量拿樣，品控通過後再評估上架。':'暫緩拿樣 · '+['先記錄需求','先試現款或整併','補規格差異','核算毛利'][i]};check.onchange();
- const config=add(p,'details');add(config,'summary','全店配置參考 · '+sum(2)+' / '+sum(1)+' 款');
- add(config,'small','每週上新 '+d.week+'。原配置差額不代表採購需求。');
- for(const [label,target,live,pending,gap] of d.categories){
-  const row=add(config,'div','','sel-line');add(row,'b',label.slice(2));
-  const middle=add(row,'div');add(middle,'span',live+' / '+target+(pending?'　待上 '+pending:''));
-  const bar=add(middle,'progress');bar.max=target||1;bar.value=live;bar.setAttribute('aria-label',label);
-  add(row,'b','差 '+gap)
+ const check=add(p,'details');add(check,'summary','拿樣前檢查');
+ for(const t of ['有買家詢問或試穿紀錄','和現有貨號有明確差異','含運費與退貨後仍達毛利標準']){
+  const label=add(check,'label'),c=add(label,'input');c.type='checkbox';c.style.cssText='display:inline;width:auto;margin-right:7px';label.append(t)
  }
- add(config,'small','差額已扣待上架。選中款數另計。');
- const details=add(p,'details');add(details,'summary',d.month+' 優先檢視 · '+d.review+' 款');add(details,'p',d.codes.join('、')||'請查看商品庫月檢');
 }
+function pickStyles(grid,previous){
+ const count=grid.querySelector('[name=pick0]');
+ const panel=add(grid,'div','','pick-styles');
+ grid.querySelector('.merch-picks').after(panel);
+ const selected=[...(previous?.styles||[])];
+ let data=cache?.data;
+ function draw(){
+  const n=Math.min(999,Math.max(0,Math.floor(Number(count.value)||0)));
+  panel.replaceChildren();panel.hidden=!n;
+  if(!n)return;
+  add(panel,'small','塑身每款選一個主款式，避免重複。');
+  const groups=data?.shape||[];
+  const fields=[];
+  const warn=add(panel,'small');
+  function check(){
+   const choice=fields.map(f=>f.value).filter(Boolean),warnings=[];
+   for(const g of groups){
+    const used=g.styles.reduce((k,s)=>k+choice.filter(v=>v===s.name).length,0);
+    if(used>g.gap)warnings.push(g.name+' 超出階段缺口');
+    for(const s of g.styles){
+     const picks=choice.filter(v=>v===s.name).length;
+     if(picks>s.gap)warnings.push(s.name+' 已滿或重複，請先比對 '+s.live.concat(s.pending).join('、'));
+    }
+   }
+   warn.textContent=warnings.join('；');warn.className='cut-warn';warn.hidden=!warnings.length;
+  }
+  for(let i=0;i<n;i++){
+   const label=add(panel,'label','第 '+(i+1)+' 款');
+   const f=add(label,groups.length?'select':'input');fields.push(f);
+   if(groups.length){
+    f.add(new Option('請選款式',''));
+    for(const g of groups){
+     const opt=add(f,'optgroup');opt.label=g.name+' · 缺 '+g.gap;
+     for(const s of g.styles)opt.append(new Option(s.name+' ／ '+(s.gap?'差 '+s.gap:'已滿'),s.name))
+    }
+    if(selected[i]&&![...f.options].some(o=>o.value===selected[i]))f.add(new Option(selected[i],selected[i]))
+   }else{f.maxLength=40;f.placeholder='請填主款式'}
+   f.value=selected[i]||'';
+   f.oninput=()=>{selected[i]=f.value;check()};
+  }
+  check()
+ }
+ panel.refreshPlan=d=>{data=d;draw()};count.addEventListener('input',draw);draw();
+ (loading||Promise.resolve(cache)).then(r=>{if(r?.data&&panel.isConnected){data=r.data;draw()}}).catch(()=>{})
+}
+window.MuroPickStyles=pickStyles;
 function audience(p,d,start){
  const [date,n,f,a,am,pm]=d.audience;
  add(p,'h3',date+' 直播買家 · '+n+' 人次');
