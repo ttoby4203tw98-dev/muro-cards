@@ -1,8 +1,9 @@
 (()=>{
 'use strict';
+function canManageBoard(){try{const s=window.muroSession?.(),c=JSON.parse(sessionStorage.getItem('muro-verified-session-v2')||'null');if(!s)return false;if(window.muroUser?.admin===true)return true;return c?.token===s&&c.me?.state==='active'&&Array.isArray(c.me.roles)&&c.me.roles.some(r=>["job_ebb7cfda-15d1-441d-92b1-85bfb908eb4f","job_0274e71b-e5a1-436f-8aec-f4df8db38473"].includes(r))}catch{return false}}
 const u=window.muroUser,nav=document.querySelector('#nav'),status=document.querySelector('#status'),root=document.querySelector('#content');
 document.querySelector('#logout').onclick=()=>window.muroLogout?.();
-if(!u?.admin||!(u.same('思維')||u.same('思维'))||!window.muroSession?.()){status.textContent='此管理中心僅開放思維管理帳號。';return}
+if(!canManageBoard()){status.textContent='此管理中心僅開放已核准的管理者或老闆。';return}
 const add=(p,t,s='',c='')=>{const e=document.createElement(t);e.textContent=s;e.className=c;p.append(e);return e};
 const btn=(p,s,fn)=>{const b=add(p,'button',s);b.type='button';b.onclick=fn;return b};
 const money=v=>Number.isFinite(v)?'NT$ '+Math.round(v).toLocaleString('zh-TW'):'待核對';
