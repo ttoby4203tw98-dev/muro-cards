@@ -568,9 +568,9 @@ async function renderHome(data){
   owner.innerHTML='<div class="ico c3" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="#94642f" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 5 9 9 10 5-1 9-5 9-10V6z"/><path d="m8 12 3 3 5-6"/></svg></div><div><b>思維專用</b><small>登入設定 · 資料確認</small></div><span id="owner-count" class="badge" hidden></span><div class="arrow">›</div>';
   portal.querySelector('a[href^="punch.html"]').before(owner);badge(data);
   if(window.muroUser.same('思維')||window.muroUser.same('思维')){
-   const qc=document.createElement('a');qc.className='card';qc.href='./work-log.html?v=pick7&open=selection';
-   qc.innerHTML='<div class="ico c4">📦</div><div><b>選品與到貨初審</b><small role="status">1688 物流追蹤與到貨初審</small></div><div class="arrow">›</div>';
-   owner.before(qc);window.MuroAlerts?.start(qc.querySelector('small'));
+   const qc=document.createElement('a');qc.className='card';qc.href='./management.html';
+   qc.innerHTML='<div class="ico c4">📦</div><div><b>營運管理中心</b><small>獲利 · 選品 · 樣品 · 直播管理</small></div><div class="arrow">›</div>';
+   owner.before(qc);
   }
   const stock=document.createElement('a');
   stock.href='shenzhen.html';stock.className='card';
