@@ -32,19 +32,20 @@ function findCloud(rows,title){return rows.filter(r=>r.value?.role==='offer'&&r.
 function parsePlan(conditions){const lines=String(conditions||'').split('\n');return {items:lines.map(l=>l.match(/^([A-Z]{1,5}\d{3,9}(?:-[A-Z0-9]+)?)｜(.+)$/)).filter(Boolean).map(m=>({sku:m[1],note:m[2]})),name:lines.find(l=>l.startsWith('活動｜'))?.slice(3)||'',coupon:lines.find(l=>l.startsWith('優惠券｜'))?.slice(4)||''}}
 async function readPlan(){if(cloudBusy)return;cloudBusy=true;cloudNotice='正在讀取雲端主推…';render();try{cloudPlan=findCloud(await planRequest(),planTitle());cloudLoaded=true;cloudNotice=cloudPlan?'已讀取雲端主推，可載入編輯。':'目前尚未發布此期間的主推。'}catch(e){cloudLoaded=false;cloudNotice=e.message}finally{cloudBusy=false;render()}}
 function loadPlan(){const saved=parsePlan(cloudPlan?.value?.offer?.conditions);plans=saved.items.map(x=>{const p=products().find(p=>p.sku===x.sku);return {sku:x.sku,n:1,price:p?.livePrice||p?.price||0,note:x.note}});eventName=saved.name;eventCoupon=saved.coupon;render()}
-async function publishPlan(){if(cloudBusy||!cloudLoaded)return;const title=planTitle(),start=planMode==='week'?weekStart(planDate):planDate,end=planMode==='week'?datePlus(start,6):start;
+async function publishPlan(){if(cloudBusy||(!plans.length&&planMode==='week'))return;const title=planTitle(),start=planMode==='week'?weekStart(planDate):planDate,end=planMode==='week'?datePlus(start,6):start;
  if(planMode==='event'&&!eventName.trim()){cloudNotice='請填活動名稱。';render();return}
  const lines=plans.map(p=>p.sku+'｜'+(p.note||'優先展示並說清楚適用場景與尺碼。').replace(/[\r\n｜]/g,' ').trim());
  if(planMode==='event')lines.unshift('活動｜'+eventName.replace(/[\r\n｜]/g,' '),'優惠券｜'+eventCoupon.replace(/[\r\n｜]/g,'；'));
  const conditions=lines.join('\n');if(!conditions||conditions.length>600){cloudNotice='請填商品或活動內容，總字數需在600字內。';render();return}
- if(!confirm('發布 '+start+(start===end?'':' ～ '+end)+' '+planShift+' 主推及活動資訊給主播、中控？不含成本、預估件數或利潤。'))return;
  cloudBusy=true;cloudNotice='發布中…';render();
- try{const actual=findCloud(await planRequest(),title);if((actual?.rev||0)!==(cloudPlan?.rev||0)||actual?.k!==cloudPlan?.k)throw Error('雲端已有新版本，請重新讀取後再發布');
+ try{const actual=findCloud(await planRequest(),title);if(cloudLoaded&&((actual?.rev||0)!==(cloudPlan?.rev||0)||actual?.k!==cloudPlan?.k))throw Error('雲端已有新版本，請重新讀取後再發布');
+ if(actual?.value?.offer?.conditions===conditions&&actual.value.offer.active){cloudPlan=actual;cloudLoaded=true;cloudNotice='清單已發布，內容相同，無須重複發布。';return}
+ if(actual&&!confirm('這個期間及班別已有發布清單，確定用目前草稿更新？')){cloudPlan=actual;cloudLoaded=true;cloudNotice='保留已發布版本，草稿未發布。';return}
  const id=actual?.value?.offer?.id||crypto.randomUUID(),logId=JSON.stringify(['offer610',id]);const offer={type:'coupon',title,conditions,sku:'',price:null,starts:start,ends:end,updated:dayText(),id,active:true};
  const record={id:logId,role:'offer',person:'team-offer',date:offer.updated,updated:new Date().toISOString(),offer};
  await planRequest([{k:JSON.stringify(['logs',logId]),uid:crypto.randomUUID(),rev:actual?.rev||0,value:record}]);
  const saved=findCloud(await planRequest(),title);if(saved?.value?.offer?.conditions!==conditions||!saved.value.offer.active)throw Error('尚未驗證發布結果，請重新讀取');
- cloudPlan=saved;cloudNotice='已發布並讀回核對；主播及中控同步後可查看。'
+ cloudPlan=saved;cloudLoaded=true;cloudNotice='已發布並讀回核對；主播及中控同步後可查看。'
  }catch(e){cloudLoaded=false;cloudNotice=e.message}finally{cloudBusy=false;render()}}
 function planControls(p){const c=add(p,'div','','controls'),m=add(c,'select');for(const [v,t] of [['week','每週主推'],['event','活動日專屬']])add(m,'option',t).value=v;m.value=planMode;
  function reset(){plans=[];eventName='';eventCoupon='';cloudLoaded=false;cloudPlan=null;cloudNotice='';render()}
@@ -53,7 +54,7 @@ function planControls(p){const c=add(p,'div','','controls'),m=add(c,'select');fo
  add(c,'b',planShift+' · '+(planMode==='week'?planDate+' ～ '+datePlus(planDate,6):planDate));add(p,'small',planShift==='早班'?'早班可優先測試日常搭配、通勤、久坐或家務情境；實際偏好以數據驗證。':'晚班可優先測試外出搭配、穿搭比較或居家放鬆情境；實際偏好以數據驗證。');
  if(planMode==='event'){const n=add(add(p,'label','活動名稱'),'input');n.value=eventName;n.maxLength=60;n.oninput=()=>eventName=n.value;const q=add(add(p,'label','活動及商品優惠券（門檻、貨號、折扣、使用條件）'),'textarea');q.value=eventCoupon;q.maxLength=250;q.rows=3;q.style.width='100%';q.oninput=()=>eventCoupon=q.value}
  const buttons=add(p,'div','','controls');btn(buttons,'讀取已發布主推',readPlan).disabled=cloudBusy;if(cloudPlan)btn(buttons,'載入已發布清單',()=>{if(!plans.length||confirm('以已發布清單取代草稿？'))loadPlan()});
- btn(buttons,'發布給主播＆中控',publishPlan).disabled=cloudBusy||!cloudLoaded||(!plans.length&&planMode==='week');add(p,'small',cloudNotice||'先讀取該期間的已發布版本，再將清單發布到團隊日誌。成本資料不會同步。');
+ add(p,'small',cloudNotice||'可讀取該期間的已發布版本；請在目前已加入主推區塊核對並發布。成本資料不會同步。');
 }
 
 function section(title){const p=add(root,'section');add(p,'h2',title);return p}
@@ -107,6 +108,11 @@ function showPlan(){
  if(!data){add(p,'p','等待商品庫及近30天成交數據。');return}
  const sum=estimate();const summary=add(p,'div','','decision-summary');const rating=add(summary,'div');add(rating,'small','預估整場商品成本率');add(rating,'strong',pct(sum.ratio),sum.ratio!==null&&sum.ratio>target/100?'bad':'good');
  add(summary,'div',sum.ratio===null?'加入商品並確認成交件數及價格。':sum.delta>=0?'成本目標內，可確認排品。':'超出成本預算 '+money(-sum.delta)+'，建議調整搭配。',sum.delta<0?'bad':'');
+ const actual=section('目前已加入主推 · '+plans.length+' 款');add(actual,'p','核對草稿商品、順序及展示重點，再發布給主播與中控。','muted');const controls=add(actual,'div','','controls'),select=add(controls,'select');select.setAttribute('aria-label','選擇商品');add(select,'option','找其他商品').value='';for(const x of products().filter(p=>p.status==='已上架')){const o=add(select,'option',x.sku+' · '+(x.kind||x.category));o.value=x.sku}btn(controls,'加入商品',()=>addPlan(products().find(x=>x.sku===select.value)));
+ if(!plans.length)add(actual,'p','尚未排品。先加入主推商品與成本平衡款。','muted');
+ for(const [i,x] of plans.entries()){const p=products().find(p=>p.sku===x.sku),r=add(actual,'article','','plan-row');const item=add(r,'div','','plan-product');planPhoto(item,p||x);add(item,'b',(i+1)+'. '+x.sku+' · '+(p?.kind||'待核對'));const fields=add(r,'div','','controls');const q=add(add(fields,'label','預計成交件數'),'input');q.type='number';q.min=1;q.max=99999;q.value=x.n;q.onchange=()=>{let n=Number(q.value);if(Number.isInteger(n)&&n>0){x.n=n;render()}else q.value=x.n};const price=add(add(fields,'label','預計成交單價'),'input');price.type='number';price.min=1;price.step='.01';price.value=x.price;price.onchange=()=>{let n=Number(price.value);if(n>0){x.price=n;render()}else price.value=x.price};add(fields,'small','成本試算 '+pct(eligible(p||{})&&x.price>0?p.cost/x.price:null));const note=add(add(r,'label','給團隊的展示重點'),'input');note.value=x.note||'';note.maxLength=100;note.style.width='100%';note.oninput=()=>x.note=note.value;btn(fields,'移除',()=>{plans.splice(i,1);render()});if(i>0)btn(fields,'上移',()=>{[plans[i-1],plans[i]]=[plans[i],plans[i-1]];render()});if(i<plans.length-1)btn(fields,'下移',()=>{[plans[i+1],plans[i]]=[plans[i],plans[i+1]];render()})}
+ if(plans.length){const b=btn(actual,'複製排品給中控（不含成本數字）',async()=>{const text='MURO 下場直播排品順序\n'+plans.map((x,i)=>(i+1)+'. '+x.sku+' '+(products().find(y=>y.sku===x.sku)?.kind||'')).join('\n');try{await navigator.clipboard.writeText(text);b.textContent='已複製排品'}catch{const f=add(actual,'textarea');f.value=text;f.select();}});add(actual,'small','排品未發布前只在本頁暫存；複製及發布皆不含成本率、成本金額或獲利。')}
+ const actions=add(actual,'div','','controls');const publish=btn(actions,'一鍵發布給主播＆中控',publishPlan);publish.classList.add('primary');publish.disabled=cloudBusy||(!plans.length&&planMode==='week');add(actual,'small',cloudNotice||'發布時會先核對雲端版本；已發布清單有變更時需確認。');
  const picks=suggestions().slice(0,5);
  if(sum.delta!==null&&sum.delta<0){const addOn=picks.filter(p=>p.livePrice*target/100>p.cost).map(p=>({p,n:Math.ceil(-sum.delta/(p.livePrice*target/100-p.cost))})).filter(x=>Number.isFinite(x.n)&&x.n<=999).sort((a,b)=>a.n-b.n)[0];if(addOn)tile(p,'成本平衡建議',addOn.p.sku+' '+(addOn.p.kind||'')+' 按商品庫直播價，約需再成交 '+addOn.n+' 件才能抵銷目前超標金額（試算，非成交預測）。','加入建議件數',()=>{const r=plans.find(x=>x.sku===addOn.p.sku);if(r&&r.price!==addOn.p.livePrice){add(p,'p','此款已有自訂成交價，請手動修改件數。','bad');return}if(r)r.n+=addOn.n;else plans.push({sku:addOn.p.sku,n:addOn.n,price:addOn.p.livePrice});render()})}
  const candidates=section('建議優先排入');add(candidates,'small','依商品庫成本與已知近30天銷售需求篩選，非預測銷量。');
@@ -124,10 +130,7 @@ function showPlan(){
  else add(c,'small','尚無樣品追蹤資料；商品庫近30天 '+(x.sheetLive?x.sheetLive.join('場／')+'件':'待核對'));
  btn(c,'加入主推',()=>addPlan(x));if(!eligible(x))add(c,'small','組合或成本待核對，可發布主推但暫不納入整場成本試算。','muted')}
  if(!rows.length)add(browse,'p','沒有符合篩選的商品。','muted');
- const actual=section('編輯主推順序');const controls=add(actual,'div','','controls'),select=add(controls,'select');select.setAttribute('aria-label','選擇商品');add(select,'option','找其他商品').value='';for(const x of products().filter(p=>p.status==='已上架')){const o=add(select,'option',x.sku+' · '+(x.kind||x.category));o.value=x.sku}btn(controls,'加入商品',()=>addPlan(products().find(x=>x.sku===select.value)));
- if(!plans.length)add(actual,'p','尚未排品。先加入主推商品與成本平衡款。','muted');
- for(const [i,x] of plans.entries()){const p=products().find(p=>p.sku===x.sku),r=add(actual,'article','','plan-row');const item=add(r,'div','','plan-product');planPhoto(item,p||x);add(item,'b',(i+1)+'. '+x.sku+' · '+(p?.kind||'待核對'));const fields=add(r,'div','','controls');const q=add(add(fields,'label','預計成交件數'),'input');q.type='number';q.min=1;q.max=99999;q.value=x.n;q.onchange=()=>{let n=Number(q.value);if(Number.isInteger(n)&&n>0){x.n=n;render()}else q.value=x.n};const price=add(add(fields,'label','預計成交單價'),'input');price.type='number';price.min=1;price.step='.01';price.value=x.price;price.onchange=()=>{let n=Number(price.value);if(n>0){x.price=n;render()}else price.value=x.price};add(fields,'small','成本試算 '+pct(eligible(p||{})&&x.price>0?p.cost/x.price:null));const note=add(add(r,'label','給團隊的展示重點'),'input');note.value=x.note||'';note.maxLength=100;note.style.width='100%';note.oninput=()=>x.note=note.value;btn(fields,'移除',()=>{plans.splice(i,1);render()});if(i>0)btn(fields,'上移',()=>{[plans[i-1],plans[i]]=[plans[i],plans[i-1]];render()})}
- if(plans.length){const b=btn(actual,'複製排品給中控（不含成本數字）',async()=>{const text='MURO 下場直播排品順序\n'+plans.map((x,i)=>(i+1)+'. '+x.sku+' '+(products().find(y=>y.sku===x.sku)?.kind||'')).join('\n');try{await navigator.clipboard.writeText(text);b.textContent='已複製排品'}catch{const f=add(actual,'textarea');f.value=text;f.select();}});add(actual,'small','排品未發布前只在本頁暫存；複製及發布皆不含成本率、成本金額或獲利。')}
+
 }
 const directions={'A-塑身':'以版型與強度缺口為起點，先驗證久坐、通勤及日常穿搭需求。','B-貼身層':'優先補舒適支撐、尺碼及內褲搭配需求。','C-外穿層':'以 BraTop、通勤搭配、季節使用場景作為測試。','D-配件':'優先搭配已經成交的主力商品，不為補數量採購。','E-居家':'從睡眠、換季及實際需求驗證，不盲目增加款式。'};
 function showSelection(){const p=section('值得優先研究的選品方向');if(!data){add(p,'p','等待商品庫的配置與近30天銷售數據。');return}
@@ -138,7 +141,7 @@ function showSelection(){const p=section('值得優先研究的選品方向');if
  const more=section('下一步');link(more,'開啟選品池／試穿審核','work-log.html?open=selection');add(more,'p','中控與主播可在一般版回報需求、加入候選商品及試穿；管理版才看成本。','muted');
 }
 function showSamples(){const p=section('樣品去留');if(!data){add(p,'p','等待商品庫及樣品盤點資料。');return}if(window.MuroSampleAssets){window.MuroSampleAssets(p,data.catalog,api)}else window.MuroSelection(p,true,api)}
-function render(){root.replaceChildren();for(const b of nav.querySelectorAll('button[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===active));if(active==='管理待辦')showTasks();else if(active==='直播排品')showPlan();else if(active==='選品決策')showSelection();else showSamples()}
+function render(){root.replaceChildren();for(const b of nav.querySelectorAll('button[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===active));if(active==='管理待辦')showTasks();else if(active==='直播排品'){showPlan();if(cloudBusy)root.querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=true)}else if(active==='選品決策')showSelection();else showSamples()}
 async function refresh(){const n=++seq;loading=true;status.textContent='正在讀取商品庫及決策依據…';if(!data)render();try{const d=await api('management');if(n!==seq)return;if(!d.catalog?.products||!d.live)throw Error('資料服務尚未更新');data=d;loading=false;status.textContent='商品庫已更新 '+d.catalog.asof.replace('T',' ').slice(0,16);render()}catch(e){if(n!==seq)return;loading=false;data=null;status.textContent='商品庫成本暫未連線；中控狀態仍可獨立讀取。';render()}}
 for(const page of pages){const b=btn(nav,page,()=>go(page));b.dataset.page=page}nav.hidden=false;
 monitor=MuroMonitorRead.create({session:()=>window.muroSession?.(),allowed:canManageBoard,onChange:()=>{if(active==='管理待辦'||active==='直播排品'&&!cloudBusy&&!monitor?.state().loading&&!document.activeElement?.matches('input,select,textarea'))render()}});
