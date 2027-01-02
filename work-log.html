@@ -3482,7 +3482,7 @@
       return '使用中';
     }
     function shownOffers(offers) {
-      return (offers || []).filter(item => offerState(item)==='使用中');
+      return (offers || []).filter(item => offerState(item)==='使用中'&amp;&amp;!/^MURO(?:週主推|活動日)｜/.test(item.title));
     }
 
     function offerDetails(article,item) {
@@ -3944,7 +3944,7 @@ function setRolePeople(current) {
     }
   </script>
   <script src="journal-products.js?v=20261229"></script>
-  <script src="journal-google.js?v=mobile12"></script>
+  <script src="journal-google.js?v=weekly1"></script>
 <script src="ops-google.js?v=10"></script><script src="muro-inbox.js?v=ops1-safe2"></script></body>
 </html>
 
