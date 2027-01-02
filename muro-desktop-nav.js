@@ -36,6 +36,7 @@ function refresh(){
   const brand=el(side,'a',null,'muro-side-brand');brand.href=path('team');el(brand,'strong','暮若');el(brand,'small','MURO TEAM');
   const nav=el(side,'nav',null,'muro-side-primary');nav.setAttribute('aria-label','主要功能');
   for(const [id,label,i] of defs){if(['shenzhen','taiwan'].includes(id)&&!admin)continue;if(id==='work-log'&&!work)continue;link(nav,label,path('team')+'#desk/'+id,i,page===id&&!owner)}
+  if(admin&&(u.same('思維')||u.same('思维')))link(nav,'營運管理中心','management.html','shield',false);
   if(admin)link(nav,'管理設定',path('team')+'#siwei/approvals','shield',owner);
   context=el(side,'nav',null,'muro-side-context');context.hidden=true;
   const bottom=el(side,'div',null,'muro-side-bottom');if(u.name)el(bottom,'div',u.name,'muro-side-user');
