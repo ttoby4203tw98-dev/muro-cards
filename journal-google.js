@@ -624,7 +624,7 @@ mount.addEventListener('muro-frame',e=>{
 mount.addEventListener('muro-connected',()=>{
  const label=by('extension-version'),link=label.parentElement.querySelector('a[download]');
  const latest=link?.getAttribute('href')?.match(/MURO-Control-([0-9.]+)\.zip$/)?.[1],local=mount.dataset.muroVersion;
- if(latest)link.textContent='下載最新擴充功能 '+latest+' ↓';
+ if(latest)link.textContent='↓ 下載中控擴充功能 '+latest;
  label.textContent=local?'本機版本 '+local+(latest===local?' · 已是最新版':latest&&local.localeCompare(latest,'en',{numeric:true})<0?' · 請更新至 '+latest:''):'本機已連接舊版';
  refresh();useAutomatic();if(role==='ctrl'){loadDB();draw()}});
 setInterval(sample,3000);
