@@ -97,17 +97,18 @@ function wBtn(parent,txt,cb){const b=wEl(parent,'button',txt);b.type='button';b.
 function weeklyShiftOf(t){if(!Number.isFinite(t)||t<=0)return '';const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',hourCycle:'h23'}).format(new Date(t)));return h<6?'':h<14?'早班':'晚班'}
 const weeklyMetricValid=r=>!!r&&!r.partial&&Number.isFinite(r.minutes)&&r.minutes>0&&[r.clicks,r.cart].every(v=>Number.isFinite(v)&&v>=0);
 function weeklyHistorical(logs,sku,shift,anchor){const start=wPlus(anchor,-30),seen=new Set();let sessions=0,minutes=0,clicks=0,cart=0;for(const x of Object.values(logs||{})){const a=x.live74;if(!a||x.date<start||x.date>=anchor||weeklyShiftOf(a.start)!==shift||!a.sid||seen.has(a.sid))continue;const r=a.live?.find?.(r=>r.k===sku);if(!weeklyMetricValid(r)||r.minutes<1)continue;seen.add(a.sid);sessions++;minutes+=r.minutes;clicks+=r.clicks;cart+=r.cart}return {sessions,minutes,clicks,cart,pace:sessions>=3&&minutes>=15&&clicks>=50?clicks/minutes:null,conversion:sessions>=3&&minutes>=15&&clicks>=50?cart/clicks:null}}
-function weeklyLiveContext(){if(role!=='ctrl')return null;if(autoMode()&&run){const f=selectedFeed();if(!f||!f.monitor?.log)return null;const h=['7.4.0','7.5.0'].includes(mount.dataset.muroVersion)?presenter74(f):hostBind===refFor(f)?host:'';const shift=weeklyShiftOf(f.start),latest=f.monitor.log.at(-1);return {h,shift,date:f.date,stale:f.live===false||!Number.isFinite(f.last)||Date.now()-f.last>12000,rows:aggregate({items:[],monitor:f.monitor}),sku:latest&&!latest.closed?latest.k:'',last:f.last}}
+function weeklyLiveContext(){if(role!=='ctrl')return null;if(autoMode()&&run){const f=selectedFeed();if(!f||!f.monitor?.log)return null;const h=['7.4.0','7.5.0','7.5.1'].includes(mount.dataset.muroVersion)?presenter74(f):hostBind===refFor(f)?host:'';const shift=weeklyShiftOf(f.start),latest=f.monitor.log.at(-1);return {h,shift,date:f.date,stale:f.live===false||!Number.isFinite(f.last)||Date.now()-f.last>12000,rows:aggregate({items:[],monitor:f.monitor}),sku:latest&&!latest.closed?latest.k:'',last:f.last,ctr:f.ctr||{}}}
  if(active&&!autoMode()&&!resume&&active.monitor?.real){const start=active.monitor.log[0]?.start,latest=active.monitor.log.at(-1);return {h:active.h,shift:weeklyShiftOf(start),date:active.date,stale:!active.last||Date.now()-active.last>12000,rows:aggregate({items:[],monitor:active.monitor}),sku:latest&&!latest.closed?latest.k:'',last:active.last}}return null}
 function weeklyLiveMatch(live,h,d,mode,shift){return !!live&&!!live.h&&live.h===h&&live.shift===shift&&typeof live.date==='string'&&(mode==='event'?live.date===d:wStart(live.date)===wStart(d))}
 function weeklyMeasure(r,base,stale=false){const valid=weeklyMetricValid(r),pace=valid?r.clicks/r.minutes:null,conversion=valid&&r.clicks>0?r.cart/r.clicks:null;let status='待展示',hint='尚未取得本場有效展示數據。',tone='muted';if(stale){status='取樣暫停';hint='最後取樣僅供參考，先檢查直播後台連線。';tone='warn'}else if(r?.times&&!valid){status='資料不完整';hint='核對商品與即時分析欄位，不以缺值判定低轉化。';tone='warn'}else if(valid){if(r.minutes<3){status='累積樣本';hint='先觀察至少 3 分鐘，再比較點擊速度。'}else if(base.pace===null){status='歷史樣本不足';hint='先累積同班別有效場次，不直接判定好壞。'}else if(pace<base.pace*.7){status='點擊偏低';hint='先確認掛品、畫面與開場吸引力，再觀察下一段點擊。';tone='warn'}else if(r.clicks<10){status='點擊速度正常 · 加購樣本少';hint='保留展示，累積至少 10 次點擊再判斷加購。';tone='good'}else if(base.conversion===null){status='加購基準不足';hint='記錄顧客疑問與加購反應。'}else if(conversion<base.conversion*.7){status='加購偏低';hint='提醒主播對照尺寸、呈現實穿差異並說清加購方式。';tone='warn'}else{status='暫時正常';hint='維持目前節奏，觀察新增點擊與加購。';tone='good'}}return {pace,conversion,status,hint,tone}}
-function weeklyMetricCell(parent,r,base,matched,live){const m=weeklyMeasure(r,base,!!matched&&live.stale);const fmt=(v,d=1)=>v==null?'—':v.toFixed(d),pct=v=>v==null?'—':(v*100).toFixed(1)+'%';const grid=wEl(parent,'div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:8px 0';for(const [label,value,ref] of [['商品點擊數',r?.clicks!=null&&!r.partial?r.clicks:'—','展示期間新增'],['每分鐘點擊',fmt(m.pace),'同班基準 '+fmt(base.pace)],['加購轉化率',pct(m.conversion),'加購 '+(r?.cart!=null&&!r.partial?r.cart:'—')+' · 基準 '+pct(base.conversion)],['商品點擊率','—','尚無商品曝光數']]){const cell=wEl(grid,'div');cell.style.cssText='padding:8px;background:#f7f4f1;border-radius:8px';wEl(cell,'small',label);const b=wEl(cell,'strong',String(value));b.style.cssText='display:block;font-size:18px';wEl(cell,'small',ref)}const status=wEl(parent,'p',(matched?m.status:'待本場監控')+' · '+(matched?m.hint:'選擇對應主播、班別並開始監控後，自動帶入本場數據。'));status.style.cssText='margin:5px 0;font-size:13px;color:'+(m.tone==='warn'?'#9b5c24':m.tone==='good'?'#24684f':'#776d70');wEl(parent,'small','近30天歷史：'+base.sessions+' 場 · '+base.clicks+' 次點擊'+(base.pace==null?'（不足以判斷）':''))}
+function weeklyOfficialCTR(live,sku,matched){const x=matched&&!live.stale?live.ctr?.[sku]:null;return x&&Number.isFinite(x.rate)&&x.rate>=0&&x.rate<=1&&Number.isFinite(x.at)&&Math.abs(live.last-x.at)<=15000&&Date.now()-x.at<=15000&&Date.now()-x.at>=-1000?x.rate:null}
+function weeklyMetricCell(parent,r,base,matched,live,sku){const m=weeklyMeasure(r,base,!!matched&&live.stale),official=weeklyOfficialCTR(live,sku,matched);const fmt=(v,d=1)=>v==null?'—':v.toFixed(d),pct=v=>v==null?'—':(v*100).toFixed(1)+'%';const grid=wEl(parent,'div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:8px 0';for(const [label,value,ref] of [['商品點擊數',r?.clicks!=null&&!r.partial?r.clicks:'—','展示期間新增'],['每分鐘點擊',fmt(m.pace),'同班基準 '+fmt(base.pace)],['加購轉化率',pct(m.conversion),'加購 '+(r?.cart!=null&&!r.partial?r.cart:'—')+' · 基準 '+pct(base.conversion)],['商品點擊率',pct(official),official===null?'待蝦皮指標取樣':'蝦皮本場累計']]){const cell=wEl(grid,'div');cell.style.cssText='padding:8px;background:#f7f4f1;border-radius:8px';wEl(cell,'small',label);const b=wEl(cell,'strong',String(value));b.style.cssText='display:block;font-size:18px';wEl(cell,'small',ref)}const status=wEl(parent,'p',(matched?m.status:'待本場監控')+' · '+(matched?m.hint:'選擇對應主播、班別並開始監控後，自動帶入本場數據。'));status.style.cssText='margin:5px 0;font-size:13px;color:'+(m.tone==='warn'?'#9b5c24':m.tone==='good'?'#24684f':'#776d70');wEl(parent,'small','近30天歷史：'+base.sessions+' 場 · '+base.clicks+' 次點擊'+(base.pace==null?'（不足以判斷）':''))}
 function renderWeekly(force=false){
  const page=document.querySelector('[data-page][aria-pressed=true]')?.dataset.page;weekPanel.hidden=!['host','control'].includes(page)||!isTeam;if(weekPanel.hidden)return;
  const roster=roster6().map(x=>x[1]);const h=page==='host'?host:(weekHost&&roster.includes(weekHost)?weekHost:host||roster[0]);if(!h)return;
  const shared=weeklyPlan(weekDay,weekMode),own=weeklyData(h,weekDay,weekMode),canEdit=page==='host'&&(user.admin||user.same(idOf(h)));
  const live=page==='control'?weeklyLiveContext():null,matched=weeklyLiveMatch(live,h,weekDay,weekMode,weekShift);const anchor=weekMode==='event'?weekDay:wStart(weekDay)===wStart(today())?today():weekDay;const history=page==='control'?read().logs:{};const refs=page==='control'?Object.fromEntries([...new Set([...shared.items.map(x=>x.sku),...own.items])].map(k=>[k,weeklyHistorical(history,k,weekShift,anchor)])):{};
- const sig=JSON.stringify([page,h,weekDay,weekMode,weekShift,shared,own,[...listed],live&&[live.h,live.date,live.shift,live.stale,live.sku,live.rows],refs]);
+ const sig=JSON.stringify([page,h,weekDay,weekMode,weekShift,shared,own,[...listed],live&&[live.h,live.date,live.shift,live.stale,live.sku,live.rows,Object.entries(live.ctr||{}).map(([k,v])=>[k,v.rate,Date.now()-v.at<=15000])],refs]);
  if(!force&&(sig===weekSig||weekPanel.contains(document.activeElement)))return;weekSig=sig;weekPanel.replaceChildren();
  const header=wEl(weekPanel,'div');header.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
  wEl(header,'h2',page==='control'?'中控｜週備播與商品監控':'直播備播');wBtn(header,'每週備播',()=>{weekMode='week';weekDay=today();renderWeekly(true)});wBtn(header,'活動日專屬',()=>{weekMode='event';weekDay=today();renderWeekly(true)});
@@ -116,12 +117,12 @@ function renderWeekly(force=false){
  if(page==='control'&&live?.h&&live.shift){wBtn(header,'跟隨本場',()=>{weekHost=live.h;weekShift=live.shift;weekDay=live.date;renderWeekly(true)})}
  wEl(weekPanel,'p',(weekMode==='week'?wStart(weekDay)+' ～ '+wPlus(wStart(weekDay),6):weekDay)+' · '+weekShift+' · '+h);
  if(weekMode==='event'){wEl(weekPanel,'strong',shared.name||'尚未發布活動');if(shared.coupon)wEl(weekPanel,'p','活動與商品優惠券：'+shared.coupon)}
- if(page==='control'){wEl(weekPanel,'p',live?(matched?(live.stale?'本場取樣暫停':'本場即時取樣')+' · '+(live.sku?'目前展示 '+live.sku:'等待展示'):'目前監控 '+(live.h||'未配對主播')+' · '+(live.shift||'班別待確認')+' · '+live.date+'；此清單不套用該場即時數據。'):'尚未取得本機本場商品數據。歷史基準按班別與貨號分開。');wEl(weekPanel,'small','判斷基準：近30天同班同商品至少3場、15分鐘及50次點擊；本場至少3分鐘、加購至少10次點擊，低於歷史基準70%才提示。點擊率需曝光數，加購轉化率＝加購次數÷商品點擊數。')}
+ if(page==='control'){wEl(weekPanel,'p',live?(matched?(live.stale?'本場取樣暫停':'本場即時取樣')+' · '+(live.sku?'目前展示 '+live.sku:'等待展示'):'目前監控 '+(live.h||'未配對主播')+' · '+(live.shift||'班別待確認')+' · '+live.date+'；此清單不套用該場即時數據。'):'尚未取得本機本場商品數據。歷史基準按班別與貨號分開。');wEl(weekPanel,'small','判斷基準：近30天同班同商品至少3場、15分鐘及50次點擊；本場至少3分鐘、加購至少10次點擊，低於歷史基準70%才提示。商品點擊率直接讀取蝦皮的本場商品累計百分比（需 7.5.1 擴充功能及商品點擊率欄位）；加購轉化率＝展示期間加購次數÷商品點擊數。')}
  const pins=shared.items.map(x=>x.sku);const ids=[...new Set([...pins,...own.items])];wEl(weekPanel,'small','主推 '+pins.length+' 款 · 自選 '+own.items.filter(k=>!pins.includes(k)).length+' 款 · 已備妥 '+ids.filter(k=>own.prep[k]).length+'/'+ids.length+' 款');
  if(!shared.published)wEl(weekPanel,'p','管理者尚未發布這個期間的主推，可先自行選品。');
  let priorGroup='';for(const k of ids){const group=pins.includes(k)?(weekMode==='week'?'本週主推':'活動日主推'):'主播自選';if(page==='control'&&group!==priorGroup){wEl(weekPanel,'h3',group);priorGroup=group}ensureProduct(k);const r=wEl(weekPanel,'div');r.style.cssText='padding:9px 0;border-top:1px solid #e9e1de'+(matched&&live.sku===k&&!live.stale?';background:#f2eae8;padding:9px;border-radius:8px':'');wEl(r,'b',k+' · '+nameOf(k)+(pins.includes(k)?' ★ '+(weekMode==='week'?'本週主推':'活動主推'):page==='control'?' · 主播自選':''));if(matched&&live.sku===k&&!live.stale)wEl(r,'strong','　● 正在展示');const pin=shared.items.find(x=>x.sku===k);if(pin)wEl(r,'p',pin.note);
  const p=own.prep[k];if(p)wEl(r,'small','展示：'+p.way+'｜顧客疑問：'+p.question+'｜'+p.note);
- if(page==='control')weeklyMetricCell(r,matched?live.rows.find(x=>x.k===k):null,refs[k],matched,live);
+ if(page==='control')weeklyMetricCell(r,matched?live.rows.find(x=>x.k===k):null,refs[k],matched,live,k);
  if(canEdit){const edit=wBtn(r,p?'編輯備播':'填寫備播',()=>{edit.disabled=true;const form=wEl(r,'div');form.style.cssText='display:grid;gap:6px;margin:6px 0';const fields=[['way','展示方式'],['question','顧客疑問'],['note','具體做法']].map(([key,label])=>{const l=wEl(form,'label',label);const q=wEl(l,'textarea');q.style.width='100%';q.rows=2;q.maxLength=150;q.value=p?.[key]||'';return [key,q]});
  wBtn(form,'儲存備播',()=>{const value=Object.fromEntries(fields.map(([key,q])=>[key,q.value.trim()]));if(!value.way||!value.question||!value.note){toast('請完成展示方式、疑問和具體做法');return}if(updateWeekly(h,weekDay,weekMode,v=>{v.prep[k]={...value,wayList:[value.way],questionList:[value.question]}}))renderWeekly(true)});
  wBtn(form,'取消',()=>renderWeekly(true))});if(!pins.includes(k))wBtn(r,'移除自選',()=>{if(updateWeekly(h,weekDay,weekMode,v=>{v.items=v.items.filter(x=>x!==k);delete v.prep[k]}))renderWeekly(true)})}
@@ -224,7 +225,7 @@ function syncStatus74(id){
  return !isTeam?'本機試用':state?.conflicts?.[k]?'同步衝突，紀錄已保留':state?.pending?.[k]?'等待 Google 同步':state?.versions?.[k]?'已同步 Google':'等待同步確認'
 }
 function saveEnded74(f){
- if(!run||stopping74||!f?.endedAt||f.live!==false||f.sid!==run.sid||run.at!==f.start||!requested68&&!['7.4.0','7.5.0'].includes(mount.dataset.muroVersion))return;
+ if(!run||stopping74||!f?.endedAt||f.live!==false||f.sid!==run.sid||run.at!==f.start||!requested68&&!['7.4.0','7.5.0','7.5.1'].includes(mount.dataset.muroVersion))return;
  const h=presenter74(f),person=h?idOf(h):null,d=f.date;
  const archive=JSON.stringify(['live74',f.sid]),daily=person&&hostDayId(person,d);
  const segments=f.monitor.log.map(x=>[x.k,x.start,x.end,0]);
@@ -266,7 +267,7 @@ function draw(){
  renderWeekly();
  if(role==='ctrl'&&viewer()){$('app').innerHTML='';return}
  const auto=role==='ctrl'&&autoMode(),feed=auto?selectedFeed():null,ref=refFor(feed);
- if(auto&&run&&['7.4.0','7.5.0'].includes(mount.dataset.muroVersion)){const h=presenter74(feed);hostBind=h?ref:'';if(h)host=h}
+ if(auto&&run&&['7.4.0','7.5.0','7.5.1'].includes(mount.dataset.muroVersion)){const h=presenter74(feed);hostBind=h?ref:'';if(h)host=h}
  if(auto&&hostBind!==ref){if(hostBind===date+'|none'&&feed&&run)hostBind=ref;else hostBind=''}
  const blank=auto&&!hostBind;
  const a=blank?anonymous():current(),mgr=role==='mgr';
@@ -531,8 +532,8 @@ mount.addEventListener('muro-state',e=>{
  if(data.reply)busy65=false;
  if(data.error){notice=data.error;if(role==='ctrl')draw();return}
  otherOwner=!!data.otherOwner;
- if(data.run&&!requested68&&!['6.8.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0'].includes(mount.dataset.muroVersion)){
-  notice='舊版擴充功能保有先前的場次。請更新至 7.5.0。';
+ if(data.run&&!requested68&&!['6.8.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.5.1'].includes(mount.dataset.muroVersion)){
+  notice='舊版擴充功能保有先前的場次。請更新至 7.5.1。';
   if(role==='ctrl'&&prior!==notice)draw();
   return
  }
@@ -570,7 +571,7 @@ mount.addEventListener('muro-sessions',e=>{
  if(role==='ctrl'&&!mount.hidden&&(reconnect||before!==JSON.stringify(feeds))&&!root.activeElement?.matches('input,select'))draw()
 });
 function connections71(f,stale){
- if(!['7.1.0','7.2.0','7.3.0','7.4.0','7.5.0'].includes(mount.dataset.muroVersion))return '<small>更新至 7.5.0 可查看兩個後台的連線狀態。</small>';
+ if(!['7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.5.1'].includes(mount.dataset.muroVersion))return '<small>更新至 7.5.1 可查看兩個後台的連線狀態。</small>';
  const line=(name,text)=>'<span>'+name+'　<b style="color:'+(/已連接|已讀到/.test(text)?'#19664e':'#865129')+'">'+esc(text||'檢查中')+'</b></span>';
  const v=f?.values;
  return '<div class="between" style="gap:6px;flex-wrap:wrap;font-size:14px;margin-top:10px">'+line('蝦皮直播後台',links71?.live)+line('即時分析中心',links71?.dash)+'</div>'+
@@ -583,9 +584,9 @@ function automatic(a){
  const connected=lastReply&&Date.now()-lastReply<12000;
  const blocked=/只保留一個.*直播後台/.test((f?.err||'')+notice);
  const waiting=/多款|多個貨號/.test(f?.err||'')?'偵測到多款商品，暫停計時。系統會自動重試。':/顯示 0 款|已取消展示/.test(f?.err||'')?'目前沒有商品展示。下一款出現時會自動辨識。':'系統辨識到展示貨號後會自動計時。';
- const autoEnd=['7.4.0','7.5.0'].includes(mount.dataset.muroVersion);
+ const autoEnd=['7.4.0','7.5.0','7.5.1'].includes(mount.dataset.muroVersion);
  const waitingForLive=run&&!f&&notice.includes('等待直播開始');
- const info=waitingForLive?'尚未偵測到直播計時。'+(mount.dataset.muroVersion==='7.4.0'?'已開播請更新擴充功能至 7.5.0。':'系統會持續檢查。')+'':!run&&receipt74?'場次 '+receipt74.sid+' · '+receipt74.h+' 已儲存 · '+syncStatus74(receipt74.id):f?.endSince?'確認下播中，若恢復直播會繼續記錄。':run&&f&&!stale&&!show?"正在自動辨識展示商品…":blocked?'舊版擴充功能無法選擇分頁，請更新至 7.5.0。':notice||(run?(!connected?'等待擴充功能回應，請確認同一個 Chrome 設定檔。':!f?'已開始，等待蝦皮直播場次。':stale?'取樣中斷，系統正在重新連線。':!show?(f?.err||'已收到直播場次，等待辨識商品。'):'正在記錄 '+seg.k):'只查看不會啟動監控。'+(['6.8.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0'].includes(mount.dataset.muroVersion)?'先切到要記錄的直播，再回來按「開始監控」。'+(['7.1.0','7.2.0','7.3.0','7.4.0','7.5.0'].includes(mount.dataset.muroVersion)?'會連接兩個後台，只有一個場次時會在背景補開缺少的分頁。':'請更新至 7.5.0 以讀取商品資料。')+'':'多開後台請先更新擴充功能至 7.5.0。')+'');
+ const info=waitingForLive?'尚未偵測到直播計時。'+(mount.dataset.muroVersion==='7.4.0'?'已開播請更新擴充功能至 7.5.0。':'系統會持續檢查。')+'':!run&&receipt74?'場次 '+receipt74.sid+' · '+receipt74.h+' 已儲存 · '+syncStatus74(receipt74.id):f?.endSince?'確認下播中，若恢復直播會繼續記錄。':run&&f&&!stale&&!show?"正在自動辨識展示商品…":blocked?'舊版擴充功能無法選擇分頁，請更新至 7.5.1。':notice||(run?(!connected?'等待擴充功能回應，請確認同一個 Chrome 設定檔。':!f?'已開始，等待蝦皮直播場次。':stale?'取樣中斷，系統正在重新連線。':!show?(f?.err||'已收到直播場次，等待辨識商品。'):'正在記錄 '+seg.k):'只查看不會啟動監控。'+(['6.8.0','7.0.0','7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.5.1'].includes(mount.dataset.muroVersion)?'先切到要記錄的直播，再回來按「開始監控」。'+(['7.1.0','7.2.0','7.3.0','7.4.0','7.5.0','7.5.1'].includes(mount.dataset.muroVersion)?'會連接兩個後台，只有一個場次時會在背景補開缺少的分頁。':'請更新至 7.5.1 以讀取商品資料。')+'':'多開後台請先更新擴充功能至 7.5.0。')+'');
  return '<div class="stack"><section class="panel pad"><div class="between"><h2>商品監控</h2>'+tag(busy65?'處理中':!run?'尚未開始':!f?'等待直播計時':stale?'已暫停':show?'監控中':'等待商品',run&&show?'good':'')+'</div>'+connections71(f,stale)+'<div class="actions" style="margin:14px 0">'+(run?'<strong>✓ 已啟動</strong>':btn('開始監控','begin65','main',busy65||otherOwner))+btn('取消監控','cancel65','',busy65||!run)+'</div><p role="status">'+esc(info)+'</p>'+'<small>取消不會寫入日誌，同場可以再測。'+(direct()?'':'已連接舊版，請保留中控分頁。按鈕控制日誌記錄，背景仍會取樣。')+'</small>'+
  (hostBind?btn('取消主播選擇','unselect','link'):'')+
  (autoEnd&&run?'<small>標題辨識 · '+esc(!f?'待開播':titleHost74(f?.title)||'尚未配對')+'</small>':'')+(!run&&hostBind&&a.live?btn('查看已儲存的覆盤','post','main'):'')+'</section>'+
@@ -785,7 +786,7 @@ function installPresence(){
    const f=feeds[0],seg=f?.monitor.log.at(-1);
    const status=!run?'off':!lastReply?(now-run.at>15000?'lost':'wait'):now-lastReply>15000?'lost':/只保留一個.*直播後台|多個直播分頁/.test(notice+(f?.err||''))?'tabs':!f?'wait':f.live===false||!Number.isFinite(f.last)||now-f.last>15000?'lost':seg&&!seg.closed?'item':'empty';
    const issue=status==='lost'?(now-lastReply>15000?'工作日誌未收到擴充功能回應，請在直播電腦開啟中控頁。':'直播頁取樣中斷，等待重新連線。'):status==='empty'?'系統正在自動辨識商品。':status==='tabs'?'請在直播後台點 MURO 擴充功能指定分頁。':'';
-   const p={state:status,issue,sku:status==='item'?seg.k:'',host:run&&f&&['7.4.0','7.5.0'].includes(mount.dataset.muroVersion)?presenter74(f):run&&f&&hostBind===refFor(f)?host:''};
+   const p={state:status,issue,sku:status==='item'?seg.k:'',host:run&&f&&['7.4.0','7.5.0','7.5.1'].includes(mount.dataset.muroVersion)?presenter74(f):run&&f&&hostBind===refFor(f)?host:''};
    const sig=JSON.stringify(p);
    if(!failed&&(now-sent>=30000||sig!==prior&&(!run||now-sent>4500))){
     prior=sig;sent=now;lastPoll=now;
