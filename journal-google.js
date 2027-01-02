@@ -84,6 +84,40 @@ root.addEventListener('error',e=>{
  if(alt&&!e.target.dataset.retried){e.target.dataset.retried='1';e.target.src=alt}else e.target.outerHTML=emptyPhoto()
 },true);
 let role='host',date=today(),host=people[0],step=0,db={},temp,timer,offset=0;
+
+const weekPanel=document.createElement('section');weekPanel.id='muro-week-prep';weekPanel.style.cssText='margin:0 0 16px;padding:16px;border:1px solid #e9e1de;border-radius:12px;background:#fff;color:#372c33';
+let weekMode='week',weekShift='早班',weekDay=today(),weekHost='',weekSig='';
+function wPlus(d,n){const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
+function wStart(d){const t=new Date(d+'T12:00:00Z');return wPlus(d,-((t.getUTCDay()+6)%7))}
+function weeklyPlan(d,mode,shift=weekShift){const title=(mode==='event'?'MURO活動日｜'+d:'MURO週主推｜'+wStart(d))+'｜'+shift;const r=teamOffers(read()).filter(o=>o.active&&o.title===title).sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))[0];const lines=String(r?.conditions||'').split('\n');return {items:lines.map(l=>l.match(/^([A-Z]{1,5}\d{3,9}(?:-[A-Z0-9]+)?)｜(.+)$/)).filter(Boolean).map(m=>({sku:m[1],note:m[2]})),name:lines.find(l=>l.startsWith('活動｜'))?.slice(3)||'',coupon:lines.find(l=>l.startsWith('優惠券｜'))?.slice(4)||'',published:!!r}}
+function weeklyData(h,d,mode,shift=weekShift){const base=mode==='event'?d:wStart(d),work=read().logs[hostDayId(idOf(h),base)]?.hostWork;return work?.[(mode==='event'?'eventPrep':'weeklyPrep')+(shift==='晚班'?'Late':'Early')]||{items:[],prep:{}}}
+function updateWeekly(h,d,mode,mutate,shift=weekShift){if(!user.admin&&!user.same(idOf(h)))return false;const base=mode==='event'?d:wStart(d),field=(mode==='event'?'eventPrep':'weeklyPrep')+(shift==='晚班'?'Late':'Early');return change(next=>{const current=next.logs[hostDayId(idOf(h),base)]?.hostWork?.[field]||{items:[],prep:{}};const value=structuredClone(current);mutate(value);writeHostDay(next,idOf(h),base,{[field]:value})},'週備播已儲存，等待團隊同步。')}
+function wEl(parent,tag,txt=''){const e=document.createElement(tag);e.textContent=txt;parent.append(e);return e}
+function wBtn(parent,txt,cb){const b=wEl(parent,'button',txt);b.type='button';b.onclick=cb;b.style.margin='4px';return b}
+function renderWeekly(force=false){
+ const page=document.querySelector('[data-page][aria-pressed=true]')?.dataset.page;weekPanel.hidden=!['host','control'].includes(page)||!isTeam;if(weekPanel.hidden)return;
+ const roster=roster6().map(x=>x[1]);const h=page==='host'?host:(weekHost&&roster.includes(weekHost)?weekHost:host||roster[0]);if(!h)return;
+ const shared=weeklyPlan(weekDay,weekMode),own=weeklyData(h,weekDay,weekMode),canEdit=page==='host'&&(user.admin||user.same(idOf(h)));
+ const sig=JSON.stringify([page,h,weekDay,weekMode,weekShift,shared,own,[...listed]]);
+ if(!force&&(sig===weekSig||weekPanel.contains(document.activeElement)))return;weekSig=sig;weekPanel.replaceChildren();
+ const header=wEl(weekPanel,'div');header.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+ wEl(header,'h2','直播備播');wBtn(header,'每週備播',()=>{weekMode='week';weekDay=today();renderWeekly(true)});wBtn(header,'活動日專屬',()=>{weekMode='event';weekDay=today();renderWeekly(true)});
+ const shift=wEl(header,'select');for(const v of ['早班','晚班'])wEl(shift,'option',v).value=v;shift.value=weekShift;shift.onchange=()=>{weekShift=shift.value;renderWeekly(true)};const d=wEl(header,'input');d.type='date';d.value=weekMode==='week'?wStart(weekDay):weekDay;d.onchange=()=>{if(d.value){weekDay=d.value;renderWeekly(true)}};
+ if(page==='control'){const sel=wEl(header,'select');for(const name of roster){const o=wEl(sel,'option',name);o.value=name}sel.value=h;sel.onchange=()=>{weekHost=sel.value;renderWeekly(true)}}
+ wEl(weekPanel,'p',(weekMode==='week'?wStart(weekDay)+' ～ '+wPlus(wStart(weekDay),6):weekDay)+' · '+weekShift+' · '+h);
+ if(weekMode==='event'){wEl(weekPanel,'strong',shared.name||'尚未發布活動');if(shared.coupon)wEl(weekPanel,'p','活動與商品優惠券：'+shared.coupon)}
+ const pins=shared.items.map(x=>x.sku);const ids=[...new Set([...pins,...own.items])];wEl(weekPanel,'small','主推 '+pins.length+' 款 · 自選 '+own.items.filter(k=>!pins.includes(k)).length+' 款 · 已備妥 '+ids.filter(k=>own.prep[k]).length+'/'+ids.length+' 款');
+ if(!shared.published)wEl(weekPanel,'p','管理者尚未發布這個期間的主推，可先自行選品。');
+ for(const k of ids){ensureProduct(k);const r=wEl(weekPanel,'div');r.style.cssText='padding:9px 0;border-top:1px solid #e9e1de';wEl(r,'b',k+' · '+nameOf(k)+(pins.includes(k)?' ★ 公司主推':''));const pin=shared.items.find(x=>x.sku===k);if(pin)wEl(r,'p',pin.note);
+ const p=own.prep[k];if(p)wEl(r,'small','展示：'+p.way+'｜顧客疑問：'+p.question+'｜'+p.note);
+ if(canEdit){const edit=wBtn(r,p?'編輯備播':'填寫備播',()=>{edit.disabled=true;const form=wEl(r,'div');form.style.cssText='display:grid;gap:6px;margin:6px 0';const fields=[['way','展示方式'],['question','顧客疑問'],['note','具體做法']].map(([key,label])=>{const l=wEl(form,'label',label);const q=wEl(l,'textarea');q.style.width='100%';q.rows=2;q.maxLength=150;q.value=p?.[key]||'';return [key,q]});
+ wBtn(form,'儲存備播',()=>{const value=Object.fromEntries(fields.map(([key,q])=>[key,q.value.trim()]));if(!value.way||!value.question||!value.note){toast('請完成展示方式、疑問和具體做法');return}if(updateWeekly(h,weekDay,weekMode,v=>{v.prep[k]={...value,wayList:[value.way],questionList:[value.question]}}))renderWeekly(true)});
+ wBtn(form,'取消',()=>renderWeekly(true))});if(!pins.includes(k))wBtn(r,'移除自選',()=>{if(updateWeekly(h,weekDay,weekMode,v=>{v.items=v.items.filter(x=>x!==k);delete v.prep[k]}))renderWeekly(true)})}
+ }
+ if(canEdit){const bar=wEl(weekPanel,'div');const s=wEl(bar,'select');wEl(s,'option','選擇自選商品').value='';for(const k of listed){if(ids.includes(k))continue;wEl(s,'option',k+' · '+nameOf(k)).value=k}wBtn(bar,'＋ 自選商品',()=>{if(s.value&&updateWeekly(h,weekDay,weekMode,v=>{if(!v.items.includes(s.value))v.items.push(s.value)}))renderWeekly(true)});
+ wBtn(bar,'套用至選定日期的本場商品',()=>{if(locked(current()))return toast('本場監控中或已覆盤，不能覆蓋');if(weekMode==='week'&&wStart(date)!==wStart(weekDay)||weekMode==='event'&&date!==weekDay)return toast('請先將直播日期切換到所選週／活動日');const a=current();for(const k of a.weeklyPins||[])if(!pins.includes(k))delete a.pins[k];a.weeklyPins=[...new Set([...(a.weeklyPins||[]).filter(k=>pins.includes(k)),...pins.filter(k=>!has(a,k))])];for(const x of shared.items){a.pins[x.sku]=x.note;if(!a.items.includes(x.sku))a.items.push(x.sku)};a.items=[...new Set([...pins,...a.items,...own.items])];for(const k of ids)if(own.prep[k]&&!a.prep[k])a.prep[k]=structuredClone(own.prep[k]);a.confirmed=false;if(save()){draw();toast('本場商品已套用；既有備播與覆盤保留')}})}
+}
+
 let resume=false,active=null,last='',recorded='',legacy=false;
 const cacheKey=isTeam?'muro-live-v6:'+user.id:'muro-demo-live-v6';
 function loadDB(){
@@ -217,6 +251,7 @@ const refFor=f=>date+'|'+(f?f.sid+'|'+f.start:'none');
 const skipKey=f=>cacheKey+'-skip-'+refFor(f);
 const anonymous=()=>({items:[],pins:{},prep:{},goal:0,live:null});
 function draw(){
+ renderWeekly();
  if(role==='ctrl'&&viewer()){$('app').innerHTML='';return}
  const auto=role==='ctrl'&&autoMode(),feed=auto?selectedFeed():null,ref=refFor(feed);
  if(auto&&run&&['7.4.0','7.5.0'].includes(mount.dataset.muroVersion)){const h=presenter74(feed);hostBind=h?ref:'';if(h)host=h}
@@ -654,7 +689,7 @@ const css=document.createElement('style');
 css.textContent='body.v6simple #staff>:is(#routine-form,#today-work,#ai-improvement,#livestream-kpi,#person-bar,#muro-shift,#muro-v4){display:none!important}body:has(#control-tab[aria-pressed=true]) #person-bar{display:none!important} #team-panel{padding:6px;background:none;border:none;font-size:12px} #team-retry{font-size:12px;min-height:30px;padding:4px 10px} #team-panel .actions{justify-content:flex-end} #muro-journal6[hidden]{display:none!important}';
 css.textContent+='body.watch69 #staff,body.watch69 #muro-journal6{display:none!important} #remote67{white-space:normal!important;overflow-wrap:anywhere} #remote67 summary{cursor:pointer;font-size:13px;line-height:28px;color:#674853;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #remote67 summary::marker{color:#84435e} #remote67 article{padding:14px 16px;margin:10px 0;border:1px solid #e7dcd7;border-radius:12px;background:#faf7f5;color:#50333e} #remote67 article.live69{background:#eaf6f0;color:#195644;border-color:#c9e5db} #remote67 strong{font-size:17px} #remote67 .product69{font-size:19px;font-weight:650;margin:8px 0} #remote67 small{display:block;margin:5px 0;font-size:13px;color:inherit}';
 document.head.append(css);
-by('staff').before(mount);by('manager').after(by('team-panel'));by('team-retry').textContent='全部同步';
+by('staff').before(mount);mount.before(weekPanel);by('manager').after(by('team-panel'));by('team-retry').textContent='全部同步';
 new MutationObserver(()=>{if(role==='mgr'&&!mount.hidden&&!$('modal').open&&!root.activeElement?.matches('input,textarea,select')){loadDB();draw()}}).observe(by('team-state'),{subtree:true,childList:true,characterData:true});
 const ob=new MutationObserver(()=>refresh());
 for(const b of document.querySelectorAll('[data-page]'))ob.observe(b,{attributes:true,attributeFilter:['aria-pressed']});
@@ -761,6 +796,7 @@ if(['watch','control'].includes(monitorPage))by('control-tab').click();
 useAutomatic();refresh(true);installPresence();
 matchMedia('(max-width: 760px)').addEventListener('change',()=>{refresh();if(role==='ctrl')draw()});
 setInterval(()=>{
+ renderWeekly();
  if($('modal').open||root.activeElement?.matches('input,textarea,select')||mount.hidden)return;
  if((role==='ctrl'||role==='host')&&$('results')&&result)return;
  $('interact68')?.update(read());
