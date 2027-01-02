@@ -2,6 +2,7 @@
 if(window.MuroDesktopWorkspace||window.top!==window)return;
 window.MuroDesktopWorkspace=true;
 const html=document.documentElement,media=matchMedia('(min-width:900px) and (min-height:541px), (min-width:900px) and (pointer:fine)'),path=p=>p+'.html';
+function canManageBoard(){try{const s=window.muroSession?.(),c=JSON.parse(sessionStorage.getItem('muro-verified-session-v2')||'null');if(!s)return false;if(window.muroUser?.admin===true)return true;return c?.token===s&&c.me?.state==='active'&&Array.isArray(c.me.roles)&&c.me.roles.some(r=>["job_ebb7cfda-15d1-441d-92b1-85bfb908eb4f","job_0274e71b-e5a1-436f-8aec-f4df8db38473"].includes(r))}catch{return false}}
 const defs=[['work-log','工作日誌','clipboard'],['muro-hub','MURO 智庫','book'],['calendar','行事曆','calendar'],['shipping','每日出貨','box'],['shenzhen','深圳庫存','warehouse'],['taiwan','台灣庫存','warehouse'],['sop','售後判斷','shield']];
 const icons={
  warehouse:'M3 21V8l9-5 9 5v13H3ZM7 21V11h10v10M7 14h10M7 17h10',
@@ -68,7 +69,7 @@ function mount(){
  function action(label,id,ico){const b=el(primary,'button',null,'muro-side-item');b.type='button';b.dataset.desk=id;icon(b,ico);el(b,'span',label);b.onclick=()=>select(id)}
  for(const [id,label,ico] of defs)if(permitted(id))action(label,id,ico);
  stockReminder();
- if(u.admin&&(u.same('思維')||u.same('思维'))){const a=el(primary,'a',null,'muro-side-item');a.href='management.html';icon(a,'shield');el(a,'span','營運管理中心')}
+ if(canManageBoard()){const a=el(primary,'a',null,'muro-side-item');a.href='management.html';icon(a,'shield');el(a,'span','切換管理版')}
  if(u.admin)action('管理設定','owner','shield');
  context=el(sidebar,'nav',null,'muro-side-context');context.hidden=true;
  const bottom=el(sidebar,'div',null,'muro-side-bottom');
