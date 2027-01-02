@@ -68,6 +68,7 @@ function mount(){
  function action(label,id,ico){const b=el(primary,'button',null,'muro-side-item');b.type='button';b.dataset.desk=id;icon(b,ico);el(b,'span',label);b.onclick=()=>select(id)}
  for(const [id,label,ico] of defs)if(permitted(id))action(label,id,ico);
  stockReminder();
+ if(u.admin&&(u.same('思維')||u.same('思维'))){const a=el(primary,'a',null,'muro-side-item');a.href='management.html';icon(a,'shield');el(a,'span','營運管理中心')}
  if(u.admin)action('管理設定','owner','shield');
  context=el(sidebar,'nav',null,'muro-side-context');context.hidden=true;
  const bottom=el(sidebar,'div',null,'muro-side-bottom');
