@@ -89,7 +89,7 @@ const weekPanel=document.createElement('section');weekPanel.id='muro-week-prep';
 let weekMode='week',weekShift='早班',weekDay=today(),weekHost='',weekSig='';
 function wPlus(d,n){const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
 function wStart(d){const t=new Date(d+'T12:00:00Z');return wPlus(d,-((t.getUTCDay()+6)%7))}
-function weeklyPlan(d,mode,shift=weekShift){const title=(mode==='event'?'MURO活動日｜'+d:'MURO週主推｜'+wStart(d))+'｜'+shift;const r=teamOffers(read()).filter(o=>o.active&&o.title===title).sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))[0];const lines=String(r?.conditions||'').split('\n');return {items:lines.map(l=>l.match(/^([A-Z]{1,5}\d{3,9}(?:-[A-Z0-9]+)?)｜(.+)$/)).filter(Boolean).map(m=>({sku:m[1],note:m[2]})),name:lines.find(l=>l.startsWith('活動｜'))?.slice(3)||'',coupon:lines.find(l=>l.startsWith('優惠券｜'))?.slice(4)||'',published:!!r}}
+function weeklyPlan(d,mode,shift=weekShift){const title=(mode==='event'?'MURO活動日｜'+d:'MURO週主推｜'+wStart(d))+'｜'+shift;const r=teamOffers(read()).filter(o=>o.active&&o.title===title).sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))[0];const lines=String(r?.conditions||'').split('\n');return {items:lines.map(l=>l.match(/^([A-Z]{1,5}\d{3,9}(?:-[A-Z0-9]+)?)｜(.+)$/)).filter(Boolean).map(m=>({sku:m[1],note:m[2]})),offers:lines.map(l=>l.match(/^本期(優惠券|贈品)｜([^｜]+)｜(.+)$/)).filter(Boolean).map(m=>({type:m[1],title:m[2],conditions:m[3]})),name:lines.find(l=>l.startsWith('活動｜'))?.slice(3)||'',coupon:lines.find(l=>l.startsWith('優惠券｜'))?.slice(4)||'',published:!!r}}
 function weeklyData(h,d,mode,shift=weekShift){const base=mode==='event'?d:wStart(d),work=read().logs[hostDayId(idOf(h),base)]?.hostWork;return work?.[(mode==='event'?'eventPrep':'weeklyPrep')+(shift==='晚班'?'Late':'Early')]||{items:[],prep:{}}}
 function updateWeekly(h,d,mode,mutate,shift=weekShift){if(!user.admin&&!user.same(idOf(h)))return false;const base=mode==='event'?d:wStart(d),field=(mode==='event'?'eventPrep':'weeklyPrep')+(shift==='晚班'?'Late':'Early');return change(next=>{const current=next.logs[hostDayId(idOf(h),base)]?.hostWork?.[field]||{items:[],prep:{}};const value=structuredClone(current);mutate(value);writeHostDay(next,idOf(h),base,{[field]:value})},'週備播已儲存，等待團隊同步。')}
 function wEl(parent,tag,txt=''){const e=document.createElement(tag);e.textContent=txt;parent.append(e);return e}
@@ -103,6 +103,25 @@ function weeklyLiveMatch(live,h,d,mode,shift){return !!live&&!!live.h&&live.h===
 function weeklyMeasure(r,base,stale=false){const valid=weeklyMetricValid(r),pace=valid?r.clicks/r.minutes:null,conversion=valid&&r.clicks>0?r.cart/r.clicks:null;let status='待展示',hint='尚未取得本場有效展示數據。',tone='muted';if(stale){status='取樣暫停';hint='最後取樣僅供參考，先檢查直播後台連線。';tone='warn'}else if(r?.times&&!valid){status='資料不完整';hint='核對商品與即時分析欄位，不以缺值判定低轉化。';tone='warn'}else if(valid){if(r.minutes<3){status='累積樣本';hint='先觀察至少 3 分鐘，再比較點擊速度。'}else if(base.pace===null){status='歷史樣本不足';hint='先累積同班別有效場次，不直接判定好壞。'}else if(pace<base.pace*.7){status='點擊偏低';hint='先確認掛品、畫面與開場吸引力，再觀察下一段點擊。';tone='warn'}else if(r.clicks<10){status='點擊速度正常 · 加購樣本少';hint='保留展示，累積至少 10 次點擊再判斷加購。';tone='good'}else if(base.conversion===null){status='加購基準不足';hint='記錄顧客疑問與加購反應。'}else if(conversion<base.conversion*.7){status='加購偏低';hint='提醒主播對照尺寸、呈現實穿差異並說清加購方式。';tone='warn'}else{status='暫時正常';hint='維持目前節奏，觀察新增點擊與加購。';tone='good'}}return {pace,conversion,status,hint,tone}}
 function weeklyOfficialCTR(live,sku,matched){const x=matched&&!live.stale?live.ctr?.[sku]:null;return x&&Number.isFinite(x.rate)&&x.rate>=0&&x.rate<=1&&Number.isFinite(x.at)&&Math.abs(live.last-x.at)<=15000&&Date.now()-x.at<=15000&&Date.now()-x.at>=-1000?x.rate:null}
 function weeklyMetricCell(parent,r,base,matched,live,sku){const m=weeklyMeasure(r,base,!!matched&&live.stale),official=weeklyOfficialCTR(live,sku,matched);const fmt=(v,d=1)=>v==null?'—':v.toFixed(d),pct=v=>v==null?'—':(v*100).toFixed(1)+'%';const grid=wEl(parent,'div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:8px 0';for(const [label,value,ref] of [['商品點擊數',r?.clicks!=null&&!r.partial?r.clicks:'—','展示期間新增'],['每分鐘點擊',fmt(m.pace),'同班基準 '+fmt(base.pace)],['加購轉化率',pct(m.conversion),'加購 '+(r?.cart!=null&&!r.partial?r.cart:'—')+' · 基準 '+pct(base.conversion)],['商品點擊率',pct(official),official===null?'待蝦皮指標取樣':'蝦皮本場累計']]){const cell=wEl(grid,'div');cell.style.cssText='padding:8px;background:#f7f4f1;border-radius:8px';wEl(cell,'small',label);const b=wEl(cell,'strong',String(value));b.style.cssText='display:block;font-size:18px';wEl(cell,'small',ref)}const status=wEl(parent,'p',(matched?m.status:'待本場監控')+' · '+(matched?m.hint:'選擇對應主播、班別並開始監控後，自動帶入本場數據。'));status.style.cssText='margin:5px 0;font-size:13px;color:'+(m.tone==='warn'?'#9b5c24':m.tone==='good'?'#24684f':'#776d70');wEl(parent,'small','近30天歷史：'+base.sessions+' 場 · '+base.clicks+' 次點擊'+(base.pace==null?'（不足以判斷）':''))}
+function janSales(rows,day,asOf){
+ const first='2027-01-01',last='2027-01-31',goal=2200000,hosts=4,planned=84;
+ const format=d=>d.toISOString().slice(0,10),base=new Date(day+'T00:00:00Z'),start=new Date(base);start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+6)%7));
+ const dates=Array.from({length:7},(_,i)=>{const d=new Date(start);d.setUTCDate(d.getUTCDate()+i);return d});
+ const weekDates=dates.map(format),weekSlots=dates.filter(d=>format(d)>=first&&format(d)<=last&&d.getUTCDay()>=1&&d.getUTCDay()<=5).length*hosts;
+ const jan=Object.values(rows||{}).filter(r=>r.date>=first&&r.date<=last&&r.date<=asOf&&r.fromLiveSheet===true);
+ const sum=xs=>{const vals=xs.filter(r=>Number.isFinite(r.sales));return {amount:vals.length?vals.reduce((n,r)=>n+r.sales,0):null,count:vals.length,missing:xs.length-vals.length}};
+ return {goal,planned,perHost:goal/hosts,perSession:goal/planned,weekGoal:goal*weekSlots/planned,weekSlots,weekStart:weekDates[0],weekEnd:weekDates[6],month:sum(jan),week:sum(jan.filter(r=>weekDates.includes(r.date)))}
+}
+function janSalesLabel(s){return s.amount===null?'待同步': 'NT$'+Math.round(s.amount).toLocaleString('zh-TW')+(s.missing?'（部分）':'')}
+function renderSalesTarget(panel,stats){
+ const box=wEl(panel,'section');box.style.cssText='padding:12px;margin:0 0 12px;background:#f2eae8;border-radius:10px';
+ wEl(box,'h2','1 月直播銷售目標');
+ const a=wEl(box,'div');a.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px';
+ for(const [label,val] of [['全月目標','NT$2,200,000'],['目前全月銷售',janSalesLabel(stats.month)],['每人月目標','NT$550,000'],['平均單場目標','NT$'+Math.round(stats.perSession).toLocaleString('zh-TW')],['選定週目標','NT$'+Math.round(stats.weekGoal).toLocaleString('zh-TW')],['選定週銷售',janSalesLabel(stats.week)]]){
+ const c=wEl(a,'div');wEl(c,'small',label);wEl(c,'strong',val).style.cssText='display:block;font-size:18px'
+ }
+ wEl(box,'small','4 位主播 · 每位 21 場 · 全月 84 場；選定週 '+stats.weekSlots+' 場（只計 1 月工作日）。暫按週一至週五、每日每人一場。銷售額以直播場次表已同步資料為準，不含未入表場次。');
+}
 function renderWeekly(force=false){
  const page=document.querySelector('[data-page][aria-pressed=true]')?.dataset.page;
  weekPanel.hidden=!['host','control'].includes(page)||!isTeam||(page==='host'&&step!==0);if(weekPanel.hidden)return;
@@ -110,10 +129,11 @@ function renderWeekly(force=false){
  const start=wStart(weekDay),shiftCode=weekShift,live=page==='control'?weeklyLiveContext():null,canEdit=page==='host'&&(user.admin||user.same(idOf(h))),history=page==='control'?read().logs:{};
  const offers=teamOffers(read()).filter(o=>o.active&&!/^MURO(?:週主推|活動日)｜/.test(o.title||'')&&(!o.starts||o.starts<=wPlus(start,6))&&(!o.ends||o.ends>=start));
  const scopes=[{day:start,mode:'week',shared:weeklyPlan(start,'week',shiftCode)},...Array.from({length:7},(_,i)=>{const day=wPlus(start,i);return {day,mode:'event',shared:weeklyPlan(day,'event',shiftCode)}}).filter(x=>x.shared.published)].map(x=>{const own=weeklyData(h,x.day,x.mode,shiftCode),anchor=x.mode==='event'?x.day:start===wStart(today())?today():start;return {...x,own,refs:page==='control'?Object.fromEntries([...new Set([...x.shared.items.map(y=>y.sku),...own.items])].map(k=>[k,weeklyHistorical(history,k,shiftCode,anchor)])):{}}});
- const sig=JSON.stringify([page,h,start,shiftCode,scopes,offers,[...listed],live&&[live.h,live.date,live.shift,live.stale,live.sku,live.rows,Object.entries(live.ctr||{}).map(([k,v])=>[k,v.rate,Date.now()-v.at<=15000])],date]);
- if(!force&&(sig===weekSig||weekPanel.contains(document.activeElement)||weekPanel.contains(weekPanel.getRootNode()?.activeElement)))return;weekSig=sig;weekPanel.replaceChildren();
+ const salesStats=janSales(read().kpiSessions,start,today());
+ const sig=JSON.stringify([page,h,start,shiftCode,scopes,offers,salesStats,[...listed],live&&[live.h,live.date,live.shift,live.stale,live.sku,live.rows,Object.entries(live.ctr||{}).map(([k,v])=>[k,v.rate,Date.now()-v.at<=15000])],date]);
+ if(!force&&(sig===weekSig||weekPanel.contains(document.activeElement)||weekPanel.contains(weekPanel.getRootNode()?.activeElement)))return;weekSig=sig;weekPanel.replaceChildren();renderSalesTarget(weekPanel,salesStats);
  const header=wEl(weekPanel,'div');header.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
- wEl(header,'h2',page==='control'?'每週備播與商品監控':'每週商品備播');
+ wEl(header,'h2',page==='control'?h+'主播商品備播與監控':h+'主播商品備播');
  wBtn(header,'‹ 上週',()=>{weekDay=wPlus(start,-7);renderWeekly(true)});wBtn(header,'本週',()=>{weekDay=today();renderWeekly(true)});wBtn(header,'下週 ›',()=>{weekDay=wPlus(start,7);renderWeekly(true)});
  const shift=wEl(header,'select');shift.setAttribute('aria-label','備播班別');for(const v of ['早班','晚班'])wEl(shift,'option',v).value=v;shift.value=shiftCode;shift.onchange=()=>{weekShift=shift.value;renderWeekly(true)};
  if(page==='control'){const sel=wEl(header,'select');for(const name of roster)wEl(sel,'option',name).value=name;sel.value=h;sel.onchange=()=>{weekHost=sel.value;renderWeekly(true)}}
@@ -125,14 +145,15 @@ function renderPrepBlock(container,page,h,day,mode,shiftCode,shared,own,live,ref
  const matched=weeklyLiveMatch(live,h,day,mode,shiftCode);
  wEl(container,'p',(mode==='week'?wStart(day)+' ～ '+wPlus(wStart(day),6):day)+' · '+shiftCode+' · '+h);
  if(mode==='event'){wEl(container,'strong',shared.name||'尚未發布活動');if(shared.coupon)wEl(container,'p','活動與商品優惠券：'+shared.coupon)}
+ if(shared.offers?.length){const panel=wEl(container,'div');panel.style.cssText='padding:10px;margin:8px 0;background:#faf7f2;border-radius:8px';wEl(panel,'h3',mode==='event'?'本活動優惠券與贈品':'本週優惠券與贈品');for(const o of shared.offers){wEl(panel,'b',o.title+' · '+o.type);wEl(panel,'p',o.conditions)}}
  if(page==='control'){wEl(container,'p',live?(matched?(live.stale?'本場取樣暫停':'本場即時取樣')+' · '+(live.sku?'目前展示 '+live.sku:'等待展示'):'目前監控 '+(live.h||'未配對主播')+' · '+(live.shift||'班別待確認')+' · '+live.date+'；此清單不套用該場即時數據。'):'尚未取得本機本場商品數據。歷史基準按班別與貨號分開。');wEl(container,'small','判斷基準：近30天同班同商品至少3場、15分鐘及50次點擊；本場至少3分鐘、加購至少10次點擊，低於歷史基準70%才提示。商品點擊率直接讀取蝦皮的本場商品累計百分比（需 7.5.1 擴充功能及商品點擊率欄位）；加購轉化率＝展示期間加購次數÷商品點擊數。')}
  const pins=shared.items.map(x=>x.sku);const ids=[...new Set([...pins,...own.items])];wEl(container,'small','主推 '+pins.length+' 款 · 自選 '+own.items.filter(k=>!pins.includes(k)).length+' 款 · 已備妥 '+ids.filter(k=>own.prep[k]).length+'/'+ids.length+' 款');
  if(!shared.published)wEl(container,'p','管理者尚未發布這個期間的主推，可先自行選品。');
  let priorGroup='';for(const k of ids){const group=pins.includes(k)?(mode==='week'?'本週主推':'活動日主推'):'主播自選';if(page==='control'&&group!==priorGroup){wEl(container,'h3',group);priorGroup=group}ensureProduct(k);const r=wEl(container,'div');r.style.cssText='padding:9px 0;border-top:1px solid #e9e1de'+(matched&&live.sku===k&&!live.stale?';background:#f2eae8;padding:9px;border-radius:8px':'');wEl(r,'b',k+' · '+nameOf(k)+(pins.includes(k)?' ★ '+(mode==='week'?'本週主推':'活動主推'):page==='control'?' · 主播自選':''));if(matched&&live.sku===k&&!live.stale)wEl(r,'strong','　● 正在展示');const pin=shared.items.find(x=>x.sku===k);if(pin)wEl(r,'p',pin.note);
- const p=own.prep[k];if(p)wEl(r,'small','展示：'+p.way+'｜顧客疑問：'+p.question+'｜'+p.note);wEl(r,'p','互動環節：'+(p?.interaction?.trim()||'尚未填寫'));
+ const p=own.prep[k];if(p)wEl(r,'small','展示：'+p.way+'｜顧客疑問：'+p.question);wEl(r,'p','互動環節：'+(p?.interaction?.trim()||'尚未填寫'));
  if(page==='control')weeklyMetricCell(r,matched?live.rows.find(x=>x.k===k):null,refs[k],matched,live,k);
- if(canEdit){const edit=wBtn(r,p?'編輯備播':'填寫備播',()=>{edit.disabled=true;const form=wEl(r,'div');form.style.cssText='display:grid;gap:6px;margin:6px 0';const fields=[['way','展示方式'],['question','顧客疑問'],['note','具體做法'],['interaction','互動環節（選填）']].map(([key,label])=>{const l=wEl(form,'label',label);const q=wEl(l,'textarea');q.style.width='100%';q.rows=2;q.maxLength=150;if(key==='interaction')q.placeholder='自行填寫這款商品的互動內容，例如依投票結果試穿示範。';q.value=p?.[key]||'';return [key,q]});
- wBtn(form,'儲存備播',()=>{const value=Object.fromEntries(fields.map(([key,q])=>[key,q.value.trim()]));if(!value.way||!value.question||!value.note){toast('請完成展示方式、疑問和具體做法');return}if(updateWeekly(h,day,mode,v=>{v.prep[k]={...v.prep[k],...value,wayList:[value.way],questionList:[value.question]}},shiftCode))renderWeekly(true)});
+ if(canEdit){const edit=wBtn(r,p?'編輯備播':'填寫備播',()=>{edit.disabled=true;const form=wEl(r,'div');form.style.cssText='display:grid;gap:6px;margin:6px 0';const fields=[['way','展示方式'],['question','顧客疑問'],['interaction','互動環節（選填）']].map(([key,label])=>{const l=wEl(form,'label',label);const q=wEl(l,'textarea');q.style.width='100%';q.rows=2;q.maxLength=150;if(key==='interaction')q.placeholder='自行填寫這款商品的互動內容';q.value=p?.[key]||'';if(key!=='interaction'){const choices=[...new Set([...personalPrepOptions(db.sessions,h,day)[key],...ownPrepHistory(h,day,key)])].slice(0,12);if(choices.length){const select=wEl(l,'select');select.setAttribute('aria-label','沿用自己的'+label);wEl(select,'option','沿用自己的'+label+'（選填）').value='';for(const v of choices)wEl(select,'option',v).value=v;select.onchange=()=>{if(select.value){q.value=[q.value.trim(),select.value].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join('、').slice(0,150);select.value=''}}}}return [key,q]});
+ wBtn(form,'儲存備播',()=>{const value=Object.fromEntries(fields.map(([key,q])=>[key,q.value.trim()]));if(!value.way||!value.question){toast('請完成展示方式與顧客疑問');return}if(updateWeekly(h,day,mode,v=>{v.prep[k]={...v.prep[k],...value,wayList:[value.way],questionList:[value.question]}},shiftCode))renderWeekly(true)});
  wBtn(form,'取消',()=>renderWeekly(true))});if(!pins.includes(k))wBtn(r,'移除自選',()=>{if(updateWeekly(h,day,mode,v=>{v.items=v.items.filter(x=>x!==k);delete v.prep[k]},shiftCode))renderWeekly(true)})}
  }
  if(canEdit){const bar=wEl(container,'div');const s=wEl(bar,'select');wEl(s,'option','選擇自選商品').value='';for(const k of listed){if(ids.includes(k))continue;wEl(s,'option',k+' · '+nameOf(k)).value=k}wBtn(bar,'＋ 自選商品',()=>{if(s.value&&updateWeekly(h,day,mode,v=>{if(!v.items.includes(s.value))v.items.push(s.value)},shiftCode))renderWeekly(true)});
@@ -149,7 +170,7 @@ function loadDB(){
  if(!v||!h||!v.pins||!v.prep||!Array.isArray(v.items)||v.items.some(k=>!Object.hasOwn(products,k))||!/^\d{4}-\d\d-\d\d$/.test(row.date))continue;
  if(Object.keys(v.pins).some(k=>!v.items.includes(k))||v.live?.some(x=>!/^[-A-Z0-9]+$/.test(x.k)||['minutes','times','gmv','clicks','orders','cart'].some(f=>x[f]!=null&&!Number.isFinite(x[f]))))continue;
  db.sessions[row.date+'|'+h]=v;
- for(const k of v.shared||[])if(Object.hasOwn(products,k)&&v.prep[k]?.note)(db.shared[k]??=[]).push({date:row.date,h,note:v.prep[k].note})
+ for(const k of v.shared||[])if(Object.hasOwn(products,k)&&prepShare(v.prep[k]))(db.shared[k]??=[]).push({date:row.date,h,note:prepShare(v.prep[k])})
  }
  recorded=JSON.stringify(db.sessions[date+'|'+host]||null)
 }
@@ -281,6 +302,7 @@ function draw(){
 
  $('app').innerHTML='<div class="heading between"><div><h1>'+(mgr?'公司指定主推商品':role==='ctrl'?'直播商品監控':'今日例行工作')+'</h1><small>'+(mgr?'指定當天要推的商品，其餘款式交給主播。':(role==='ctrl'?'商品監控　／　':'主播工作日誌　／　')+(blank?'未指定主播':host+'　·　'+stage(a)))+'</small></div><div class="flex"><input aria-label="直播日期" type="date" id="date" value="'+date+'"><select id="person" aria-label="主播">'+(auto?'<option value="" '+(blank?'selected':'')+'>未指定主播</option>':'')+people.map(p=>'<option '+(!blank&&p===host?'selected':'')+'>'+p+'</option>').join('')+'</select></div></div>'+(mgr?manager(a):role==='ctrl'?control(a):journal(a))+'<div class="bottom between"><small>V6.25 · 擴充功能 7.4.0 起支援下播自動儲存。</small>'+btn(legacy?'收起舊表單':'展開舊表單','legacy','link')+'</div>';
  if(role==='host'&&step===0&&$('weekly-prep-slot'))$('weekly-prep-slot').append(weekPanel);else if(role==='ctrl')mount.before(weekPanel);renderWeekly();
+ if(role==='host'&&step===0)$('date').hidden=true;
  if(!user.admin&&role==='host'){$('person').disabled=true;$('person').hidden=true}
  if($('interact68')){
   const el=$('interact68');
@@ -289,17 +311,17 @@ function draw(){
  }
  if(auto&&run)$('date').disabled=true;
  if(active&&role==='ctrl'&&!autoMode()){$('date').disabled=true;$('person').disabled=true;root.querySelectorAll('[data-do^="who:"],[data-do=reset]').forEach(b=>b.disabled=true)}
- $('date').onchange=e=>{if(e.target.value){date=e.target.value;step=0;loadDB();draw()}};$('person').onchange=e=>{if(auto){if(ref!==refFor(selectedFeed())){draw();return toast('場次已更新，請重新選擇')}hostBind=e.target.value?ref:'';if(run)sessionStorage.setItem(overrideKey74(run.at),e.target.value)}if(!e.target.value){draw();return}host=e.target.value;step=0;if(role==='host'){by('person').value=idOf(host);by('person').dispatchEvent(new Event('change'))}loadDB();draw()};
+ $('date').onchange=e=>{if(e.target.value){date=e.target.value;if(role!=='host')step=0;loadDB();draw()}};$('person').onchange=e=>{if(auto){if(ref!==refFor(selectedFeed())){draw();return toast('場次已更新，請重新選擇')}hostBind=e.target.value?ref:'';if(run)sessionStorage.setItem(overrideKey74(run.at),e.target.value)}if(!e.target.value){draw();return}host=e.target.value;step=0;if(role==='host'){by('person').value=idOf(host);by('person').dispatchEvent(new Event('change'))}loadDB();draw()};
 }
 
 function journal(a){
- const count=picked(a),n=a.items.length,target=Math.max(5,n),done=count===target,go=a.goal||0;
- return '<div class="layout"><section class="panel"><div class="steps">'+['商品備播','播後覆盤'].map((x,i)=>{let ok=[done,a.feedback][i];return btn('<span class="num '+(ok?'ok':'')+'">'+(ok?'✓':i+1)+'</span>'+x,'s:'+i,step===i?'on':'')}).join('')+'</div>'+
+ const count=picked(a),n=a.items.length,target=Math.max(5,n),done=count===target,go=a.goal||(date.startsWith('2027-01')?Math.round(2200000/84):0);
+ return '<div class="layout"><section class="panel"><div class="steps">'+[esc(host)+'主播商品備播','播後覆盤'].map((x,i)=>{let ok=[done,a.feedback][i];return btn('<span class="num '+(ok?'ok':'')+'">'+(ok?'✓':i+1)+'</span>'+x,'s:'+i,step===i?'on':'')}).join('')+'</div>'+
  (step===0?'<div class="pad"><div id="weekly-prep-slot"></div></div><details style="margin:0 18px 8px"><summary style="cursor:pointer">本場商品調整（選填）</summary><div class="pad"><div class="between"><h2>本場商品　<span class="count">已儲存 '+count+'/'+target+' 款</span></h2><div class="actions">'+btn('沿用上場','reuse','',locked(a))+btn('＋ 選商品','add','main',locked(a))+'</div></div><div class="track"><div style="width:'+(count/target*100)+'%"></div></div><small>'+ (Object.keys(a.pins).length?'公司指定 '+Object.keys(a.pins).length+' 款 · 主播自選 '+(n-Object.keys(a.pins).length)+' 款':'今天沒有指定款，全部由你自選。')+'　建議約 5 款</small></div><div class="list">'+
  (a.items.map(k=>{const p=a.prep[k],pin=has(a,k);
  return '<div class="row">'+pic(k)+'<div class="info"><div class="sku">'+k+'　'+(pin?tag('★ 公司指定','company'):!prev().prep[k]?tag('首次備播','amber'):'')+'</div><strong>'+products[k].title+'</strong><small>'+esc(pin?a.pins[k]:p?p.way+' · '+p.question:plan(k,a))+'</small></div><div class="actions">'+(p?tag('✓ 已備妥','good'):tag('待準備','amber'))+btn(p?(locked(a)?'查看':'編輯'):'備播','edit:'+k,p?'':'main')+(pin||locked(a)?'':btn('移除','del:'+k,'link'))+'</div></div>'}).join('')||'<div class="box">可沿用上場或選商品，未選款也能直接監控。</div>')+'</div></details><div class="bar between"><small>'+(done?'商品已備妥。':'已選 '+n+' 款 · 距備播目標還差 '+(target-count)+' 款')+'</small>'+btn('查看中控 →','ctrl','main')+'</div>':
- review(a))+'</section><aside class="aside"><div class="goal"><div class="between"><b>單場銷售目標</b><small>'+(a.goal?'主管設定':'待設定')+'</small></div><div class="value"><span>NT$</span> '+(go?go.toLocaleString('zh-TW'):'—')+'</div><small>以客單 $1,700 估算，約需 '+(go?Math.ceil(go/1700):'—')+' 單</small><hr><b>本場策略</b><p>'+ (Object.keys(a.pins).length?'優先示範 '+Object.keys(a.pins).join('、')+'，請中控同步掛品。依觀眾反應決定要不要繼續講。':'先講最熟悉的主推款，觀察點擊和提問，再決定下一款。')+'</p></div><section class="panel pad"><div class="between"><h2>今日改善任務</h2><span class="count">'+focus(a).filter(k=>a.prep[k]?.note).length+' / '+focus(a).length+'</span></div>'+
- (focus(a).map(k=>'<div class="task"><b>'+k+'　'+products[k].title+'</b><p>'+esc(plan(k,a))+'</p>'+(a.prep[k]?.note?tag('✓ 已有展示計畫','good'):btn('準備這款 →','edit:'+k,'link'))+'</div>').join('')||'<small>選款後帶出 1–2 個準備重點。</small>')+'</section><div class="panel pad"><h3>共用商品心得</h3><small>查看其他主播留下的有效做法。</small>'+btn('開啟商品庫 →','library','link')+'</div></aside></div>'
+ review(a))+'</section><aside class="aside"><div class="goal"><div class="between"><b>單場銷售目標</b><small>'+(a.goal?'主管設定':go?'1 月平均場目標':'待設定')+'</small></div><div class="value"><span>NT$</span> '+(go?go.toLocaleString('zh-TW'):'—')+'</div><small>以客單 $1,700 估算，約需 '+(go?Math.ceil(go/1700):'—')+' 單</small><hr><b>本場策略</b><p>'+ (Object.keys(a.pins).length?'優先示範 '+Object.keys(a.pins).join('、')+'，請中控同步掛品。依觀眾反應決定要不要繼續講。':'先講最熟悉的主推款，觀察點擊和提問，再決定下一款。')+'</p></div><section class="panel pad"><div class="between"><h2>今日改善任務</h2><span class="count">'+focus(a).filter(k=>a.prep[k]?.way).length+' / '+focus(a).length+'</span></div>'+
+ (focus(a).map(k=>'<div class="task"><b>'+k+'　'+products[k].title+'</b><p>'+esc(plan(k,a))+'</p>'+(a.prep[k]?.way?tag('✓ 已有展示計畫','good'):btn('準備這款 →','edit:'+k,'link'))+'</div>').join('')||'<small>選款後帶出 1–2 個準備重點。</small>')+'</section><div class="panel pad"><h3>共用商品心得</h3><small>查看其他主播留下的有效做法。</small>'+btn('開啟商品庫 →','library','link')+'</div></aside></div>'
 }
 function review(a){
  if(!a.live)return '<div class="pad"><h2>等待本場直播紀錄</h2><p class="box">請到中控頁開始展示，結束後即可查看覆盤。</p>'+btn('查看中控','ctrl','main')+'</div>';
@@ -308,7 +330,7 @@ function review(a){
  report(a)+
  '<div class="hint"><b>下場試一件事</b><p>'+ (used.every(r=>r.partial)?'數據不足，請先核對展示紀錄。':weak?weak.k+' 有加購但尚未成交。下次試穿後立刻回答尺寸疑慮，再示範領券結帳，觀察 6 分鐘新增訂單。':'保留表現好的展示方式，下一場先講主推款，對照 6 分鐘的新增點擊。')+'</p></div><small>有商品紀錄不代表已執行展示。做法由主播回報，主管可抽查。</small>'+
  (a.feedback?'<div class="box"><b class="green">✓ 今日工作已完成</b><p>'+esc(a.feedback.result)+'　'+esc(a.feedback.note)+'</p></div>'+btn('查看主管總覽','mgr','main'):
- '<h3 style="margin-top:15px">今天的改善方式有用上嗎？</h3><small>選一項就好，確認後會留在本場紀錄。</small><div id="results" style="margin-top:10px">'+['有，效果好','有，效果普通','有，效果不好','沒有機會使用'].map(v=>btn(v,'result:'+v,'chip')).join('')+'</div><div id="publish" hidden><small>勾選要分享的有效做法（選填）</small>'+focus(a).filter(k=>used.some(r=>r.k===k)).map(k=>'<label class="check"><input type="checkbox" value="'+k+'">'+k+'　'+esc(a.prep[k].note)+'</label>').join('')+'</div><textarea id="memo" placeholder="可選填一句心得或換款原因" maxlength="180"></textarea><div class="bar between"><small>確認後儲存至團隊日誌</small>'+btn('確認覆盤，完成今日工作','finish','main',true)+'</div>')+'</div>'
+ '<h3 style="margin-top:15px">今天的改善方式有用上嗎？</h3><small>選一項就好，確認後會留在本場紀錄。</small><div id="results" style="margin-top:10px">'+['有，效果好','有，效果普通','有，效果不好','沒有機會使用'].map(v=>btn(v,'result:'+v,'chip')).join('')+'</div><div id="publish" hidden><small>勾選要分享的有效做法（選填）</small>'+focus(a).filter(k=>prepShare(a.prep[k])&&used.some(r=>r.k===k)).map(k=>'<label class="check"><input type="checkbox" value="'+k+'">'+k+'　'+esc(prepShare(a.prep[k]))+'</label>').join('')+'</div><textarea id="memo" placeholder="可選填一句心得或換款原因" maxlength="180"></textarea><div class="bar between"><small>確認後儲存至團隊日誌</small>'+btn('確認覆盤，完成今日工作','finish','main',true)+'</div>')+'</div>'
 }
 function teamResults(){
  const data=read(),state=data.teamSync;
@@ -328,7 +350,7 @@ function manager(a){
  return '<div class="layout manager"><div class="stack">'+teamResults()+'<section class="panel pad"><div class="between"><h2>'+host+' · '+date+'</h2>'+tag(stage(a),a.feedback?'good':'')+'</div><div class="tip">'+(pins.length?'已指定 '+pins.length+' 款。主播可以自由搭配其他商品，不能自行移除指定款。':'本場沒有指定商品，全部由主播自由選擇。')+'</div>'+
  pins.map(k=>'<div class="row">'+pic(k)+'<div class="info"><b>'+k+'　'+products[k].title+'</b><small>'+esc(a.pins[k])+'</small></div><div class="actions">'+btn('編輯','pin:'+k,'',locked(a))+btn('取消指定','unpin:'+k,'link',locked(a))+'</div></div>').join('')+
  '<div class="between wrapline">'+btn('＋ 指定主推商品','assign','main',locked(a))+btn('查看主播畫面 →','host','link')+'</div><div class="field">本場銷售額目標</div><div class="flex"><input class="grow" id="goal" type="number" min="1" max="99999999" value="'+(a.goal||'')+'" placeholder="輸入目標金額">'+btn('儲存目標','goal','',locked(a))+'</div><small>修改只套用在選定日期和主播。取消指定會保留已選商品，主播可以自行移除。</small></section><section class="panel pad"><h2>備播與上場核對</h2><p class="muted">'+(a.manual?'手動覆盤 · ':'')+'展示時間依商品狀態估算，實際講解依主播回報。</p>'+
- (a.items.map(k=>{const p=a.prep[k],r=a.live?.find(r=>r.k===k);return '<div class="row"><div class="info"><b>'+k+'　'+products[k].title+'</b> '+(has(a,k)?tag('指定','company'):'')+'<small>'+esc(p?[p.way,p.question,p.note].filter(Boolean).join(' · '):'尚未準備')+'</small></div><div class="actions">'+(p?tag('備妥','good'):tag('待準備','amber'))+(r?tag(r.minutes?duration(r.minutes)+' · '+(r.orders??'—')+' 單':'未見紀錄',r.minutes?'good':'amber'):tag('待開播'))+'</div></div>'}).join('')||'<div class="box">主播尚未選款。</div>')+(a.feedback?'<p class="hint">主播回報　'+esc(a.feedback.result)+'　'+esc(a.feedback.note)+'</p>':'')+'</section></div><aside class="aside"><section class="panel pad"><h2>今日團隊進度</h2><small>點選主播可查看準備內容</small>'+people.map(h=>{const b=session(h);return '<div class="task"><div class="between">'+btn(h,'who:'+h,h===host?'main':'link')+tag(stage(b),b.feedback?'good':'')+'</div><small>指定 '+Object.keys(b.pins).length+' 款　·　備妥 '+picked(b)+' / '+b.items.length+' 款</small></div>'}).join('')+'</section><div class="panel pad"><h3>指定說明</h3><p class="muted">未開播的場次可以更改指定款。新指定會保留主播原有選款，避免覆蓋已完成的準備。</p></div></aside></div>'
+ (a.items.map(k=>{const p=a.prep[k],r=a.live?.find(r=>r.k===k);return '<div class="row"><div class="info"><b>'+k+'　'+products[k].title+'</b> '+(has(a,k)?tag('指定','company'):'')+'<small>'+esc(p?[p.way,p.question,p.interaction?'互動：'+p.interaction:''].filter(Boolean).join(' · '):'尚未準備')+'</small></div><div class="actions">'+(p?tag('備妥','good'):tag('待準備','amber'))+(r?tag(r.minutes?duration(r.minutes)+' · '+(r.orders??'—')+' 單':'未見紀錄',r.minutes?'good':'amber'):tag('待開播'))+'</div></div>'}).join('')||'<div class="box">主播尚未選款。</div>')+(a.feedback?'<p class="hint">主播回報　'+esc(a.feedback.result)+'　'+esc(a.feedback.note)+'</p>':'')+'</section></div><aside class="aside"><section class="panel pad"><h2>今日團隊進度</h2><small>點選主播可查看準備內容</small>'+people.map(h=>{const b=session(h);return '<div class="task"><div class="between">'+btn(h,'who:'+h,h===host?'main':'link')+tag(stage(b),b.feedback?'good':'')+'</div><small>指定 '+Object.keys(b.pins).length+' 款　·　備妥 '+picked(b)+' / '+b.items.length+' 款</small></div>'}).join('')+'</section><div class="panel pad"><h3>指定說明</h3><p class="muted">未開播的場次可以更改指定款。新指定會保留主播原有選款，避免覆蓋已完成的準備。</p></div></aside></div>'
 }
 
 function choose(mode){
@@ -365,7 +387,7 @@ function library(k){
  const extra=(db.shared[k]||[]).map(x=>'<div class="box"><small>'+esc(x.h)+'　'+esc(x.date)+' · 主播自評有效</small>'+esc(x.note)+'</div>').join('');
  return '<div class="box"><small>展示靈感 · 試用範例</small>'+products[k].idea+'</div>'+extra
 }
-const prepDefaults={
+const legacyPrepDefaults={
  way:['實穿對比','搭配展示','細節近拍','尺寸示範','價格與優惠'],
  question:['尺寸怎麼挑','怎麼搭配','活動價格','穿起來舒服嗎','材質與洗護']
 };
@@ -373,6 +395,13 @@ function prepValues(record,field){
  const values=record?.[field+'List'];
  return Array.isArray(values)?values.filter(v=>typeof v==='string'&&v.trim()):record?.[field]?[record[field]]:[];
 }
+function personalPrepOptions(sessions,h,d){
+ const key=Object.keys(sessions).filter(k=>k.slice(11)===h&&k.slice(0,10)<=d&&sessions[k].prepOptions).sort().pop();
+ const record=sessions[key],bank=record?.prepOptions||{};
+ return Object.fromEntries(['way','question'].map(f=>[f,(Array.isArray(bank[f])?bank[f]:[]).filter(v=>typeof v==='string'&&v.trim()&&(record?.personalPrepOptions===true||!legacyPrepDefaults[f].includes(v)))]));
+}
+function ownPrepHistory(h,d,field){const id=idOf(h),rows=Object.values(read().logs).filter(r=>r.person===id&&r.date<=d).sort((a,b)=>String(b.date).localeCompare(String(a.date)));const values=[];for(const row of rows){for(const k of ['weeklyPrepEarly','weeklyPrepLate','eventPrepEarly','eventPrepLate'])for(const p of Object.values(row.hostWork?.[k]?.prep||{}))for(const v of prepValues(p,field))if(typeof v==='string'&&v.trim()&&!values.includes(v))values.push(v)}return values.slice(0,12)}
+function prepShare(p){return p?.note||[p?.way,p?.interaction].filter(Boolean).join(' · ')}
 function prepChoices(field,title,last){
  const box=$(field+'Choices'),pool=temp.options[field],selected=temp[field];
  const make=(tag,text,parent,style='')=>{
@@ -408,7 +437,7 @@ function prepChoices(field,title,last){
  let index=-1;
  function begin(i){
   index=i;editor.hidden=false;input.value=pool[i]||'';warn.textContent='';
-  input.placeholder=field==='way'?'例如：坐下測試腰頭':'例如：久坐會捲邊嗎？';
+  input.placeholder='輸入你自己的選項';
   apply.textContent=i<0?'新增並選用':'套用修改';input.focus();input.select();
  }
  function finish(){editor.hidden=true;editing=false;toggle.textContent='編輯選項';paint()}
@@ -423,29 +452,27 @@ function prepChoices(field,title,last){
  action(editor,'取消',finish);
  if(last&&field==='way')action(tools,'沿用上次',()=>{
   for(const v of prepValues(last,field)){if(!pool.includes(v))pool.push(v);selected.add(v)}
-  if(!$('note').value)$('note').value=last.note||'';paint()
+  paint()
  });
  action(tools,'＋ 新增',()=>begin(-1));
  const toggle=action(tools,'編輯選項',()=>{
   if(editing)return finish();
   editing=true;toggle.textContent='返回複選';paint()
  });
- paint()
+ paint();if(!pool.length){editor.hidden=false;input.placeholder='輸入你自己的選項';apply.textContent='新增並選用'}
 }
 function edit(k){
- const a=current(),last=prev().prep[k],p=a.prep[k],need=focus(a).includes(k);
- const recent=Object.keys(db.sessions).filter(key=>key.endsWith('|'+host)&&key.slice(0,10)<=date&&db.sessions[key].prepOptions).sort().pop();
- const bank=db.sessions[recent]?.prepOptions||prepDefaults;
- temp={k,need,options:{}};
+ const a=current(),last=prev().prep[k],p=a.prep[k];
+ const bank=personalPrepOptions(db.sessions,host,date);
+ temp={k,options:{}};
  for(const field of ['way','question']){
-  temp[field]=new Set(prepValues(p||(field==='question'?last:null),field));
-  temp.options[field]=[...new Set([...(Array.isArray(bank[field])?bank[field]:prepDefaults[field]),...temp[field]])];
+  temp[field]=new Set(prepValues(p,field));
+  temp.options[field]=[...new Set([...bank[field],...ownPrepHistory(host,date,field),...temp[field]])];
  }
- pop('商品備播','<div class="flex">'+pic(k)+'<div><small>'+k+'</small><h2>'+products[k].title+'</h2></div></div>'+
+ pop(esc(host)+'主播商品備播','<div class="flex">'+pic(k)+'<div><small>'+k+'</small><h2>'+products[k].title+'</h2></div></div>'+
  (has(a,k)?'<div class="tip"><b>公司指定</b>　'+esc(a.pins[k])+'</div>':'')+
- (last?'<div class="box"><small>上場方式</small>'+esc([last.way,last.question,last.note].filter(Boolean).join(' · '))+'</div>':'<p class="tip">首次準備這款，請留下實穿觀察和展示方法。</p>')+
  '<details><summary>查看商品庫展示靈感</summary>'+library(k)+'</details>'+
- (locked(a)?'<div class="hint">'+esc([p?.way,p?.question,p?.note,p?.interaction?'互動：'+p.interaction:''].filter(Boolean).join(' · '))+'</div>':'<div id="wayChoices"></div><div id="questionChoices"></div><small>確認備播後，選項會保留給你下次使用。已儲存的其他商品不受影響。</small><label class="field" for="note">'+(need?'今天要做的具體動作或實穿觀察':'補充心得（選填）')+'</label><textarea id="note" rows="2" maxlength="180" placeholder="例如：坐下再起身，近拍腰頭有沒有往下捲。">'+esc(p?.note||'')+'</textarea><label class="field" for="product-interaction">互動環節（選填）</label><textarea id="product-interaction" rows="2" maxlength="150" placeholder="自行填寫這款商品的互動內容。">'+esc(p?.interaction||'')+'</textarea><small>'+(need?'本款需留一句具體做法，方便播後核對。':'熟悉的款式可直接沿用。')+'</small>'),
+ (locked(a)?'<div class="hint">'+esc([p?.way,p?.question,p?.interaction?'互動：'+p.interaction:''].filter(Boolean).join(' · '))+'</div>':'<div id="wayChoices"></div><div id="questionChoices"></div><small>新增的選項僅保留在你自己的備播中。</small><label class="field" for="product-interaction">互動環節（選填）</label><textarea id="product-interaction" rows="3" maxlength="150" placeholder="自行填寫這款商品的互動內容">'+esc(p?.interaction||'')+'</textarea>'),
  locked(a)?btn('返回','close','main'):btn('確認備播','commit','main'));
  if(!locked(a)){prepChoices('way','今天準備怎麼展示？',last);prepChoices('question','主要回答哪些疑問？',last)}
 }
@@ -455,7 +482,6 @@ function pin(k){
 }
 function markChanged(a){
  a.confirmed=false;
- for(const k of focus(a))if(a.prep[k]&&!a.prep[k].note)delete a.prep[k]
 }
 let result='';
 const fields=['clicks','cart','orders','gmv'],blank=()=>[0,0,0,0];let warning='';
@@ -646,7 +672,7 @@ function handle(cmd,el){
  if(op==='close')return close();
  if(['host','mgr','ctrl','post'].includes(op)){switchTo(op==='post'?'host':op);if(op==='post'){step=1;draw()}return}
  if(op==='who'){host=k;loadDB()}if(op==='legacy'){legacy=!legacy;refresh(true);return}
- if(op==='s')step=+k;
+ if(op==='s'){step=+k;if(role==='host'&&step===0&&date!==today()){date=today();loadDB()}draw();return}
  if(['assign','add','library'].includes(op))return choose(op);
  if(op==='lib')return pop(k+'　'+products[k].title,library(k),btn('返回商品庫','library','main'));
  if(op==='edit')return edit(k);
@@ -668,11 +694,11 @@ function handle(cmd,el){
  if(locked(a))return;
  const pending=$('modal').querySelector('#wayChoices .box:not([hidden]) input,#questionChoices .box:not([hidden]) input');
  if(pending){$('err').textContent='請先套用或取消選項修改';pending.focus();return}
- const {k:id,need}=temp,note=$('note').value.trim(),interaction=$('product-interaction')?.value.trim()||'';
+ const {k:id}=temp,interaction=$('product-interaction')?.value.trim()||'';
  const wayList=[...temp.way],questionList=[...temp.question],way=wayList.join('、'),question=questionList.join('、');
- if(!way||!question||(need&&note.length<4)){ $('err').textContent=!way?'請選擇展示方式':!question?'請選擇客人疑問':'請寫下具體做法（至少 4 字）';return}
- a.prepOptions=temp.options;
- a.prep[id]={way,question,wayList,questionList,note,interaction};a.confirmed=false;close();if(save()){draw();toast(id+' 已儲存 '+picked(a)+'/'+Math.max(5,a.items.length)+' 款')}return
+ if(!way||!question){ $('err').textContent=!way?'請新增或選擇展示方式':'請新增或選擇客人疑問';return}
+ a.prepOptions=temp.options;a.personalPrepOptions=true;
+ a.prep[id]={...a.prep[id],way,question,wayList,questionList,interaction};a.confirmed=false;close();if(save()){draw();toast(id+' 已儲存 '+picked(a)+'/'+Math.max(5,a.items.length)+' 款')}return
  }
  if(op==='goal'){const v=Number($('goal').value);if(!Number.isInteger(v)||v<1||v>99999999)return toast('請填入正整數目標');a.goal=v;toast('已儲存 '+host+' 的單場目標')}
  if(op==='resume'){resume=false;sample();draw();return}
@@ -696,7 +722,7 @@ function handle(cmd,el){
  if(op==='result'){result=k;$('publish').hidden=k!=='有，效果好';for(const b of $('results').children)b.classList.toggle('selected',b===el);root.querySelector('[data-do=finish]').disabled=false;return}
  if(op==='finish'&&a.live&&result){
  a.feedback={result,note:$('memo').value.trim()};
- a.shared=result==='有，效果好'?[...root.querySelectorAll('#publish input:checked')].map(i=>i.value):[];for(const k of a.shared)if(a.prep[k]?.note&&a.live.some(x=>x.k===k&&x.minutes))(db.shared[k]??=[]).push({date,h:host,note:a.prep[k].note});
+ a.shared=result==='有，效果好'?[...root.querySelectorAll('#publish input:checked')].map(i=>i.value):[];for(const k of a.shared)if(prepShare(a.prep[k])&&a.live.some(x=>x.k===k&&x.minutes))(db.shared[k]??=[]).push({date,h:host,note:prepShare(a.prep[k])});
  result='';toast('已完成本場日誌')
  }
  if(!['s','who'].includes(op))save();draw()

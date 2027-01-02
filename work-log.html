@@ -265,14 +265,14 @@
     </nav>
     <p id="message" class="status" role="status" aria-live="polite"></p>
     <section id="team-panel" hidden>
-      <div class="actions"><span id="team-state" role="status"></span><button type="button" id="team-retry">立即同步</button></div>
+      <div class="actions"><span id="team-state" role="status"></span><button type="button" id="team-retry">立即同步（選用）</button></div>
       <div id="sync-summary" role="status" style="text-align:right;line-height:1.8"></div>
       <div id="team-conflicts"></div>
     </section>
     <section style="padding:10px 14px;font-size:13px">
       <div style="display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap">
         <button type="button" id="now67">立即同步</button>
-        <div role="status"><div id="live67">直播場次表 · 等待同步</div><div id="goods67">商品庫 · 載入中</div></div>
+        <div role="status"><div id="live67">直播場次表 · 自動同步中</div><div id="goods67">商品庫 · 載入中</div></div>
       </div>
       <div class="extension-download" style="margin-top:8px;flex-wrap:wrap;align-items:center;gap:8px">
         <a id="control-extension-download" href="MURO-Control-7.5.1.zip" download aria-label="下載中控擴充功能 7.5.1 ZIP">↓ 下載中控擴充功能 7.5.1</a>
@@ -564,7 +564,7 @@
           }
           if (!response.ok || !result.ok) throw Error();
           if(!window.muroSession())return;
-          if (!before.kpiLastSync || Date.now() - before.kpiLastSync > 10*60000) syncGoogleKpis();
+          if (!before.kpiLastSync || Date.now() - before.kpiLastSync > 5*60000) syncGoogleKpis();
 
           const data = read(), state = setup(data);
           if (state.cursor !== base.cursor) { again = true; return; }
@@ -615,7 +615,7 @@
       }
       window.addEventListener('muro-work-ready',schedule);
       localStorage.removeItem(key + '-session');
-      $('#team-retry').onclick = () => sync();
+      $('#team-retry').onclick = () => {sync();syncGoogleKpis()};
       window.addEventListener('online',schedule);
       document.addEventListener('visibilitychange',() => { if (!document.hidden) schedule(); });
       setInterval(() => { if (!document.hidden && window.muroSession()) sync(); },45000);
@@ -3063,6 +3063,7 @@
       const header = table.find(row => row.some(value => String(value || '').trim() === '直播場次'));
       if (!header) return {rows:[],skipped:[],invalidHeader:true};
       const indexed = names.map(name => header.findIndex(value => String(value || '').trim() === name));
+      const salesIndex=header.findIndex(value=>String(value||'').trim()==='銷售額');
       const rows = [];
       const skipped = [];
       if (indexed.some(index => index < 0)) return {rows,skipped,invalidHeader:true};
@@ -3085,7 +3086,7 @@
         }
         const [v,b,c,a,k] = [viewers,buyers,clicks,carts,basket].map(kpiNumber);
         const metrics = {orders:kpiRate(b,c),basket:b > 0 ? k : null,clicks:kpiRate(c,v),cart:kpiRate(a,c)};
-        rows.push({id:year + '-' + code + '-' + time.split(':').slice(0,2).map(n=>n.padStart(2,'0')).join(':'),date,time:time.split(':').map(part => part.padStart(2,'0')).join(':'),host:kpiName(host),control:kpiName(control),metrics});
+        rows.push({id:year + '-' + code + '-' + time.split(':').slice(0,2).map(n=>n.padStart(2,'0')).join(':'),date,time:time.split(':').map(part => part.padStart(2,'0')).join(':'),host:kpiName(host),control:kpiName(control),metrics,sales:salesIndex>=0?kpiNumber(cells[salesIndex]):null});
       }
       return {rows,skipped};
     }
@@ -3945,7 +3946,7 @@ function setRolePeople(current) {
     }
   </script>
   <script src="journal-products.js?v=20261229"></script>
-  <script src="journal-google.js?v=productprep2"></script>
+  <script src="journal-google.js?v=personalprep1"></script>
 <script src="ops-google.js?v=10"></script><script src="muro-inbox.js?v=ops1-safe2"></script></body>
 </html>
 

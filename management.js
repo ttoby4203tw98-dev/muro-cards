@@ -25,21 +25,26 @@ const TEAM_ENDPOINT='https://script.google.com/macros/s/AKfycbwQjvOneAmzGMLxYqpI
 const dayText=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date());
 function datePlus(d,n){const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
 function weekStart(d){const t=new Date(d+'T12:00:00Z');return datePlus(d,-((t.getUTCDay()+6)%7))}
+let planOffers=[];
 let planMode='week',planShift='早班',planDate=weekStart(dayText()),eventName='',eventCoupon='',cloudPlan=null,cloudLoaded=false,cloudBusy=false,cloudNotice='';
 function planTitle(){return (planMode==='week'?'MURO週主推｜'+weekStart(planDate):'MURO活動日｜'+planDate)+'｜'+planShift}
 async function planRequest(writes=[]){const token=window.muroSession?.();if(!token||!canManageBoard())throw Error('登入或管理權限已失效');const r=await fetch(TEAM_ENDPOINT,{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({session:token,operator:u.operator,cursor:0,writes}),signal:AbortSignal.timeout(45000)});const d=await r.json();if(!r.ok||!d.ok||d.error||!Array.isArray(d.rows)||window.muroSession?.()!==token)throw Error(d.error==='forbidden'?'此帳號沒有發布共用優惠活動權限':'雲端同步失敗');return d.rows}
 function findCloud(rows,title){return rows.filter(r=>r.value?.role==='offer'&&r.value?.offer?.title===title).sort((a,b)=>b.rev-a.rev)[0]||null}
-function parsePlan(conditions){const lines=String(conditions||'').split('\n');return {items:lines.map(l=>l.match(/^([A-Z]{1,5}\d{3,9}(?:-[A-Z0-9]+)?)｜(.+)$/)).filter(Boolean).map(m=>({sku:m[1],note:m[2]})),name:lines.find(l=>l.startsWith('活動｜'))?.slice(3)||'',coupon:lines.find(l=>l.startsWith('優惠券｜'))?.slice(4)||''}}
+function parsePlan(conditions){const lines=String(conditions||'').split('\n');return {items:lines.map(l=>l.match(/^([A-Z]{1,5}\d{3,9}(?:-[A-Z0-9]+)?)｜(.+)$/)).filter(Boolean).map(m=>({sku:m[1],note:m[2]})),offers:lines.map(l=>l.match(/^本期(優惠券|贈品)｜([^｜]+)｜(.+)$/)).filter(Boolean).map(m=>({type:m[1],title:m[2],conditions:m[3]})),name:lines.find(l=>l.startsWith('活動｜'))?.slice(3)||'',coupon:lines.find(l=>l.startsWith('優惠券｜'))?.slice(4)||''}}
 async function readPlan(){if(cloudBusy)return;cloudBusy=true;cloudNotice='正在讀取雲端主推…';render();try{cloudPlan=findCloud(await planRequest(),planTitle());cloudLoaded=true;cloudNotice=cloudPlan?'已讀取雲端主推，可載入編輯。':'目前尚未發布此期間的主推。'}catch(e){cloudLoaded=false;cloudNotice=e.message}finally{cloudBusy=false;render()}}
-function loadPlan(){const saved=parsePlan(cloudPlan?.value?.offer?.conditions);plans=saved.items.map(x=>({sku:x.sku,note:x.note}));eventName=saved.name;eventCoupon=saved.coupon;render()}
-async function publishPlan(){if(cloudBusy||(!plans.length&&planMode==='week'))return;const title=planTitle(),start=planMode==='week'?weekStart(planDate):planDate,end=planMode==='week'?datePlus(start,6):start;
+function loadPlan(){const saved=parsePlan(cloudPlan?.value?.offer?.conditions);plans=saved.items.map(x=>({sku:x.sku,note:x.note}));eventName=saved.name;eventCoupon=saved.coupon;planOffers=saved.offers;render()}
+async function publishPlan(){if(cloudBusy||(!plans.length&&!planOffers.length&&planMode==='week'))return;const title=planTitle(),start=planMode==='week'?weekStart(planDate):planDate,end=planMode==='week'?datePlus(start,6):start;
  if(planMode==='event'&&!eventName.trim()){cloudNotice='請填活動名稱。';render();return}
+ if(planOffers.some(o=>!o.title.trim()||!o.conditions.trim())){cloudNotice='請填妥優惠券／贈品的名稱及使用條件。';render();return}
+ const clean=s=>s.replace(/[\r\n｜]/g,' ').trim();
  const lines=plans.map(p=>p.sku+'｜'+(p.note||'優先展示並說清楚適用場景與尺碼。').replace(/[\r\n｜]/g,' ').trim());
+ lines.push(...planOffers.map(o=>'本期'+o.type+'｜'+clean(o.title)+'｜'+clean(o.conditions)));
  if(planMode==='event')lines.unshift('活動｜'+eventName.replace(/[\r\n｜]/g,' '),'優惠券｜'+eventCoupon.replace(/[\r\n｜]/g,'；'));
  const conditions=lines.join('\n');if(!conditions||conditions.length>600){cloudNotice='請填商品或活動內容，總字數需在600字內。';render();return}
  cloudBusy=true;cloudNotice='發布中…';render();
  try{const actual=findCloud(await planRequest(),title);if(cloudLoaded&&((actual?.rev||0)!==(cloudPlan?.rev||0)||actual?.k!==cloudPlan?.k))throw Error('雲端已有新版本，請重新讀取後再發布');
  if(actual?.value?.offer?.conditions===conditions&&actual.value.offer.active){cloudPlan=actual;cloudLoaded=true;cloudNotice='清單已發布，內容相同，無須重複發布。';return}
+ if(actual&&!data&&!plans.length&&parsePlan(actual.value.offer.conditions).items.length){cloudPlan=actual;cloudLoaded=true;cloudNotice='此期間已有主推商品，請先載入已發布清單，再新增優惠，避免覆蓋商品。';return}
  if(actual&&!confirm('這個期間及班別已有發布清單，確定用目前草稿更新？')){cloudPlan=actual;cloudLoaded=true;cloudNotice='保留已發布版本，草稿未發布。';return}
  const id=actual?.value?.offer?.id||crypto.randomUUID(),logId=JSON.stringify(['offer610',id]);const offer={type:'coupon',title,conditions,sku:'',price:null,starts:start,ends:end,updated:dayText(),id,active:true};
  const record={id:logId,role:'offer',person:'team-offer',date:offer.updated,updated:new Date().toISOString(),offer};
@@ -48,12 +53,12 @@ async function publishPlan(){if(cloudBusy||(!plans.length&&planMode==='week'))re
  cloudPlan=saved;cloudLoaded=true;cloudNotice='已發布並讀回核對；主播及中控同步後可查看。'
  }catch(e){cloudLoaded=false;cloudNotice=e.message}finally{cloudBusy=false;render()}}
 function planControls(p){const c=add(p,'div','','controls'),m=add(c,'select');for(const [v,t] of [['week','每週主推'],['event','活動日專屬']])add(m,'option',t).value=v;m.value=planMode;
- function reset(){plans=[];eventName='';eventCoupon='';cloudLoaded=false;cloudPlan=null;cloudNotice='';render()}
- m.onchange=()=>{if(plans.length&&!confirm('切換期間會清除尚未發布的草稿，繼續？')){m.value=planMode;return}planMode=m.value;planDate=planMode==='week'?weekStart(dayText()):dayText();reset()};
- const shift=add(c,'select');for(const v of ['早班','晚班'])add(shift,'option',v).value=v;shift.value=planShift;shift.onchange=()=>{if(plans.length&&!confirm('切換班別會清除尚未發布的草稿，繼續？')){shift.value=planShift;return}planShift=shift.value;reset()};const d=add(c,'input');d.type='date';d.value=planDate;d.onchange=()=>{if(!d.value)return;if(plans.length&&!confirm('切換日期會清除尚未發布的草稿，繼續？')){d.value=planDate;return}planDate=planMode==='week'?weekStart(d.value):d.value;reset()};
+ function reset(){plans=[];planOffers=[];eventName='';eventCoupon='';cloudLoaded=false;cloudPlan=null;cloudNotice='';render()}
+ m.onchange=()=>{if((plans.length||planOffers.length||eventName||eventCoupon)&&!confirm('切換期間會清除尚未發布的草稿，繼續？')){m.value=planMode;return}planMode=m.value;planDate=planMode==='week'?weekStart(dayText()):dayText();reset()};
+ const shift=add(c,'select');for(const v of ['早班','晚班'])add(shift,'option',v).value=v;shift.value=planShift;shift.onchange=()=>{if((plans.length||planOffers.length||eventName||eventCoupon)&&!confirm('切換班別會清除尚未發布的草稿，繼續？')){shift.value=planShift;return}planShift=shift.value;reset()};const d=add(c,'input');d.type='date';d.value=planDate;d.onchange=()=>{if(!d.value)return;if((plans.length||planOffers.length||eventName||eventCoupon)&&!confirm('切換日期會清除尚未發布的草稿，繼續？')){d.value=planDate;return}planDate=planMode==='week'?weekStart(d.value):d.value;reset()};
  add(c,'b',planShift+' · '+(planMode==='week'?planDate+' ～ '+datePlus(planDate,6):planDate));add(p,'small',planShift==='早班'?'早班可優先測試日常搭配、通勤、久坐或家務情境；實際偏好以數據驗證。':'晚班可優先測試外出搭配、穿搭比較或居家放鬆情境；實際偏好以數據驗證。');
  if(planMode==='event'){const n=add(add(p,'label','活動名稱'),'input');n.value=eventName;n.maxLength=60;n.oninput=()=>eventName=n.value;const q=add(add(p,'label','活動及商品優惠券（門檻、貨號、折扣、使用條件）'),'textarea');q.value=eventCoupon;q.maxLength=250;q.rows=3;q.style.width='100%';q.oninput=()=>eventCoupon=q.value}
- const buttons=add(p,'div','','controls');btn(buttons,'讀取已發布主推',readPlan).disabled=cloudBusy;if(cloudPlan)btn(buttons,'載入已發布清單',()=>{if(!plans.length||confirm('以已發布清單取代草稿？'))loadPlan()});
+ const buttons=add(p,'div','','controls');btn(buttons,'讀取已發布主推',readPlan).disabled=cloudBusy;if(cloudPlan)btn(buttons,'載入已發布清單',()=>{if((!plans.length&&!planOffers.length&&!eventName&&!eventCoupon)||confirm('以已發布清單取代草稿？'))loadPlan()});
  add(p,'small',cloudNotice||'可讀取該期間的已發布版本；請在目前已加入主推區塊核對並發布。成本資料不會同步。');
 }
 
@@ -105,15 +110,52 @@ function showTasks(){
  const tools=add(m,'div','','controls');btn(tools,'更新監控狀態',()=>monitor.sync());if(st.checked)add(tools,'small','最後同步 '+MuroMonitorRead.timestamp(st.checked));if(st.lastSuccess&&st.history.length)add(m,'small','近期已封存的中控成交反應亦納入排品參考。');
 }
 function planPhoto(parent,p){const sku=String(p?.sku||'');if(!/^[A-Z]{1,5}\d{3,9}(?:-[A-Z0-9]+)?$/.test(sku))return;const box=add(parent,'span','','plan-photo');const img=add(box,'img');img.alt=sku+' 商品圖片';img.loading='lazy';img.decoding='async';img.src='img/'+encodeURIComponent(sku)+'.jpg';const fallback=window.MuroPrepCatalog?.photos?.[sku];img.onerror=()=>{if(typeof fallback==='string'&&(/^(?:img\/[A-Z0-9-]+\.jpg|https:\/\/(?:[a-z0-9-]+\.)?(?:img\.susercontent\.com|shopee\.tw)\/)/i.test(fallback))&&!img.dataset.fallback){img.dataset.fallback='1';img.src=fallback;return}box.replaceChildren();add(box,'small','無圖片')};}
+function renderPlanOffers(parent){
+ const p=add(parent,'div','','decision');add(p,'h3','優惠券與贈品設定');add(p,'small','僅套用所選週／活動日及班別，與商品清單一起發布。既有常駐優惠不受影響。');
+ const controls=add(p,'div','','controls');
+ for(const type of ['優惠券','贈品'])btn(controls,'＋ 新增'+type,()=>{planOffers.push({type,title:'',conditions:''});render()});
+ for(const [i,o] of planOffers.entries()){
+  const row=add(p,'article','','decision');add(row,'b',o.type);
+  const title=add(add(row,'label','名稱'),'input');title.value=o.title;title.maxLength=60;title.style.width='100%';title.oninput=()=>o.title=title.value;
+  const q=add(add(row,'label','使用條件及適用商品'),'textarea');q.value=o.conditions;q.rows=2;q.maxLength=180;q.style.width='100%';q.oninput=()=>o.conditions=q.value;
+  btn(row,'移除'+o.type,()=>{planOffers.splice(i,1);render()})
+ }
+ if(!planOffers.length)add(p,'small','本期尚未新增優惠券或贈品。')
+}
+function janSales(rows,day,asOf){
+ const first='2027-01-01',last='2027-01-31',goal=2200000,hosts=4,planned=84;
+ const format=d=>d.toISOString().slice(0,10),base=new Date(day+'T00:00:00Z'),start=new Date(base);start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+6)%7));
+ const dates=Array.from({length:7},(_,i)=>{const d=new Date(start);d.setUTCDate(d.getUTCDate()+i);return d});
+ const weekDates=dates.map(format),weekSlots=dates.filter(d=>format(d)>=first&&format(d)<=last&&d.getUTCDay()>=1&&d.getUTCDay()<=5).length*hosts;
+ const jan=Object.values(rows||{}).filter(r=>r.date>=first&&r.date<=last&&r.date<=asOf&&r.fromLiveSheet===true);
+ const sum=xs=>{const vals=xs.filter(r=>Number.isFinite(r.sales));return {amount:vals.length?vals.reduce((n,r)=>n+r.sales,0):null,count:vals.length,missing:xs.length-vals.length}};
+ return {goal,planned,perHost:goal/hosts,perSession:goal/planned,weekGoal:goal*weekSlots/planned,weekSlots,weekStart:weekDates[0],weekEnd:weekDates[6],month:sum(jan),week:sum(jan.filter(r=>weekDates.includes(r.date)))}
+}
+function janSalesLabel(s){return s.amount===null?'待同步': 'NT$'+Math.round(s.amount).toLocaleString('zh-TW')+(s.missing?'（部分）':'')}
+let salesRows={},salesSync=false;
+async function refreshSales(){
+ if(salesSync||!canManageBoard())return;salesSync=true;
+ try{const session=window.muroSession();const res=await fetch(TEAM_ENDPOINT,{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'liveKpi',session,operator:u.operator}),signal:AbortSignal.timeout(45000)});const result=await res.json();if(!res.ok||!result.ok||!Array.isArray(result.table)||window.muroSession()!==session)throw Error('同步失敗');
+ const header=result.table.find(r=>r.some(v=>String(v||'').trim()==='直播場次'));if(!header)throw Error('找不到表頭');const c=header.findIndex(v=>String(v||'').trim()==='直播場次'),s=header.findIndex(v=>String(v||'').trim()==='銷售額'),t=header.findIndex(v=>String(v||'').trim()==='開播時間');if(s<0)throw Error('找不到銷售額');
+ const next={};for(const r of result.table){const match=String(r[c]||'').trim().match(/^(\d{2})(\d{2})(\d{2})$/);if(!match)continue;const date=result.year+'-'+match[1]+'-'+match[2],v=r[s],n=Number(String(v??'').replace(/^NT\$/i,'').replace(/[,$\s]/g,''));next[date+'|'+match[3]+'|'+r[t]]={date,fromLiveSheet:true,sales:v!=null&&String(v).trim()&&Number.isFinite(n)&&n>=0?n:null}}salesRows=next;
+ }catch{}finally{salesSync=false;if((active==='直播排品'||active==='管理待辦')&&!cloudBusy&&!document.activeElement?.matches('input,select,textarea'))render()}
+}
+function showSales(){
+ const stats=janSales(salesRows,active==='直播排品'?planDate:dayText(),dayText()),p=section('1 月直播銷售目標');const cells=add(p,'div','','controls');
+ for(const [label,value] of [['全月目標','NT$2,200,000'],['目前全月銷售',janSalesLabel(stats.month)],['每人月目標','NT$550,000'],['平均單場目標','NT$'+Math.round(stats.perSession).toLocaleString('zh-TW')],['選定週目標','NT$'+Math.round(stats.weekGoal).toLocaleString('zh-TW')],['選定週銷售',janSalesLabel(stats.week)]]){const c=add(cells,'div','','decision');add(c,'small',label);add(c,'b',value)}
+ add(p,'small','4 位主播 × 21 場＝84 場；選定週 '+stats.weekSlots+' 場。暫按週一至週五、每日每人一場；實績來自直播場次表已同步銷售額。');
+}
 function showPlan(){
  const p=section('直播排品 · 主推設定');planControls(p);const ctl=add(p,'div','','controls'),l=add(ctl,'label','商品成本目標 %'),goal=add(l,'input');goal.type='number';goal.min=1;goal.max=100;goal.step=1;goal.value=target;goal.onchange=()=>{const n=Number(goal.value);if(n>=1&&n<=100){target=n;render()}};
- if(!data){add(p,'p','等待商品庫及近30天成交數據。');return}
+ if(!data){add(p,'p','成本資料暫未連線；仍可讀取已發布主推、設定優惠券與贈品。');btn(p,'重新連線',refresh)}
  const sum=lineupRates();const summary=add(p,'div','','decision-summary');add(summary,'b','已排商品成本率｜'+sum.under+' 款符合目標 · '+sum.over+' 款超過目標 · '+sum.unknown+' 款待核對');add(summary,'small','有組合時依商品庫組合最高成本率；無組合依單件成本率。不預測整場銷量。');
  const actual=section('目前已加入主推 · '+plans.length+' 款');add(actual,'p','核對草稿商品、順序及展示重點，再發布給主播與中控。','muted');const controls=add(actual,'div','','controls'),select=add(controls,'select');select.setAttribute('aria-label','選擇商品');add(select,'option','找其他商品').value='';for(const x of products().filter(p=>p.status==='已上架')){const o=add(select,'option',x.sku+' · '+(x.kind||x.category));o.value=x.sku}btn(controls,'加入商品',()=>addPlan(products().find(x=>x.sku===select.value)));
  if(!plans.length)add(actual,'p','尚未排品。先加入主推商品。','muted');
  for(const [i,x] of plans.entries()){const p=products().find(p=>p.sku===x.sku),r=add(actual,'article','','plan-row');const item=add(r,'div','','plan-product');planPhoto(item,p||x);add(item,'b',(i+1)+'. '+x.sku+' · '+(p?.kind||'待核對'));const fields=add(r,'div','','controls');const prices=add(fields,'div','','plan-prices');add(prices,'small','商品庫組合價');add(prices,'b',comboText(p));add(prices,'small','單件成本率 '+pct(rateValue(p?.rate))+' · 組合最高成本率 '+pct(rateValue(p?.bundleRate)));const note=add(add(r,'label','給團隊的展示重點'),'input');note.value=x.note||'';note.maxLength=100;note.style.width='100%';note.oninput=()=>x.note=note.value;btn(fields,'移除',()=>{plans.splice(i,1);render()});if(i>0)btn(fields,'上移',()=>{[plans[i-1],plans[i]]=[plans[i],plans[i-1]];render()});if(i<plans.length-1)btn(fields,'下移',()=>{[plans[i+1],plans[i]]=[plans[i],plans[i+1]];render()})}
  if(plans.length){const b=btn(actual,'複製排品給中控（不含成本數字）',async()=>{const text='MURO 下場直播排品順序\n'+plans.map((x,i)=>(i+1)+'. '+x.sku+' '+(products().find(y=>y.sku===x.sku)?.kind||'')).join('\n');try{await navigator.clipboard.writeText(text);b.textContent='已複製排品'}catch{const f=add(actual,'textarea');f.value=text;f.select();}});add(actual,'small','排品未發布前只在本頁暫存；複製及發布皆不含成本率、成本金額或獲利。')}
- const actions=add(actual,'div','','controls');const publish=btn(actions,'一鍵發布給主播＆中控',publishPlan);publish.classList.add('primary');publish.disabled=cloudBusy||(!plans.length&&planMode==='week');add(actual,'small',cloudNotice||'發布時會先核對雲端版本；已發布清單有變更時需確認。');
+ renderPlanOffers(actual);
+ const actions=add(actual,'div','','controls');const publish=btn(actions,'一鍵發布給主播＆中控',publishPlan);publish.classList.add('primary');publish.disabled=cloudBusy||(!plans.length&&!planOffers.length&&planMode==='week');add(actual,'small',cloudNotice||'發布時會先核對雲端版本；已發布清單有變更時需確認。');
+ if(!data)return;
  const picks=suggestions().slice(0,5);
  const candidates=section('建議優先排入');add(candidates,'small','依商品庫成本與已知近30天銷售需求篩選，非預測銷量。');
  if(!picks.length)add(candidates,'p','目前無同時符合目標成本與近期需求證據的已上架商品。請核對成本／直播定價，或手動排品。','muted');
@@ -158,10 +200,10 @@ function showAudit(){const p=section('直播監控紀錄'),st=monitor.state();co
  }
 }
 function showQuiz(){const p=section('智庫管理');if(!u.admin||!window.MuroQuizAdmin){add(p,'p','無法載入智庫管理。');return}const nav=add(p,'div','','controls'),quizPane=add(p,'div'),answersPane=add(p,'div'),previewPane=add(p,'div');previewPane.hidden=true;let tab='quiz';const session=window.muroSession();const ui=window.MuroQuizAdmin.mount({quizPane,answersPane,previewPane,active:()=>canManageBoard()&&window.muroUser?.admin&&window.muroSession()===session&&p.isConnected,visible:()=>tab});const controls=[];for(const [key,label,pane] of [['quiz','題庫',quizPane],['answers','答題積分',answersPane]]){const b=btn(nav,label,()=>{tab=key;for(const [k,c,e] of controls){c.setAttribute('aria-pressed',String(k===tab));e.hidden=k!==tab}ui?.open(tab)});controls.push([key,b,pane])}controls[0][1].click()}
-function render(){root.replaceChildren();for(const b of nav.querySelectorAll('button[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===active));if(active==='管理待辦')showTasks();else if(active==='直播排品'){showPlan();if(cloudBusy)root.querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=true)}else if(active==='選品決策')showSelection();else if(active==='直播監控紀錄')showAudit();else if(active==='智庫管理')showQuiz();else showSamples()}
-async function refresh(){const n=++seq;loading=true;status.textContent='正在讀取商品庫及決策依據…';if(!data)render();try{const d=await api('management');if(n!==seq)return;if(!d.catalog?.products||!d.live)throw Error('資料服務尚未更新');data=d;loading=false;status.textContent='商品庫已更新 '+d.catalog.asof.replace('T',' ').slice(0,16);render()}catch(e){if(n!==seq)return;loading=false;data=null;status.textContent='商品庫成本暫未連線；中控狀態仍可獨立讀取。';render()}}
+function render(){root.replaceChildren();for(const b of nav.querySelectorAll('button[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===active));if(active==='管理待辦'){showSales();showTasks()}else if(active==='直播排品'){showSales();showPlan();if(cloudBusy)root.querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=true)}else if(active==='選品決策')showSelection();else if(active==='直播監控紀錄')showAudit();else if(active==='智庫管理')showQuiz();else showSamples()}
+async function refresh(){const n=++seq;loading=true;status.textContent='正在讀取商品庫及決策依據…';if(!data)render();try{const d=await api('management');if(n!==seq)return;if(!d.catalog?.products||!d.live)throw Error('資料服務尚未更新');data=d;loading=false;status.textContent='商品庫已更新 '+d.catalog.asof.replace('T',' ').slice(0,16);render()}catch(e){if(n!==seq)return;loading=false;data=null;status.textContent='商品庫成本暫未連線；'+(e.message==='無管理權限'?'請確認管理者登入權限。':e.message==='資料服務暫不可用'?'本機資料服務回應異常，請檢查服務。':e.name==='TimeoutError'?'本機資料服務逾時。':'請確認本機資料服務及瀏覽器本機網路存取權限。')+' 中控狀態仍可獨立讀取。';render()}}
 for(const page of pages){const b=btn(nav,page,()=>go(page));b.dataset.page=page}nav.hidden=false;
 monitor=MuroMonitorRead.create({session:()=>window.muroSession?.(),allowed:canManageBoard,onChange:()=>{if(active==='管理待辦'||active==='直播監控紀錄'||active==='直播排品'&&!cloudBusy&&!monitor?.state().loading&&!document.activeElement?.matches('input,select,textarea'))render()}});
-btn(nav,'更新資料',()=>{refresh();monitor.sync()});const links=add(document.querySelector('main'),'details');add(links,'summary','原始 Google Sheet 數據');const refs=add(links,'div','','controls');for(const [name,url] of [['商品庫','https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit'],['2027 直播數據','https://docs.google.com/spreadsheets/d/1RbRmnUoFxEc-SVFFmFrC4f2ATmpEMoNDklMlugPd3YU/edit'],['2027 營運數據','https://docs.google.com/spreadsheets/d/1caHVyP2Cj0SHphmmg7Frxx8_tWr8PEUeUHq2OJSqgEg/edit'],['2027 財務','https://docs.google.com/spreadsheets/d/1Fb2XjjwKWQkxsE0tR2Z_2Rxib8MFIcE8NNKT4twBQZc/edit']])link(refs,name,url);
-setInterval(()=>{if(active==='管理待辦'&&!document.hidden)monitor.sync()},30000);refresh();monitor.sync();
+btn(nav,'更新資料',()=>{refresh();monitor.sync();refreshSales()});const links=add(document.querySelector('main'),'details');add(links,'summary','原始 Google Sheet 數據');const refs=add(links,'div','','controls');for(const [name,url] of [['商品庫','https://docs.google.com/spreadsheets/d/1WJcHeXKPIrPa95JcyditMIP1fNI-ot1GvJb096Ly-Qc/edit'],['2027 直播數據','https://docs.google.com/spreadsheets/d/1RbRmnUoFxEc-SVFFmFrC4f2ATmpEMoNDklMlugPd3YU/edit'],['2027 營運數據','https://docs.google.com/spreadsheets/d/1caHVyP2Cj0SHphmmg7Frxx8_tWr8PEUeUHq2OJSqgEg/edit'],['2027 財務','https://docs.google.com/spreadsheets/d/1Fb2XjjwKWQkxsE0tR2Z_2Rxib8MFIcE8NNKT4twBQZc/edit']])link(refs,name,url);
+setInterval(()=>{if(active==='管理待辦'&&!document.hidden)monitor.sync()},30000);setInterval(()=>{if(!document.hidden){refreshSales();if(!loading&&!cloudBusy&&!document.activeElement?.matches('input,select,textarea'))refresh()}},300000);refresh();monitor.sync();refreshSales();
 })();
