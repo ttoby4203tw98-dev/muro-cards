@@ -2,7 +2,8 @@
 (()=>{
 'use strict';
 if(typeof account==='undefined'||typeof renderAssistantFields!=='function'||window.MuroOps)return;
-const selectionOwner=!!account.admin&&(account.same('思維')||account.same('思维'));
+// Management strategy and sample assets now live in the separate owner center.
+const selectionOwner=false;
 const own=(person)=>selectionOwner&&(account.same(person)||account.same(personName(person)));
 const selectionPerson=person=>['思維','思维'].some(n=>[person,personName(person)].some(v=>String(v||'').normalize('NFKC').trim()===n))||own(person);
 let mode='operations';
@@ -165,14 +166,14 @@ if(account.admin){
  const holder=opsList?.closest('section');
  if(holder){
   holder.querySelector('h2').textContent='運營紀錄與待交接';
-  const section=document.createElement('section');el(section,'h2','選品紀錄');const selectionList=el(section,'div');selectionList.id='selection-logs';holder.after(section);const sampleSection=document.createElement('section');el(sampleSection,'h2','樣品紀錄');const sampleList=el(sampleSection,'div');sampleList.id='sample-logs';section.after(sampleSection);
+  // Historical owner logs remain in storage; they are not rendered in the staff workspace.
   renderManager=function(...args){
    originalManager(...args);
    const person=$('#filter-person').value,date=$('#filter-date').value;
    const items=newest(read().logs).filter(item=>item.role==='assistant'&&(!person||item.person===person)&&(!date||item.date===date));
    const show=(target,rows)=>list(target,rows,'目前沒有符合條件的紀錄。',(parent,item)=>logCard(parent,item,true));
    show(opsList,items.filter(item=>!selectionPerson(item.person)));
-   const mine=items.filter(item=>selectionPerson(item.person));show(selectionList,mine.filter(r=>r.session!=='樣品'));show(sampleList,mine.filter(r=>r.session==='樣品'||r.merch?.checked));
+   
   };
   $('#filter-person').onchange=$('#filter-date').onchange=renderManager;
   if(!$('#manager').hidden)renderManager();
