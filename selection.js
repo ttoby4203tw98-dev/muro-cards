@@ -284,7 +284,7 @@ function assetBoard(p,d,api){
    const a=assets[x.sku],rows=a?.rows||[],m=tracked.get(x.sku);
    if(filter==='待盤點'&&rows.length||filter!=='全部'&&filter!=='待盤點'&&!rows.some(r=>r.decision===filter))continue;
    if(![x.sku,x.kind,x.style,...rows.flatMap(r=>[r.color,r.size])].join(' ').toLowerCase().includes(q))continue;
-   const c=add(list,'article'),title=add(c,'b',x.sku+' · '+[x.kind,x.style].filter(Boolean).join(' '));
+   const c=add(list,'article'),head=add(c,'div');head.style.cssText='display:flex;gap:10px;align-items:center';if(/^[A-Z0-9]{3,12}$/.test(x.old||'')){const img=add(head,'img');img.src='img/'+x.old+'.jpg';img.alt=x.sku+' 商品圖';img.loading='lazy';img.style.cssText='width:52px;height:52px;object-fit:cover;border-radius:6px';img.onerror=()=>img.remove()}const title=add(head,'b',x.sku+' · '+(x.live?.name||[x.kind,x.style].filter(Boolean).join(' ')));
    add(c,'small',[x.status,x.prior||m?.[1],d.sales?.complete?'30天全渠道 '+qty(x.sold)+' 件':'銷量待核',x.live?'直播 '+qty(x.live.sessions)+' 有效場／'+qty(x.live.units)+' 件':'直播待核',Number.isFinite(x.live?.last)?'最近有效記錄 '+new Date(x.live.last).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'}):'最近直播待核','單件成本 '+money(x.cost)].filter(Boolean).join(' ｜ '));
    if(x.status!=='已上架')add(c,'p','上架狀態待處理，確認是否孤品；不自動下架。');
    if(!rows.length)add(c,'p','待盤點：商品庫有樣品標記不等於實際件數。');
