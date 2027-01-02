@@ -241,25 +241,25 @@ function assetStats(products,assets){
  }
  return {known,missingCost,cost,unCounted,pieces,bag,bagMissing,orphan,pending}
 }
-function assetBoard(p,d,api){
+function assetBoard(p,d,api,focused=false){
  if(!Array.isArray(d.products)||!d.assets){add(p,'p','新版樣品資產服務尚未連線，無法確認件數與成本。');return false}
  const assets=d.assets;
  const tracked=new Map((d.samples||[]).map(r=>[r[0],r]));
  const products=d.products.filter(x=>x.sample||tracked.has(x.sku)||assets[x.sku]);
  add(p,'h3','直播間樣品資產');
  const stats=add(p,'div','','sel-hero goal-strip');
- const info=add(p,'p');salesNote(p,d);
- if(d.livePeriod)add(p,'small','直播有效場次／售出件數：'+d.livePeriod.join(' 至 ')+'；不同期間，不能和全渠道數量直接相減。');
+ const info=add(p,'p');if(!focused)salesNote(p,d);
+ if(!focused&&d.livePeriod)add(p,'small','直播有效場次／售出件數：'+d.livePeriod.join(' 至 ')+'；不同期間，不能和全渠道數量直接相減。');
  const tabs=add(p,'div','','sel-nav'),find=add(p,'input');find.type='search';find.placeholder='搜尋貨號、品類、顏色、尺碼';
  const bagBox=add(p,'details');add(bagBox,'summary','福袋成本試算（已選候選樣品）');
- const bagBody=add(bagBox,'div'),list=add(p,'div','','sel-list');let filter='全部',editing=null;
- const filters=['全部','待盤點',...decisions];
+ const bagBody=add(bagBox,'div'),list=add(p,'div','','sel-list');let filter=focused?'待盤點':'全部',editing=null;
+ const filters=focused?['待盤點','孤品待下架','福袋候選','待評估','待觀察','保留','報廢','已處置','全部']:['全部','待盤點',...decisions];
  for(const k of filters)button(tabs,k,()=>{if(editing&&!confirm('尚未儲存，確定切換？'))return;editing=null;filter=k;render()}).dataset.key=k;
  find.oninput=()=>{if(!editing)render()};
  function summary(){
   const s=assetStats(products,assets);stats.replaceChildren();
   const complete=!s.unCounted&&!s.missingCost;
-  for(const [title,n] of [['已確認樣品件數',qty(s.pieces)],['已確認成本小計',money(s.cost)],['待盤點款數',qty(s.unCounted)],['孤品待下架款數',qty(s.orphan)],['待處理已知成本',money(s.pending)]]){
+  for(const [title,n] of (focused?[['已確認成本小計',money(s.cost)],['待盤點款數',qty(s.unCounted)],['孤品待下架款數',qty(s.orphan)]]:[['已確認樣品件數',qty(s.pieces)],['已確認成本小計',money(s.cost)],['待盤點款數',qty(s.unCounted)],['孤品待下架款數',qty(s.orphan)],['待處理已知成本',money(s.pending)]])){
    const c=add(stats,'div');add(c,'span',title);add(c,'strong',n)
   }
   info.textContent=complete?'總成本：'+money(s.cost)+'（按商品庫當前每件成本）':'總成本未確認：'+s.unCounted+' 款待盤點、'+s.missingCost+' 件缺成本。顯示的是已盤點、已知成本小計，不是總資產。';
@@ -383,4 +383,5 @@ async function projects(p,api,active,seed=''){
  seed?editor():render()
 }
 window.MuroSelection=dashboard;
+window.MuroSampleAssets=(root,data,api)=>assetBoard(root,data,api,true);
 })();
