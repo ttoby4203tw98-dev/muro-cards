@@ -562,7 +562,7 @@ async function renderHome(data){
   entry.innerHTML='<div class="ico c4">📦</div><div><b>選品池</b><small>加入商品 · 試穿審核</small></div><div class="arrow">›</div>';
   portal.querySelector('a[href^="work-log.html"]').after(entry)
  }
- if(data.me.admin===true||(Array.isArray(data.me.roles)&&data.me.roles.some(r=>["job_ebb7cfda-15d1-441d-92b1-85bfb908eb4f","job_0274e71b-e5a1-436f-8aec-f4df8db38473"].includes(r)))){
+ if(String(data.me.email||'').trim().toLowerCase()!=='murohouse2000@gmail.com'&&(data.me.admin===true||(Array.isArray(data.me.roles)&&data.me.roles.some(r=>["job_ebb7cfda-15d1-441d-92b1-85bfb908eb4f","job_0274e71b-e5a1-436f-8aec-f4df8db38473"].includes(r))))){
   const manager=document.createElement('a');manager.className='card';manager.href='./management.html';manager.innerHTML='<div class="ico c4">📊</div><div><b>切換管理版</b><small>獲利 · 選品 · 樣品 · 直播管理</small></div><div class="arrow">›</div>';
   portal.querySelector('a[href^="punch.html"]')?.before(manager);
  }
