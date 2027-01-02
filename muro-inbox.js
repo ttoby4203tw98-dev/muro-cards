@@ -135,7 +135,7 @@ if(portal){
  const h=make(hero,'div');h.className='welcome';h.innerHTML='<svg class="scene" viewBox="0 0 360 158" preserveAspectRatio="none"><defs><linearGradient id="sky" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ffedde"/><stop offset="1" stop-color="#efb48a"/></linearGradient></defs><circle cx="282" cy="68" r="36" fill="url(#sky)"/><circle cx="282" cy="68" r="48" stroke="#fff" fill="none" opacity=".21"/><path d="M130 158Q201 67 268 87T360 68V158" fill="#d18b84"/><path d="M92 158Q166 85 243 111T360 78V158" fill="#a95e70"/><path d="M158 158Q228 112 278 120T360 92V158" fill="#81405c"/><path d="M145 158Q196 90 277 139T360 123V158" fill="#5d2c48"/><g fill="#ffe9d0"><path d="M211 27l2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm118 31 1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/><circle cx="234" cy="20" r="1.4"/></g></svg>';h.append(hero.querySelector('#today'),hero.querySelector('p'));h.querySelector('p').textContent='你好，'+user.name;
  const clock=grid.querySelector('a[href^="punch"]');make(h,'a','前往打卡 ›').href=clock.href;clock.remove();
  grid.prepend(make(grid,'h2','今日工作'));
- const log=grid.querySelector('a[href^="work-log"]');if(log){log.querySelector('.ico').innerHTML=icon('工作日誌');if(user.admin)log.querySelector('small').textContent='選品、團隊管理與工作日誌';else if(user.roles.includes('assistant'))log.querySelector('small').textContent='出貨、上架商品與客服售後'}
+ const log=grid.querySelector('a[href^="work-log"]');if(log){log.querySelector('.ico').innerHTML=icon('工作日誌');if(user.admin)log.querySelector('small').textContent='工作日誌';else if(user.roles.includes('assistant'))log.querySelector('small').textContent='出貨、上架商品與客服售後'}
  make(grid,'h2','常用工具');const tools=make(grid,'div');tools.className='tools';
  for(const [path,k] of Object.entries({'muro-hub':'智庫',shipping:'出貨',calendar:'行事曆',sop:'售後'})){
  const a=grid.querySelector('a[href*="'+path+'.html"]');if(a){a.innerHTML='<div class="ico c4">'+icon(k)+'</div>'+k;tools.append(a)}
@@ -188,7 +188,7 @@ make(document.head,'style',`
 const sunIcon='<svg aria-hidden="true" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="10.5" fill="currentColor"/><g stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M24 4.5v6M24 37.5v6M4.5 24h6M37.5 24h6M10.2 10.2l4.2 4.2M33.6 33.6l4.2 4.2M37.8 10.2l-4.2 4.2M14.4 33.6l-4.2 4.2"/></g></svg>';
 const bubble=btn(document.body,cloverHome?'每日智庫與通知':'協助',()=>{draw();panel.showModal()});bubble.id='muro-bubble';bubble.innerHTML=(cloverHome?sunIcon:icon('talk'))+'<span></span>';bubble.hidden=!cloverHome;
 const panel=make(document.body,'dialog');panel.id='muro-mail';panel.setAttribute('aria-label',cloverHome?'每日智庫與專屬通知':'團隊協助');
-let quizPane,noticePane,quizTab,noticeTab,quizProgress,quizFallback,answersPane,previewPane,answersTab,previewTab,adminUI,activeSunTab='quiz';
+let quizPane,noticePane,quizTab,noticeTab,quizProgress,quizFallback,poolPane,poolTab,activeSunTab='quiz',poolLoaded=false,poolOpenPage='選品池',poolSwitch=null;
 if(cloverHome){
  bubble.classList.add('muro-clover');bubble.setAttribute('aria-label','小太陽：每日智庫與專屬通知');
  panel.classList.add('muro-clover-panel');
@@ -222,7 +222,7 @@ if(cloverHome){
  #muro-mail #muro-preview-round .mq p{background:none;box-shadow:none;max-width:none;width:auto;margin:6px 0;padding:0}
  #muro-mail #muro-preview-round .mq button{display:block;width:100%;text-align:left;white-space:normal;background:#f9f0e6;border-color:#eddecf;color:#795039}
  
- #muro-mail .clover-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+ #muro-mail .clover-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:16px 0}
  #muro-mail .clover-tabs button{padding:11px 5px;background:#f4eee5;border:1px solid #e7d9c8;color:#805a40;font-weight:600}
  #muro-mail .clover-tabs button[aria-selected=true]{background:#a36a44;border-color:#a36a44;color:#fff}
  #muro-mail .clover-score{padding:17px 15px;background:linear-gradient(125deg,#f7e9d3,#fcf5e9);border:1px solid #eadcc6;border-radius:17px;margin:0 0 12px}
@@ -237,28 +237,18 @@ if(cloverHome){
  #muro-mail .clover-pane[hidden],#muro-mail .clover-fallback[hidden]{display:none!important}
  `);
  const closeRow=make(panel,'div');closeRow.className='sun-panel-close';const closeBtn=btn(closeRow,'',()=>panel.close());closeBtn.innerHTML=icon('close');closeBtn.setAttribute('aria-label','關閉');
- const tabs=make(panel,'div');tabs.className='clover-tabs'+(user.admin?' sun-admin-tabs':'');tabs.setAttribute('role','tablist');
- quizTab=btn(tabs,user.admin?'題庫':'每日挑戰',()=>showClover('quiz'));
- if(user.admin){answersTab=btn(tabs,'答題積分',()=>showClover('answers'));previewTab=btn(tabs,'員工預覽',()=>showClover('preview'));answersTab.setAttribute('role','tab');previewTab.setAttribute('role','tab')}
- noticeTab=btn(tabs,'專屬通知',()=>showClover('notice'));
+ const tabs=make(panel,'div');tabs.className='clover-tabs';tabs.setAttribute('role','tablist');
+ quizTab=btn(tabs,'每日挑戰',()=>showClover('quiz'));
+
+ noticeTab=btn(tabs,'專屬通知',()=>showClover('notice'));if(eligible&&!shared){poolTab=btn(tabs,'選品池',()=>showClover('pool'));poolTab.setAttribute('role','tab')}
  quizTab.setAttribute('role','tab');noticeTab.setAttribute('role','tab');
  quizPane=make(panel,'section');quizPane.className='clover-pane';quizPane.setAttribute('role','tabpanel');
- if(user.admin){
-  const round=document.getElementById('muro-round');if(round)round.remove();
-  make(quizPane,'div','正在載入題庫管理…','sun-admin-note');
-  answersPane=make(panel,'section');answersPane.className='clover-pane';answersPane.setAttribute('role','tabpanel');
-  previewPane=make(panel,'section');previewPane.className='clover-pane';previewPane.setAttribute('role','tabpanel');
-  const adminScript=document.createElement('script');adminScript.src='muro-quiz-admin.js?v=1';
-  adminScript.onload=()=>{if(!active())return;adminUI=window.MuroQuizAdmin?.mount({quizPane,answersPane,previewPane,active,visible:()=>activeSunTab});if(panel.open)adminUI?.open(activeSunTab)};
-  adminScript.onerror=()=>{quizPane.textContent='無法載入題庫管理，請重新整理。';answersPane.textContent='無法載入答題紀錄。';previewPane.textContent='無法載入員工預覽。'};
-  document.body.append(adminScript);
- }else{
  const score=make(quizPane,'div');score.className='clover-score';
  make(score,'small','雲端學習積分');quizProgress=make(score,'strong','—');make(score,'small','每天 2 題 · 答對 1 題 1 分');
  const track=make(score,'div');track.className='clover-track';const fill=make(track,'i');
  make(score,'small','50 積分可換 ¥100 人民幣（兌換功能尚未開通）');
  const round=document.getElementById('muro-round');
- quizFallback=make(quizPane,'div','請先完成今日上班打卡，或稍後重新讀取今日題目。');quizFallback.className='clover-fallback';
+ quizFallback=make(quizPane,'div',user.admin?'今日尚未取得挑戰題目。':'請先完成今日上班打卡，或稍後重新讀取今日題目。');quizFallback.className='clover-fallback';
  if(round){quizPane.append(round);new MutationObserver(()=>{quizFallback.hidden=!round.hidden}).observe(round,{attributes:true,attributeFilter:['hidden']});quizFallback.hidden=!round.hidden}
  function updateQuizScore(status){
   if(!status||!Number.isFinite(status.points))return;
@@ -266,18 +256,21 @@ if(cloverHome){
   fill.style.width=Math.max(0,Math.min(100,status.points/50*100))+'%';
  }
  addEventListener('muro-quiz-state',e=>updateQuizScore(e.detail));updateQuizScore(window.MuroQuizStatus);
-
- }
- noticePane=make(panel,'section');noticePane.className='clover-pane';noticePane.setAttribute('role','tabpanel');
+ noticePane=make(panel,'section');noticePane.className='clover-pane';noticePane.setAttribute('role','tabpanel');if(poolTab){poolPane=make(panel,'section');poolPane.className='clover-pane sel-board';poolPane.setAttribute('role','tabpanel')}
  showClover('quiz');
 }
 function showClover(tab){
  if(!cloverHome||!quizPane||!noticePane)return;
  activeSunTab=tab;
- for(const [key,pane,control] of [['quiz',quizPane,quizTab],['answers',answersPane,answersTab],['preview',previewPane,previewTab],['notice',noticePane,noticeTab]]){if(pane)pane.hidden=tab!==key;if(control)control.setAttribute('aria-selected',String(tab===key))}
- if(tab==='notice')draw();else if(panel.open)adminUI?.open(tab);
+ for(const [key,pane,control] of [['quiz',quizPane,quizTab],['notice',noticePane,noticeTab],['pool',poolPane,poolTab]]){if(pane)pane.hidden=tab!==key;if(control)control.setAttribute('aria-selected',String(tab===key))}
+ if(tab==='notice')draw();else if(tab==='pool')mountPool();
 }
 
+const poolEndpoint='https://script.google.com/macros/s/AKfycbwQjvOneAmzGMLxYqpIc62z1_09Nx4lN2E7_6-8y5ADUfYN-FnO4OsKoFXQnQesRJaH8g/exec';
+async function poolOwnerApi(action,body={}){const session=window.muroSession();if(!active()||!user.admin)throw Error('需要管理權限');const headers={'X-Muro-Owner':'1','Content-Type':'application/json'};if(action==='watchAdd')headers['X-Muro-Owner-Update']='manual-v1';const r=await fetch('http://127.0.0.1:18648/owner/v1',{method:'POST',headers,body:JSON.stringify({...body,session,action}),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)});if(!r.ok||!active())throw Error('本機資料服務暫不可用');return r.json()}
+function mountPool(){if(!poolPane||poolLoaded)return;poolLoaded=true;poolPane.replaceChildren();make(poolPane,'p','讀取選品池…');const start=()=>{if(!active())return;poolPane.replaceChildren();const nav=make(poolPane,'div');nav.className='sel-nav';const body=make(poolPane,'div');let name=poolOpenPage;const open=next=>{name=next;for(const b of nav.querySelectorAll('[data-page]'))b.setAttribute('aria-pressed',String(b.dataset.page===next));body.replaceChildren();window.poolBoard(body,poolOwnerApi,next==='試穿審核',open,nav,{identity:user,endpoint:poolEndpoint,visible:()=>panel.open&&activeSunTab==='pool'})};for(const key of ['選品池','試穿審核'])btn(nav,key,()=>open(key)).dataset.page=key;btn(nav,'重新整理',()=>open(name));poolSwitch=open;open(name)};
+ const style=document.createElement('link');style.rel='stylesheet';style.href='selection.css?v=7';document.head.append(style);if(window.poolBoard){start();return}const script=document.createElement('script');script.src='pool.js?v=sunpool1';script.onload=start;script.onerror=()=>{poolLoaded=false;poolPane.replaceChildren();btn(poolPane,'重新載入',mountPool)};document.body.append(script)}
+window.openMuroPool=(next='選品池')=>{if(!poolTab||!active())return;poolOpenPage=next;if(poolSwitch)poolSwitch(next);showClover('pool');if(!panel.open)panel.showModal()};
 let data=null,busy=false,serial=0;
 const own=t=>t.receipts.find(r=>r.self);
 window.muroReceipts=n=>{
@@ -295,7 +288,7 @@ function update(d){
  const n=list.filter(t=>t.mine&&!own(t)?.at||unread(t)).length;
  bubble.hidden=shared;bubble.querySelector('span').textContent=n||'';bubble.dataset.caught=String(!n);
  if(noticeTab)noticeTab.textContent='專屬通知'+(n?' · '+n:'');
- bubble.setAttribute('aria-label',(cloverHome?(user.admin?'小太陽，題庫管理與專屬通知':'小太陽，每日智庫與專屬通知'):'團隊協助')+'，'+n+' 件待確認');
+ bubble.setAttribute('aria-label',(cloverHome?'小太陽，每日智庫、選品池與專屬通知':'團隊協助')+'，'+n+' 件待確認');
  document.querySelectorAll('.ops-receipts').forEach(window.muroReceipts);
 }
 const drafts=new Map();function draw(){
@@ -340,9 +333,9 @@ window.muroBoardRefresh=async()=>{
  try{const d=await request('deskBoard');if(seq===serial&&Array.isArray(d.items)){const changed=panel.open&&JSON.stringify(d.items)!==JSON.stringify(data?.items);update(d);if(changed&&(!cloverHome||!noticePane.hidden)&&!panel.querySelector('textarea:focus'))draw()}}
  catch{if(!active()){bubble.hidden=true;panel.close()}else if(!data){bubble.hidden=shared;bubble.title='重新讀取通知'}}
 };
-const open=bubble.onclick;bubble.onclick=()=>{if(!cloverHome){if(data)open();else window.muroBoardRefresh();return}showClover('quiz');panel.showModal();adminUI?.open('quiz');window.muroBoardRefresh();if(!user.admin&&!window.MuroQuizStatus&&typeof window.refreshMuroRound==='function')window.refreshMuroRound()};
+const open=bubble.onclick;bubble.onclick=()=>{if(!cloverHome){if(data)open();else window.muroBoardRefresh();return}showClover('quiz');panel.showModal();window.muroBoardRefresh();if(!window.MuroQuizStatus&&typeof window.refreshMuroRound==='function')window.refreshMuroRound()};
 panel.onclose=()=>window.muroBoardRefresh();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){window.muroBoardRefresh();window.muroStock(true)}});
 setInterval(()=>{if(!document.hidden){window.muroBoardRefresh();window.muroStock()}},60000);
-window.muroBoardRefresh();
+window.muroBoardRefresh();if(cloverHome&&new URLSearchParams(location.search).get('open')==='pool')window.openMuroPool(new URLSearchParams(location.search).has('trial')?'試穿審核':'選品池');
 })();

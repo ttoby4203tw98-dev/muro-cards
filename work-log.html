@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>暮若團隊</title><script defer src="journal-gate.js?v=pick7"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>暮若團隊</title><script defer src="journal-gate.js?v=sunpool1"></script></head><body><p id="muro-status">正在確認 Google 登入與權限…</p><textarea hidden id="muro-source"><!doctype html>
 <html lang="zh-Hant">
 <head>
   
@@ -261,7 +261,7 @@
       <button type="button" id="host-tab" data-page="host" aria-pressed="true">主播</button>
       <button type="button" id="control-tab" data-page="control" aria-pressed="false">中控</button>
       <button type="button" id="assistant-tab" data-page="assistant" aria-pressed="false">營運助理</button>
-      <button type="button" id="manager-tab" data-page="manager" aria-pressed="false">團隊總覽</button>
+      <button type="button" id="manager-tab" hidden style="display:none" data-page="manager" aria-pressed="false">團隊總覽</button>
     </nav>
     <p id="message" class="status" role="status" aria-live="polite"></p>
     <section id="team-panel" hidden>
@@ -3508,7 +3508,7 @@
 
     function renderMuroOffers(offers) {
       const panel = $('#muro-offers');
-      panel.hidden = role !== 'host' && role !== 'control';
+      panel.hidden = true;
       if (panel.hidden) return;
       const parent = $('#muro-offer-list');
       list(parent,shownOffers(offers),'目前沒有優惠、贈品或引流款。',(target,item) => {
@@ -3745,7 +3745,7 @@
         const after = checklist(fields,'直播後｜復原、複盤與回報','controlAfter',controlAfter,item?.controlAfter);
         addField(after,['improvement','複盤結果／下場調整','和主播確認下一場要改的一件事。'],item?.improvement);
         addField(after,['supervisorReport','有問題才填｜需主管處理的狀況','寫發生什麼、已怎麼處理，以及需要主管協助什麼。'],item?.supervisorReport);
-        line(after,'儲存後會標在團隊總覽，急件請直接通知主管。','muted');
+        line(after,'儲存後會保留在工作日誌，急件請直接通知主管。','muted');
       } else {
         renderAssistantFields(fields,item);
       }
@@ -3945,7 +3945,7 @@ function setRolePeople(current) {
     }
   </script>
   <script src="journal-products.js?v=20261229"></script>
-  <script src="journal-google.js?v=weeklyintegrated1"></script>
+  <script src="journal-google.js?v=productprep2"></script>
 <script src="ops-google.js?v=10"></script><script src="muro-inbox.js?v=ops1-safe2"></script></body>
 </html>
 

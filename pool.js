@@ -13,7 +13,8 @@ function link(p,title,url){
  if(!/^https?:\/\//i.test(url))return make(p,'b',title);
  const a=make(p,'a',title+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a
 }
-window.poolBoard=function(p,api,trial,open,nav){
+window.poolBoard=function(p,api,trial,open,nav,context){
+ const identity=context?.identity||account,endpoint=context?.endpoint||teamEndpoint;
  const msg=make(p,'div','','pool-msg'),body=make(p,'div');
  msg.setAttribute('role','status');
  let state,busy=false,timer,dirty=false,watch={};
@@ -21,7 +22,7 @@ window.poolBoard=function(p,api,trial,open,nav){
  body.oninput=()=>dirty=true;
  async function send(mode,i={},extra={}){
   const session=window.muroSession();
-  const res=await fetch(teamEndpoint,{method:'POST',credentials:'omit',body:JSON.stringify({session,operator:account.operator,action:'pool7',mode,id:i.id,rev:i.rev,...extra}),signal:AbortSignal.timeout(35000)});
+  const res=await fetch(endpoint,{method:'POST',credentials:'omit',body:JSON.stringify({session,operator:identity.operator,action:'pool7',mode,id:i.id,rev:i.rev,...extra}),signal:AbortSignal.timeout(35000)});
   const d=await res.json();
   if(!session||session!==window.muroSession()||!d.ok||!Array.isArray(d.items))throw Error(({duplicate:'這個商品已在池內，請查看原提案。',conflict:'有新回覆，請重新整理再決定。',invalid:'請核對資料與商品網址。',auth:'請重新登入。',forbidden:'此帳號沒有操作權限。',short:'還需要其他身形的主播試穿。'})[d.error]||'未能確認雲端資料，請重新整理。');
   return d
@@ -99,15 +100,15 @@ window.poolBoard=function(p,api,trial,open,nav){
    const d=make(body,'details');make(d,'summary',label+' · '+group.length);group.forEach(i=>card(d,i))
   }
   if(state.owner){
-   localStorage.setItem('pool-linked:'+account.id,JSON.stringify(items.map(i=>i.order).filter(Boolean)));
+   localStorage.setItem('pool-linked:'+identity.id,JSON.stringify(items.map(i=>i.order).filter(Boolean)));
    const done=items.filter(i=>i.order&&items.filter(j=>j.order===i.order).every(j=>!['待初審','運送中'].includes(j.phase))).map(i=>i.order);
-   localStorage.setItem('pool-reviewed:'+account.id,JSON.stringify(done));window.MuroAlerts?.update()
+   localStorage.setItem('pool-reviewed:'+identity.id,JSON.stringify(done));window.MuroAlerts?.update()
   }
  }
  async function sync(){
   if(!alive())return;
   try{
-   if(document.hidden||dirty||busy||!state||body.querySelector('details[open]'))return;
+   if(document.hidden||context?.visible&&!context.visible()||dirty||busy||!state||body.querySelector('details[open]'))return;
    if(state.owner&&state.items.some(i=>i.phase==='運送中'&&i.order)){
     watch=(await api('watchList')).orders||{};
     for(const i of state.items){

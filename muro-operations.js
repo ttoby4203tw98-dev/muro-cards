@@ -148,17 +148,10 @@ if(selectionOwner&&tab&&!tab.disabled){
   if(landing==='trial')document.querySelector('#selection-board [data-page="試穿審核"]')?.click();
  }
 }
-if(!selectionOwner&&tab){
- const nav=tab.parentElement,main=nav.closest('main'),b=document.createElement('button'),zone=document.createElement('section');
- b.type='button';b.id='selection-tab';b.textContent='選品';b.setAttribute('aria-pressed','false');nav.append(b);
- zone.id='pool-zone';zone.hidden=true;nav.after(zone);
- nav.addEventListener('click',e=>{
-  const active=e.target.closest('button')===b;
-  if(!active&&zone.hidden)return;
-  main.classList.toggle('pool-visible',active);zone.hidden=!active;b.setAttribute('aria-pressed',String(active));
-  zone.replaceChildren();if(active)window.MuroSelection(zone)
- },true);
- if(new URLSearchParams(location.search).get('open')==='selection')b.click()
+// Pool now opens in the parent application's sun dialog. Old direct links still forward there.
+if(!selectionOwner&&['selection','trial'].includes(new URLSearchParams(location.search).get('open'))){
+ const trial=new URLSearchParams(location.search).get('open')==='trial';if(window.parent!==window&&typeof window.parent.openMuroPool==='function')window.parent.openMuroPool(trial?'試穿審核':'選品池');
+ else if(window.parent===window)location.replace('team.html?open=pool'+(trial?'&trial=1':''));
 }
 // Separate the manager's existing selection logs from operational history without moving data.
 if(account.admin){
