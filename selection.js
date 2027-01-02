@@ -17,9 +17,9 @@ function dashboard(root,sample=false,api=request){
  const wrap=add(root,'div','','sel-board');
  const nav=add(wrap,'div','','sel-nav'),panel=add(wrap,'div');
  const live=!sample&&api===request&&!!window.poolBoard;
- const owner=api!==request||!!(window.muroSession?.()&&typeof account!=='undefined'&&account.admin&&(account.same('思維')||account.same('思维')));
+ const owner=!live&&(api!==request||!!(window.muroSession?.()&&typeof account!=='undefined'&&account.admin&&(account.same('思維')||account.same('思维'))));
  let page=live&&!owner?'選品池':sample?'直播樣品':'選品總覽',seq=0;
- const tabs=live?['選品總覽','選品池','試穿審核']:sample?[page,'1688 品控']:[page,'受眾與藍海','訂製審核','1688 品控'];
+ const tabs=live?['選品池','試穿審核']:sample?[page,'1688 品控']:[page,'受眾與藍海','訂製審核','1688 品控'];
  for(const name of tabs)button(nav,name,()=>open(name)).dataset.page=name;
  if(api===request)window.MuroAlerts?.update();
  const refresh=button(nav,live?'↻':'重新整理',()=>open(page,true));refresh.setAttribute('aria-label','重新整理');
