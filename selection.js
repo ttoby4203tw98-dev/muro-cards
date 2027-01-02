@@ -252,10 +252,10 @@ function assetBoard(p,d,api,focused=false){
  if(!focused&&d.livePeriod)add(p,'small','直播有效場次／售出件數：'+d.livePeriod.join(' 至 ')+'；不同期間，不能和全渠道數量直接相減。');
  const tabs=add(p,'div','','sel-nav'),find=add(p,'input');find.type='search';find.placeholder='搜尋貨號、品類、顏色、尺碼';
  const bagBox=add(p,'details');add(bagBox,'summary','福袋成本試算（已選候選樣品）');
- const bagBody=add(bagBox,'div'),list=add(p,'div','','sel-list');let filter=focused?'待盤點':'全部',editing=null;
+ const bagBody=add(bagBox,'div'),list=add(p,'div','','sel-list');let filter=focused?'待盤點':'全部',editing=null,visible=8;
  const filters=focused?['待盤點','孤品待下架','福袋候選','待評估','待觀察','保留','報廢','已處置','全部']:['全部','待盤點',...decisions];
- for(const k of filters)button(tabs,k,()=>{if(editing&&!confirm('尚未儲存，確定切換？'))return;editing=null;filter=k;render()}).dataset.key=k;
- find.oninput=()=>{if(!editing)render()};
+ for(const k of filters)button(tabs,k,()=>{if(editing&&!confirm('尚未儲存，確定切換？'))return;editing=null;filter=k;visible=8;render()}).dataset.key=k;
+ find.oninput=()=>{if(!editing){visible=8;render()}};
  function summary(){
   const s=assetStats(products,assets);stats.replaceChildren();
   const complete=!s.unCounted&&!s.missingCost;
@@ -279,19 +279,20 @@ function assetBoard(p,d,api,focused=false){
  }
  function render(){
   summary();list.replaceChildren();for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.key===filter));
-  const q=find.value.toLowerCase().trim();
+  const q=find.value.toLowerCase().trim();let matches=0;
   for(const x of products){
    const a=assets[x.sku],rows=a?.rows||[],m=tracked.get(x.sku);
    if(filter==='待盤點'&&rows.length||filter!=='全部'&&filter!=='待盤點'&&!rows.some(r=>r.decision===filter))continue;
    if(![x.sku,x.kind,x.style,...rows.flatMap(r=>[r.color,r.size])].join(' ').toLowerCase().includes(q))continue;
+   matches++;if(focused&&matches>visible)continue;
    const c=add(list,'article'),head=add(c,'div');head.style.cssText='display:flex;gap:10px;align-items:center';if(/^[A-Z0-9]{3,12}$/.test(x.old||'')){const img=add(head,'img');img.src='img/'+x.old+'.jpg';img.alt=x.sku+' 商品圖';img.loading='lazy';img.style.cssText='width:52px;height:52px;object-fit:cover;border-radius:6px';img.onerror=()=>img.remove()}const title=add(head,'b',x.sku+' · '+(x.live?.name||[x.kind,x.style].filter(Boolean).join(' ')));
-   add(c,'small',[x.status,x.prior||m?.[1],d.sales?.complete?'30天全渠道 '+qty(x.sold)+' 件':'銷量待核',x.live?'直播 '+qty(x.live.sessions)+' 有效場／'+qty(x.live.units)+' 件':'直播待核',Number.isFinite(x.live?.last)?'最近有效記錄 '+new Date(x.live.last).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'}):'最近直播待核','單件成本 '+money(x.cost)].filter(Boolean).join(' ｜ '));
+   add(c,'small',focused?[x.status,x.prior||m?.[1],x.live?.units>0?'近期直播有成交':d.sales?.complete&&x.sold===0?'近期無對應銷量':'需核對近期需求','單件成本 '+money(x.cost)].filter(Boolean).join(' ｜ '):[x.status,x.prior||m?.[1],d.sales?.complete?'30天全渠道 '+qty(x.sold)+' 件':'銷量待核',x.live?'直播 '+qty(x.live.sessions)+' 有效場／'+qty(x.live.units)+' 件':'直播待核',Number.isFinite(x.live?.last)?'最近有效記錄 '+new Date(x.live.last).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'}):'最近直播待核','單件成本 '+money(x.cost)].filter(Boolean).join(' ｜ '));
    if(x.status!=='已上架')add(c,'p','上架狀態待處理，確認是否孤品；不自動下架。');
    if(!rows.length)add(c,'p','待盤點：商品庫有樣品標記不等於實際件數。');
    else grid(c,['顏色','尺碼','數量','狀況','去留','備註'],rows.map(r=>[r.color,r.size,r.qty,r.condition,r.decision,r.note]));
    button(c,rows.length?'編輯盤點／處置':'開始盤點',()=>{if(editing&&!confirm('尚未儲存，確定切換？'))return;editing=x.sku;edit(c,x,a)});
   }
-  if(!list.childElementCount)add(list,'p','沒有符合的樣品。')
+  if(!list.childElementCount)add(list,'p','沒有符合的樣品。');else if(focused&&matches>visible)button(list,'顯示更多樣品（剩餘 '+(matches-visible)+' 款）',()=>{if(editing&&!confirm('尚未儲存，確定切換？'))return;editing=null;visible+=8;render()})
  }
  function edit(c,x,a){
   c.replaceChildren();add(c,'h3',x.sku+' · 盤點與處置');add(c,'small','同貨號可按顏色、尺碼、保存狀況分列。孤品需人工確認不可補貨；此處只登記待下架，不執行蝦皮下架。');
